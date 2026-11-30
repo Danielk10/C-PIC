@@ -93,6 +93,7 @@
     <string name="iap_purchase_error">Error al procesar la compra. Inténtalo de nuevo.</string>
     <string name="iap_product_unavailable">Producto no disponible en este momento.</string>
     <string name="iap_billing_unavailable">Servicio de compras no disponible.</string>
+    <string name="iap_not_play_install">Las compras solo están disponibles si la app se instaló desde Google Play.</string>
     <string name="iap_already_purchased">Ya has adquirido la versión sin anuncios.</string>
 
     <!-- Terminal Log Messages -->

@@ -4,11 +4,16 @@ import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.InstallSourceInfo;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.provider.Settings;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.android.billingclient.api.AcknowledgePurchaseParams;
 import com.android.billingclient.api.BillingClient;
@@ -46,6 +51,15 @@ public class BillingManager implements PurchasesUpdatedListener {
     /** Ventana anti-doble-toque para evitar lanzar dos ProxyBillingActivity seguidas. */
     private static final long LAUNCH_DEBOUNCE_MS = 2000L;
 
+    /**
+     * Google Play es el único instalador que responde correctamente al flujo
+     * de compra. En instalaciones sideloaded (APK de GitHub, ADB, etc.) Play
+     * Store puede devolver un PendingIntent nulo y ProxyBillingActivity de
+     * billing 8.3.0 lanza NullPointerException en onCreate.
+     */
+    @VisibleForTesting
+    static final String PLAY_STORE_PACKAGE = "com.android.vending";
+
     /** Callback que notifica cambios de estado y precio. */
     public interface BillingListener {
         void onAdsRemovedChanged(boolean adsRemoved);
@@ -61,6 +75,10 @@ public class BillingManager implements PurchasesUpdatedListener {
     private ProductDetails removeAdsDetails;
     private boolean isServiceConnected = false;
     private long lastLaunchTimestamp = 0L;
+    @Nullable
+    private Boolean playInstallOverride;
+    @Nullable
+    private Boolean playInstallAvailableCache;
 
     public BillingManager(@NonNull Context context, @Nullable BillingListener listener) {
         this.context = context.getApplicationContext();
@@ -158,11 +176,13 @@ public class BillingManager implements PurchasesUpdatedListener {
      * {@code ProxyBillingActivity.onCreate -> PendingIntent.getIntentSender() on null},
      * que ocurre cuando Google Play Services no entrega un PendingIntent válido en
      * dispositivos de prueba automatizada (Firebase Test Lab / Pre-Launch Report),
-     * cuando el cliente no está listo o ante toques duplicados.</p>
+     * cuando el cliente no está listo, ante toques duplicados o cuando la app
+     * no fue instalada desde Google Play (APK sideloaded).</p>
      *
      * @param activity Activity desde donde se lanza (necesaria para la UI de Play).
      * @return {@code true} si el flujo se lanzó correctamente,
-     *         {@code false} si el producto no está disponible o el servicio no está listo.
+     *         {@code false} si el producto no está disponible, el servicio no está listo
+     *         o la instalación no proviene de Google Play.
      */
     public boolean launchPurchaseFlow(@NonNull Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
@@ -172,6 +192,11 @@ public class BillingManager implements PurchasesUpdatedListener {
 
         if (isRunningInTestLab(activity)) {
             Log.w(TAG, "Purchase flow disabled on automated test devices.");
+            return false;
+        }
+
+        if (!isPlayInstallAvailable()) {
+            Log.w(TAG, "Cannot launch purchase flow: app was not installed from Google Play.");
             return false;
         }
 
@@ -217,6 +242,74 @@ public class BillingManager implements PurchasesUpdatedListener {
             lastLaunchTimestamp = now;
         }
         return success;
+    }
+
+    /**
+     * Indica si el flujo de Play Billing es seguro en esta instalación.
+     *
+     * <p>Google Play es el único instalador que responde con un
+     * {@code PendingIntent} válido. En APK sideloaded el servicio de billing
+     * puede devolver un {@code PendingIntent} nulo y
+     * {@code ProxyBillingActivity.onCreate} de billing 8.3.0 lanza
+     * {@code NullPointerException} antes de que la app pueda capturarlo.</p>
+     */
+    public boolean isPlayInstallAvailable() {
+        if (playInstallOverride != null) {
+            return playInstallOverride;
+        }
+        if (playInstallAvailableCache == null) {
+            playInstallAvailableCache = detectPlayInstallAvailable();
+        }
+        return playInstallAvailableCache;
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean detectPlayInstallAvailable() {
+        try {
+            PackageManager pm = context.getPackageManager();
+            if (pm == null) {
+                return false;
+            }
+
+            String installer = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                InstallSourceInfo info = pm.getInstallSourceInfo(context.getPackageName());
+                if (info != null) {
+                    installer = info.getInstallingPackageName();
+                    if (installer == null) {
+                        installer = info.getInitiatingPackageName();
+                    }
+                }
+            } else {
+                installer = pm.getInstallerPackageName(context.getPackageName());
+            }
+
+            if (!isPlayInstaller(installer)) {
+                Log.w(TAG, "Play Billing blocked: installer is " + installer
+                        + ", not " + PLAY_STORE_PACKAGE);
+                return false;
+            }
+
+            ApplicationInfo playStore = pm.getApplicationInfo(PLAY_STORE_PACKAGE, 0);
+            boolean enabled = playStore != null && playStore.enabled;
+            Log.i(TAG, "Play Billing install source verified: " + installer
+                    + ", Play Store enabled=" + enabled);
+            return enabled;
+        } catch (Exception e) {
+            Log.w(TAG, "Play Billing blocked: unable to verify install source", e);
+            return false;
+        }
+    }
+
+    @VisibleForTesting
+    static boolean isPlayInstaller(@Nullable String installerPackage) {
+        return PLAY_STORE_PACKAGE.equals(installerPackage);
+    }
+
+    @VisibleForTesting
+    public void setPlayInstallOverride(@Nullable Boolean playInstallOverride) {
+        this.playInstallOverride = playInstallOverride;
+        this.playInstallAvailableCache = playInstallOverride;
     }
 
     /**

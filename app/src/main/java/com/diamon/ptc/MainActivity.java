@@ -3326,6 +3326,11 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
+        if (!billingManager.isPlayInstallAvailable()) {
+            Toast.makeText(this, getString(R.string.iap_not_play_install), Toast.LENGTH_LONG).show();
+            return;
+        }
+
         if (!billingManager.isProductAvailable()) {
             Toast.makeText(this, getString(R.string.iap_product_unavailable), Toast.LENGTH_SHORT).show();
             return;
