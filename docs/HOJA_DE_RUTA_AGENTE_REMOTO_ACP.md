@@ -92,16 +92,19 @@ La app debe:
 | `RemoteSyncEngine` | Manifiesto, hashing remoto, descarga/subida, conflictos, watcher y subida inicial. |
 | `GitEngine` / `JGitEngine` | Contrato y motor Git real (clone, status, add, commit, push, pull, branch, conflictos). |
 | `EditorBridge` | Aplica cambios remotos al `EditText` sin bucles de texto y con reemplazo por hunks. |
-| `RemoteAgentController` | Orquesta SSH, ACP, sincronización y Git en un solo hilo de red. |
-| `RemoteAgentRuntime` | Singleton de estado, transcripción, listeners y enlace con el editor. |
+| `RemoteAgentController` | Orquesta SSH, ACP, sincronización y Git en un solo hilo de red (plus `localIo` para escrituras locales sin bloqueo). |
+| `RemoteAgentRuntime` | Singleton de estado, transcripción, `ProjectBridge` bidireccional con `MainActivity`, log de compilación (`cpic_build_output.txt`) y enlace con el editor. |
 | `RemoteAgentService` | Foreground Service, notificación, acciones Sincronizar/Desconectar. |
-| `RemoteAgentActivity` | Pantalla de perfiles, conexión, chat, conflictos y Git. |
+| `RemoteAgentActivity` | Pantalla de perfiles, conexión SSH, reconexión de agente ACP, chat, conflictos y Git. |
+| `GitHubAccountStore` | Sesión del cliente GitHub independiente (`cpic_github_account` + token cifrado `github-standalone-token` en `SecureStore`). |
+| `GitHubApiClient` | Cliente REST ligero (`api.github.com`) para verificar token, obtener usuario/correo, listar y crear repositorios. |
+| `GitHubClientActivity` | Pantalla GitHub/Git independiente de SSH para operar sobre el proyecto local de C-PIC. |
 
 ### 3.2. Capa nativa C++ (`app/src/main/cpp/agent/`)
 
 - `sha256.cpp`: SHA-256 incremental para texto y archivos.
 - `manifest.cpp`: recorrido recursivo, exclusiones y comparación de manifiestos.
-- `line_diff.cpp`: hunks de líneas para actualizar el editor sin recargar todo.
+- `text_patch.cpp`: hunks de líneas para actualizar el editor sin recargar todo.
 - `path_guard.cpp`: validación y saneado de rutas relativas.
 - `agent_jni.cpp`: puente JNI con `NativeAgentBridge`.
 
@@ -143,12 +146,32 @@ implementación nativa cuando está disponible y cae a Java si no lo está.
 El canal SFTP se sitúa explícitamente en la raíz del proyecto (`cd`) antes de
 usar rutas relativas.
 
-### 3.5. Git embebido
+Además:
+- Al conectar SSH, si la carpeta remota del PC está vacía, `RemoteAgentController`
+  siembra automáticamente los archivos del proyecto activo en `MainActivity` hacia
+  el espejo y los sube al host antes de iniciar el agente ACP.
+- Las ediciones, nuevas pestañas y archivos renombrados/importados en `MainActivity`
+  se escriben en el espejo mediante `saveAndMarkLocalEdit` y se suben en el
+  siguiente ciclo.
+- Al compilar (`sdcc`) o ensamblar (`gpasm`/`gplink`) en `MainActivity`, el log
+  completo se guarda en `cpic_build_output.txt` y se envía automáticamente a la
+  carpeta de trabajo remota para darle contexto al agente ACP.
+- Los archivos `.c`, `.h`, `.asm` y `.inc` descargados desde el PC actualizan
+  las pestañas y el editor de `MainActivity` (incluso al volver desde la pantalla
+  del agente).
+
+### 3.5. Git embebido y cliente GitHub independiente
 
 - **JGit 6.10.0** con `SshSessionFactory` propio sobre JSch.
 - Operaciones: `clone`, `status`, `stageAll`, `commit`, `push`, `pull`,
-  `branches`, `currentBranch`, `checkout`, `recentCommits`.
-- El token de GitHub se usa solo para HTTPS y se guarda cifrado.
+  `branches`, `currentBranch`, `checkout`, `setRemoteUrl`, `recentCommits`.
+- **Cliente GitHub independiente (`GitHubClientActivity`):** accesible desde el
+  menú principal (**GitHub (Git)**) y desde `RemoteAgentActivity` sin requerir
+  conexión SSH. Permite iniciar sesión con token personal (PAT) o correo + token,
+  consultar/crear repositorios con `GitHubApiClient` y operar `init`, `clone`,
+  `commit`, `push`, `pull` y cambio de ramas directamente sobre el proyecto de
+  C-PIC en `filesDir/github-projects/<proyecto>/`.
+- El token de GitHub se usa solo para autenticación API/HTTPS y se guarda cifrado.
 - Para SSH se reutiliza la clave del perfil y la misma política de huellas.
 - El clonado vacía el espejo local (con confirmación en la UI), porque JGit no
   clona sobre un directorio no vacío y la sincronización ya lo había llenado.
@@ -253,6 +276,7 @@ dedicado al protocolo.
 - [x] Reinicio automático del agente (máximo 3 intentos con retroceso).
 - [x] Detección de `auth_required` (-32000) con pista de login por adaptador
       (`opencode auth login`, `agy acp --login`, etc.).
+- [x] Botón dedicado para conectar/reiniciar el agente ACP sin cerrar SSH.
 - [ ] Botón de login interactivo que abra el flujo del agente en una shell.
 - [ ] Manejo de prompts con imágenes o recursos embebidos.
 
@@ -263,23 +287,31 @@ dedicado al protocolo.
 - [x] Detección de conflictos en ambos sentidos.
 - [x] Resolución “conservar remoto” / “conservar local”.
 - [x] Watcher `inotifywait` con sondeo de respaldo.
-- [x] Subida inicial completa del proyecto.
+- [x] Subida inicial completa del proyecto y siembra automática app → PC cuando la
+      carpeta remota está vacía.
+- [x] Envío automático del log de compilación/ensamblado (`cpic_build_output.txt`)
+      a la carpeta de trabajo del agente.
 - [x] Pausa de sincronización para operaciones exclusivas (clonado Git).
 - [x] Bloqueo de rutas peligrosas y symlinks que escapan del espejo.
 
 ### F4 — Editor en vivo
-- [x] Enlace del archivo activo por nombre base.
+- [x] Enlace del archivo activo por ruta relativa o nombre base.
 - [x] Aplicación de hunks sin recargar todo el texto.
 - [x] Supresión de ecos al aplicar cambios remotos.
-- [x] Marcado de ediciones locales para el siguiente ciclo.
-- [x] Reenlace al cambiar de pestaña o al volver a la actividad.
+- [x] Escritura al espejo y marcado de ediciones locales (`saveAndMarkLocalEdit`)
+      para subir al PC.
+- [x] Sincronización de pestañas nuevas y cambios PC → app en `MainActivity`.
+- [x] Reenlace al cambiar de pestaña o al volver a la actividad (`onResume`).
 - [ ] Indicador visual de “archivo remoto enlazado” en la barra del editor.
 
-### F5 — Git embebido
-- [x] JGit 6.10.0 + JSch, sin API REST.
-- [x] Clone, status, add, commit, push, pull, branch y checkout.
+### F5 — Git embebido y cliente GitHub
+- [x] JGit 6.10.0 + JSch; API REST de GitHub solo para autenticar, leer perfil y
+      listar/crear repositorios.
+- [x] Clone, status, add, commit, push, pull, branch, checkout y `setRemoteUrl`.
+- [x] Cliente GitHub independiente (`GitHubClientActivity`) sin requerir SSH,
+      con inicio de sesión por token o correo + token.
 - [x] Detección de conflictos de merge y de checkout.
-- [x] Token HTTPS cifrado.
+- [x] Token HTTPS cifrado en `SecureStore`.
 - [x] SSH Git con la misma clave y política de huellas.
 - [x] Confirmación antes de reemplazar el espejo al clonar.
 - [ ] Resolución de conflictos Git en la UI (marcar resueltos y continuar).
@@ -291,12 +323,13 @@ dedicado al protocolo.
       `POST_NOTIFICATIONS`.
 - [x] Secretos en Android Keystore.
 - [x] Sin ejecución de binarios descargados en Android.
-- [x] Pruebas JVM de manifiesto, rutas, exclusiones y symlinks.
+- [x] Pruebas JVM de manifiesto, rutas, exclusiones, symlinks, perfiles ACP y
+      sincronización de proyecto (`ProjectBridge`).
 - [x] Compilación Java contra `android.jar` + JGit/JSch reales.
-- [x] `testDebugUnitTest` y `assembleDebug` verdes en local (Gradle 9.9.1,
-      AGP 9.5.1, SDK 37, NDK 30).
-- [x] `assembleRelease` verde, incluido `lintVitalRelease`.
-- [ ] CI y firma de producción.
+- [x] `testDebugUnitTest` y `assembleDebug` verdes en local.
+- [x] `assembleRelease` verde, incluido `lintVitalRelease`, y APK firmado con
+      certificado de producción (`firma_c_pic_compiler.jks`) + `google-services.json` real.
+- [ ] Pipeline CI automatizado.
 - [ ] Pruebas en dispositivo: API 24, 26, 34, 35 y 37.
 - [ ] Prueba E2E contra un VPS real con cada adaptador.
 - [ ] Revisión de tamaño de APK y reglas de ProGuard/R8.
@@ -377,13 +410,16 @@ Cobertura actual:
 - `RemotePathsTest`: traversal, rutas absolutas, unidades Windows, NUL, longitud,
   saneado, `resolveWithin`, symlinks, exclusiones y rutas ACP dentro de la raíz
   (16 pruebas).
-- 26 pruebas del módulo remoto y 102 pruebas de la app, todas en verde.
-- Compilación Java contra `android.jar` (API 35) + JGit 6.10 + JSch 0.2.25.
+- `RemoteProfileTest`: comandos ACP oficiales por defecto, override personalizado
+  y validación de perfil (3 pruebas).
+- `RemoteAgentRuntimeSyncTest`: filtro de fuentes sincronizables, exclusión de
+  `cpic_build_output.txt` y exportación/importación con `ProjectBridge` (2 pruebas).
+- **31 pruebas del módulo remoto** y **107 pruebas de la app**, todas en verde.
 - `./gradlew :app:testDebugUnitTest :app:assembleDebug` termina en verde y
   genera `app-debug.apk` con las dos ABIs y la capa nativa C++.
 - `./gradlew :app:assembleRelease` termina en verde, incluido
-  `lintVitalRelease`; el APK release ronda los 75 MB (assets del compilador
-  incluidos).
+  `lintVitalRelease`; el APK release firmado con `firma_c_pic_compiler.jks`
+  (verificado con `apksigner`) ronda los 75 MB (assets del compilador incluidos).
 - Verificado en el APK que D8 reescribió `SftpATTRS` de JSch a `j$/time`, por lo
   que SFTP no falla en API 24–25.
 
@@ -455,6 +491,9 @@ app/src/main/java/com/diamon/ptc/remote/
 ├── AcpClient.java
 ├── EditorBridge.java
 ├── GitEngine.java
+├── GitHubAccountStore.java
+├── GitHubApiClient.java
+├── GitHubClientActivity.java
 ├── GitStatus.java
 ├── HostKeyRepositoryAdapter.java
 ├── HostKeyStore.java
@@ -475,14 +514,17 @@ app/src/main/java/com/diamon/ptc/remote/
 
 app/src/main/cpp/agent/
 ├── agent_jni.cpp
-├── line_diff.cpp
+├── jni_util.cpp
 ├── manifest.cpp
 ├── path_guard.cpp
-└── sha256.cpp
+├── sha256.cpp
+└── text_patch.cpp
 
 app/src/test/java/com/diamon/ptc/remote/
+├── RemoteAgentRuntimeSyncTest.java
 ├── RemoteManifestTest.java
-└── RemotePathsTest.java
+├── RemotePathsTest.java
+└── RemoteProfileTest.java
 ```
 
 ---
