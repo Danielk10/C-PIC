@@ -5,6 +5,9 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
+        <!-- Las credenciales remotas usan una clave del Keystore no exportable:
+             el ciphertext restaurado en otro dispositivo no se puede descifrar. -->
+        <exclude domain="sharedpref" path="cpic_remote_secrets.xml"/>
         <!-- TODO: Use <include> and <exclude> to control what is backed up.
         <include .../>
         <exclude .../>

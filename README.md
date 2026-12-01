@@ -55,7 +55,12 @@ Impulsada por **SDCC 4.5.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU P
   - Los 73 binarios/librerías de `arm64-v8a` y los 61 ejecutables de `armeabi-v7a` están alineados a 16 KB; las 11 librerías de 32 bits conservan páginas de 4 KB (el tamaño de página nativo de ARMv7). Así se mantiene compatibilidad con **Android 15, Android 16 y Android 17**.
 - ✅ **Cumplimiento Estricto de Google Play**:
   - Ejecutables y librerías empaquetados bajo el estándar `lib<nombre>.so` en `jniLibs/arm64-v8a/` y `jniLibs/armeabi-v7a/`, y reconstruidos transparentemente en tiempo de ejecución.
-- ✅ **Internacionalización Completa**: Interfaz y mensajes completamente localizados en español e inglés sin cadenas hardcodeadas.
+- ✅ **Agente Remoto por SSH + ACP**:
+  - Controla un agente (Claude Code, Codex, Gemini, Antigravity, OpenCode o uno propio) que corre en tu PC o VPS.
+  - Espejo local sincronizado en vivo por SFTP, con resolución de conflictos y watcher `inotifywait`.
+  - Cliente Git real y embebido (JGit): clonar, estado, commit, push, pull, ramas y conflictos sin usar la API REST de GitHub.
+  - Credenciales en Android Keystore, huellas SSH con TOFU y Foreground Service con notificación visible.
+- ✅ **Internacionalización**: Interfaz localizada en español e inglés. Los mensajes dinámicos del agente remoto se migrarán a recursos en la fase F6 (ver hoja de ruta).
 
 ---
 
@@ -76,6 +81,30 @@ Impulsada por **SDCC 4.5.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU P
 - La guía completa de arquitectura, consentimiento, seguridad, planes y hoja de ruta está en **[GUIA_CPIC_IA.md](GUIA_CPIC_IA.md)**.
 
 ---
+
+## 🔗 Agente Remoto (SSH + ACP)
+
+La app puede controlar un agente de programación que se ejecuta en un PC o VPS
+sin abrir puertos entrantes:
+
+- **SSH** con contraseña o clave privada (importada y cifrada con Android
+  Keystore). La primera conexión muestra la huella SHA-256 para aprobarla.
+- **ACP (Agent Client Protocol)** sobre stdio. Adaptadores incluidos para
+  Claude Code ACP, Codex ACP, Gemini CLI, **Antigravity CLI** (`agy acp`) y
+  **OpenCode** (`opencode acp`), además de un comando personalizado.
+- **Sincronización en vivo** del proyecto por SFTP, con detección de conflictos
+  y `inotifywait` cuando el host lo tiene disponible.
+- **Git embebido con JGit**: clonar, ver estado, preparar, commit, push, pull,
+  ramas y conflictos. Requiere Android 8 (API 26) o superior.
+- **Foreground Service** `dataSync` con notificación visible, tal como exige
+  Google Play. El agente se ejecuta en el host; la app no ejecuta binarios
+  descargados.
+
+La arquitectura completa, las fases y los criterios de aceptación están en
+[`docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md`](docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md).
+
+---
+
 
 ## 🎯 Matriz de Puertos y Compatibilidad (SDCC 4.5.0)
 
@@ -100,7 +129,7 @@ Impulsada por **SDCC 4.5.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU P
 
 | Componente | Versión / Valor |
 |---|---|
-| **Versión Actual** | `1.4.14` (Código de versión `34`) |
+| **Versión Actual** | `1.4.24` (Código de versión `44`) |
 | **Android Compile SDK** | `android-37` (Android 17) |
 | **Android Target SDK** | `37` (Android 17) |
 | **Android Min SDK** | `24` (Android 7.0 Nougat) |

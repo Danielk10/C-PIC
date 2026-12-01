@@ -1,6 +1,6 @@
 # For more information about using CMake with Android Studio, read the
 # documentation: https://d.android.com/studio/projects/add-native-code.html.
-# For more examples on how to use CMake, see https://github.com/android/ndk-samples.
+# For more examples on how to use CMake, see: https://github.com/android/ndk-samples.
 
 # Sets the minimum CMake version required for this project.
 cmake_minimum_required(VERSION 4.1.2)
@@ -25,12 +25,19 @@ project("ptc")
 # for GameActivity/NativeActivity derived applications, the same library name must be
 # used in the AndroidManifest.xml file.
 add_library(${CMAKE_PROJECT_NAME} SHARED
-        # List C/C++ source files with relative paths to this CMakeLists.txt.
-        native-lib.cpp)
+        # List C/C++ source files with relative paths to this directory.
+        native-lib.cpp
+        # Motor del agente remoto: hashing, manifiestos y parcheo del editor.
+        agent/agent_jni.cpp
+        agent/jni_util.cpp
+        agent/manifest.cpp
+        agent/path_guard.cpp
+        agent/sha256.cpp
+        agent/text_patch.cpp)
 
-# Specifies libraries CMake should link to your target library. You
-# can link libraries from various origins, such as libraries defined in this
-# build script, prebuilt third-party libraries, or Android system libraries.
+# Especifica las librerías que CMake debe enlazar a la librería de destino. Puedes
+# enlazar librerías desde varios orígenes, como librerías definidas en este
+# script de compilación, librerías de terceros precompiladas o librerías del sistema.
 target_link_libraries(${CMAKE_PROJECT_NAME}
         # List libraries link to the target library
         android

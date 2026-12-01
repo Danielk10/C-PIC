@@ -7,6 +7,12 @@
 -->
 <full-backup-content>
     <!--
+      Las credenciales remotas están cifradas con una clave del Android
+      Keystore que no se exporta: restaurar el ciphertext en otro dispositivo
+      solo produciría errores de descifrado. Se excluyen del backup.
+    -->
+    <exclude domain="sharedpref" path="cpic_remote_secrets.xml"/>
+    <!--
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>
 -->

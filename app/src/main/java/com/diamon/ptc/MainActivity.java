@@ -57,6 +57,8 @@ import androidx.documentfile.provider.DocumentFile;
 
 import com.diamon.ptc.databinding.ActivityMainBinding;
 import com.diamon.ptc.policy.PolicyActivity;
+import com.diamon.ptc.remote.RemoteAgentActivity;
+import com.diamon.ptc.remote.RemoteAgentRuntime;
 import com.diamon.utilidades.GestorPantalla;
 import com.google.android.material.button.MaterialButton;
 
@@ -780,6 +782,9 @@ public class MainActivity extends AppCompatActivity {
         } else if (id == R.id.action_optional_tools) {
             showOptionalToolsDialog();
             return true;
+        } else if (id == R.id.action_remote_agent) {
+            startActivity(new Intent(this, RemoteAgentActivity.class));
+            return true;
         } else if (id == R.id.action_change_export_folder) {
             launchFolderPicker(true);
             return true;
@@ -856,6 +861,7 @@ public class MainActivity extends AppCompatActivity {
                 saveActiveEditorContent();
                 updateLineNumbers();
                 scheduleSyntaxHighlighting();
+                RemoteAgentRuntime.get().onLocalEditorChange(getCurrentState().activeFile);
             }
         });
 
@@ -1350,11 +1356,15 @@ public class MainActivity extends AppCompatActivity {
         lastLineCount = -1;
         ModuleState state = getCurrentState();
         String content = state.files.getOrDefault(state.activeFile, "");
+        // El enlace anterior apunta a otro archivo: soltarlo antes de reemplazar
+        // el texto evita marcar el archivo nuevo como editado localmente.
+        RemoteAgentRuntime.get().unbindEditor();
         binding.editAsm.setText(content);
         binding.editAsm.setSelection(binding.editAsm.getText().length());
         refreshEditorHighlighting();
         updateLineNumbers();
         binding.editAsm.post(this::updateLineNumbers);
+        RemoteAgentRuntime.get().bindEditor(binding.editAsm, state.activeFile);
     }
 
     private int lastLineCount = -1;
@@ -3344,6 +3354,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        RemoteAgentRuntime.get().unbindEditor();
         if (mBannerAdView != null) {
             mBannerAdView.pause();
         }
@@ -3355,6 +3366,9 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         if (mBannerAdView != null) {
             mBannerAdView.resume();
+        }
+        if (binding != null) {
+            RemoteAgentRuntime.get().bindEditor(binding.editAsm, getCurrentState().activeFile);
         }
     }
 

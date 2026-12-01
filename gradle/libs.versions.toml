@@ -18,6 +18,15 @@ crashlyticsPlugin = "3.0.8"
 billing = "8.3.0"
 hsdp = "2.2.0"
 firebaseBom = "35.2.0"
+# Motor Git embebido (JGit 6.x es la última línea compatible con Java 11).
+jgit = "6.10.0.202406032230-r"
+# Fork mantenido de JSch; el original acumula CVEs sin parchear.
+jsch = "0.2.25"
+# JSch 0.2.x usa java.time en SftpATTRS, que solo existe desde API 26.
+# El desugaring lo retroporta para que la app siga funcionando en API 24-25.
+desugarJdkLibs = "2.1.5"
+# JGit usa la API 1.7 de SLF4J; slf4j-nop evita el aviso de "no binding".
+slf4j = "1.7.36"
 
 [libraries]
 billing = { group = "com.android.billingclient", name = "billing", version.ref = "billing" }
@@ -35,6 +44,10 @@ firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
 firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebaseBom" }
 firebase-crashlytics-ndk = { module = "com.google.firebase:firebase-crashlytics-ndk" }
 firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics", version.ref = "firebaseCrashlytics" }
+jgit = { module = "org.eclipse.jgit:org.eclipse.jgit", version.ref = "jgit" }
+jsch = { module = "com.github.mwiede:jsch", version.ref = "jsch" }
+desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
+slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
