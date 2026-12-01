@@ -10,9 +10,6 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
 import android.util.Log;
 import android.view.View;
 import android.widget.AdapterView;
@@ -74,7 +71,8 @@ public final class RemoteAgentActivity extends AppCompatActivity {
 
         @Override
         public void onTranscript(RemoteAgentController.TranscriptEvent event) {
-            appendTranscript(event);
+            AgentDialogHelper.appendTranscriptEvent(
+                    binding.textTranscript, binding.scrollTranscript, event);
         }
 
         @Override
@@ -85,12 +83,13 @@ public final class RemoteAgentActivity extends AppCompatActivity {
 
         @Override
         public void onConflicts(List<RemoteSyncEngine.Conflict> conflicts) {
-            showNextConflict(new ArrayList<>(conflicts), 0);
+            AgentDialogHelper.showConflictDialogs(
+                    RemoteAgentActivity.this, new ArrayList<>(conflicts), 0);
         }
 
         @Override
         public void onPermissionRequest(RemoteAgentController.PermissionRequest request) {
-            showPermissionDialog(request);
+            AgentDialogHelper.showPermissionDialog(RemoteAgentActivity.this, request);
         }
 
         @Override
@@ -101,7 +100,8 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         @Override
         public void onError(String message, Throwable error) {
             setStatus(message);
-            appendLine("⚠ " + message, 0xFFF07178);
+            AgentDialogHelper.appendColoredLine(
+                    binding.textTranscript, binding.scrollTranscript, "⚠ " + message, 0xFFF07178);
             maybeAskHostTrust(message);
         }
     };
@@ -232,6 +232,10 @@ public final class RemoteAgentActivity extends AppCompatActivity {
             if (ensureConnected()) {
                 RemoteAgentRuntime.get().reconnectAgent();
             }
+        });
+        binding.btnOpenEditorChat.setOnClickListener(view -> {
+            RemoteAgentRuntime.get().requestInlineAgentPanel();
+            finish();
         });
 
         binding.btnSync.setOnClickListener(view -> {
@@ -594,44 +598,6 @@ public final class RemoteAgentActivity extends AppCompatActivity {
     // Diálogos
     // ------------------------------------------------------------------
 
-    private void showPermissionDialog(RemoteAgentController.PermissionRequest request) {
-        List<String> labels = new ArrayList<>(request.optionLabels);
-        if (labels.isEmpty()) {
-            request.cancel();
-            return;
-        }
-        String[] options = labels.toArray(new String[0]);
-        AlertDialog.Builder builder = new AlertDialog.Builder(this)
-                .setTitle(R.string.remote_permission_title)
-                .setMessage(request.title)
-                .setCancelable(false);
-        builder.setItems(options, (dialog, which) -> request.select(which));
-        builder.setNegativeButton(R.string.remote_permission_cancel,
-                (dialog, which) -> request.cancel());
-        builder.show();
-    }
-
-    private void showNextConflict(List<RemoteSyncEngine.Conflict> conflicts, int index) {
-        if (index >= conflicts.size()) {
-            return;
-        }
-        RemoteSyncEngine.Conflict conflict = conflicts.get(index);
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.remote_conflict_title)
-                .setMessage(getString(R.string.remote_conflict_message, conflict.path))
-                .setPositiveButton(R.string.remote_conflict_remote, (dialog, which) -> {
-                    RemoteAgentRuntime.get().acceptRemote(conflict.path);
-                    showNextConflict(conflicts, index + 1);
-                })
-                .setNeutralButton(R.string.remote_conflict_local, (dialog, which) -> {
-                    RemoteAgentRuntime.get().keepLocal(conflict.path);
-                    showNextConflict(conflicts, index + 1);
-                })
-                .setNegativeButton(R.string.remote_conflict_skip, (dialog, which) ->
-                        showNextConflict(conflicts, index + 1))
-                .show();
-    }
-
     private void maybeAskHostTrust(String message) {
         if (message == null || !message.toLowerCase(java.util.Locale.US).contains("host desconocido")
                 && !message.toLowerCase(java.util.Locale.US).contains("host key")) {
@@ -663,52 +629,10 @@ public final class RemoteAgentActivity extends AppCompatActivity {
     // ------------------------------------------------------------------
 
     private void renderTranscript() {
-        binding.textTranscript.setText("");
-        for (RemoteAgentController.TranscriptEvent event : RemoteAgentRuntime.get().transcript()) {
-            appendTranscript(event);
-        }
-    }
-
-    private void appendTranscript(RemoteAgentController.TranscriptEvent event) {
-        int color;
-        String prefix;
-        switch (event.kind) {
-            case USER:
-                color = 0xFF82AAFF;
-                prefix = "❯ ";
-                break;
-            case AGENT:
-                color = 0xFFC3E88D;
-                prefix = "";
-                break;
-            case THOUGHT:
-                color = 0xFF9E9E9E;
-                prefix = "… ";
-                break;
-            case TOOL:
-                color = 0xFFFFCB6B;
-                prefix = "";
-                break;
-            case SYSTEM:
-            default:
-                color = 0xFF89DDFF;
-                prefix = "· ";
-                break;
-        }
-        appendLine(prefix + event.text, color);
-    }
-
-    private void appendLine(String text, int color) {
-        SpannableString span = new SpannableString(text + "\n");
-        span.setSpan(new ForegroundColorSpan(color), 0, span.length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        binding.textTranscript.append(span);
-        binding.textTranscript.post(() -> {
-            View parent = (View) binding.textTranscript.getParent();
-            if (parent instanceof android.widget.ScrollView) {
-                ((android.widget.ScrollView) parent).fullScroll(View.FOCUS_DOWN);
-            }
-        });
+        AgentDialogHelper.renderTranscript(
+                binding.textTranscript,
+                binding.scrollTranscript,
+                RemoteAgentRuntime.get().transcript());
     }
 
     private void setStatus(String status) {

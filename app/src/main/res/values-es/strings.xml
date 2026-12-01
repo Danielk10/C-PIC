@@ -329,4 +329,9 @@
     <string name="github_branch_create">Crear rama nueva</string>
     <string name="github_branches_title">Rama actual: %1$s</string>
     <string name="github_branch_apply">Cambiar</string>
+    <string name="inline_agent_tab">AGENTE IA</string>
+    <string name="inline_agent_config">SSH / Guía</string>
+    <string name="inline_agent_connect_first">Conecta SSH primero en SSH / Guía</string>
+    <string name="editor_remote_linked_badge">🔗 %1$s (en vivo)</string>
+    <string name="remote_open_editor_chat">Ver editor + chat</string>
 </resources>

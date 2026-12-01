@@ -329,5 +329,10 @@
     <string name="github_branch_create">Create new branch</string>
     <string name="github_branches_title">Current branch: %1$s</string>
     <string name="github_branch_apply">Switch</string>
+    <string name="inline_agent_tab">AI AGENT</string>
+    <string name="inline_agent_config">SSH / Guide</string>
+    <string name="inline_agent_connect_first">Connect SSH in SSH / Guide first</string>
+    <string name="editor_remote_linked_badge">🔗 %1$s (live)</string>
+    <string name="remote_open_editor_chat">View editor + chat</string>
 </resources>
 

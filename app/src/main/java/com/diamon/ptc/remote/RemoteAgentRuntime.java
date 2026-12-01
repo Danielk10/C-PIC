@@ -85,6 +85,7 @@ public final class RemoteAgentRuntime {
     private volatile RemoteProfile profile;
     private volatile String lastStatus = "Desconectado";
     private volatile String lastBuildLog = "";
+    private volatile boolean openInlineAgentPanel;
 
     private RemoteAgentRuntime() {
     }
@@ -418,6 +419,16 @@ public final class RemoteAgentRuntime {
 
     public String lastBuildLog() {
         return lastBuildLog;
+    }
+
+    public void requestInlineAgentPanel() {
+        openInlineAgentPanel = true;
+    }
+
+    public boolean consumeOpenInlineAgentPanel() {
+        boolean pending = openInlineAgentPanel;
+        openInlineAgentPanel = false;
+        return pending;
     }
 
     /** Exporta el proyecto activo de la app hacia un directorio Git local. */

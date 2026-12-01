@@ -57,9 +57,16 @@ import androidx.documentfile.provider.DocumentFile;
 
 import com.diamon.ptc.databinding.ActivityMainBinding;
 import com.diamon.ptc.policy.PolicyActivity;
+import com.diamon.ptc.remote.AcpClient;
+import com.diamon.ptc.remote.AgentDialogHelper;
 import com.diamon.ptc.remote.GitHubClientActivity;
 import com.diamon.ptc.remote.RemoteAgentActivity;
+import com.diamon.ptc.remote.RemoteAgentController;
 import com.diamon.ptc.remote.RemoteAgentRuntime;
+import com.diamon.ptc.remote.RemoteProfile;
+import com.diamon.ptc.remote.RemoteProfileStore;
+import com.diamon.ptc.remote.RemoteSyncEngine;
+import com.diamon.ptc.remote.SshTransport;
 import com.diamon.utilidades.GestorPantalla;
 import com.google.android.material.button.MaterialButton;
 
@@ -606,6 +613,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        RemoteAgentRuntime.get().removeListener(inlineAgentListener);
         // Al pasar a segundo plano no debe quedar una vista enfocada que pueda
         // quedar desacoplada antes del siguiente focus gain (NPE de ViewRootImpl).
         if (binding != null) {
@@ -839,16 +847,93 @@ public class MainActivity extends AppCompatActivity {
 
     private boolean isTerminalExpanded = false;
     private boolean isTerminalMinimized = false;
+    private boolean isAgentChatTabActive = false;
+
+    private final RemoteAgentRuntime.Listener inlineAgentListener = new RemoteAgentRuntime.Listener() {
+        @Override
+        public void onConnectionState(SshTransport.State state, String message) {
+            updateInlineAgentStatus(message);
+            updateEditorRemoteBadge();
+        }
+
+        @Override
+        public void onAgentState(AcpClient.State state, String message) {
+            updateInlineAgentStatus(message);
+        }
+
+        @Override
+        public void onTranscript(RemoteAgentController.TranscriptEvent event) {
+            if (binding != null && binding.textInlineTranscript != null) {
+                AgentDialogHelper.appendTranscriptEvent(
+                        binding.textInlineTranscript, binding.scrollInlineTranscript, event);
+            }
+        }
+
+        @Override
+        public void onSyncStatus(String message) {
+            updateInlineAgentStatus(message);
+            updateEditorRemoteBadge();
+        }
+
+        @Override
+        public void onConflicts(List<RemoteSyncEngine.Conflict> conflicts) {
+            if (!isFinishing() && !isDestroyed()) {
+                AgentDialogHelper.showConflictDialogs(MainActivity.this, new ArrayList<>(conflicts), 0);
+            }
+        }
+
+        @Override
+        public void onPermissionRequest(RemoteAgentController.PermissionRequest request) {
+            if (!isFinishing() && !isDestroyed()) {
+                AgentDialogHelper.showPermissionDialog(MainActivity.this, request);
+            }
+        }
+
+        @Override
+        public void onError(String message, Throwable error) {
+            updateInlineAgentStatus(message);
+            if (binding != null && binding.textInlineTranscript != null) {
+                AgentDialogHelper.appendColoredLine(
+                        binding.textInlineTranscript, binding.scrollInlineTranscript,
+                        "⚠ " + message, 0xFFF07178);
+            }
+        }
+    };
 
     private void setupListeners() {
         if (binding.btnClearLogs != null) {
-            binding.btnClearLogs.setOnClickListener(v -> clearTerminal());
+            binding.btnClearLogs.setOnClickListener(v -> {
+                if (isAgentChatTabActive && binding.textInlineTranscript != null) {
+                    binding.textInlineTranscript.setText("");
+                } else {
+                    clearTerminal();
+                }
+            });
         }
         if (binding.btnMinimizeTerminal != null) {
             binding.btnMinimizeTerminal.setOnClickListener(v -> toggleTerminalMinimize());
         }
         if (binding.btnToggleTerminalSize != null) {
             binding.btnToggleTerminalSize.setOnClickListener(v -> toggleTerminalSize());
+        }
+        if (binding.textTerminalTitle != null) {
+            binding.textTerminalTitle.setOnClickListener(v -> setAgentChatTabActive(false));
+        }
+        if (binding.btnTabAgentChat != null) {
+            binding.btnTabAgentChat.setOnClickListener(v -> setAgentChatTabActive(true));
+        }
+        if (binding.btnInlineAgentConfig != null) {
+            binding.btnInlineAgentConfig.setOnClickListener(
+                    v -> startActivity(new Intent(this, RemoteAgentActivity.class)));
+        }
+        if (binding.btnInlineAgentConnect != null) {
+            binding.btnInlineAgentConnect.setOnClickListener(v -> handleInlineAgentConnectClick());
+        }
+        if (binding.btnInlineSend != null) {
+            binding.btnInlineSend.setOnClickListener(v -> sendInlineAgentPrompt());
+        }
+        if (binding.btnInlineCancel != null) {
+            binding.btnInlineCancel.setOnClickListener(v -> RemoteAgentRuntime.get().cancelPrompt());
         }
         binding.btnAssemble.setOnClickListener(v -> assembleCode());
         binding.btnViewHex.setOnClickListener(v -> viewGeneratedFile(".hex"));
@@ -1403,6 +1488,7 @@ public class MainActivity extends AppCompatActivity {
         updateLineNumbers();
         binding.editAsm.post(this::updateLineNumbers);
         RemoteAgentRuntime.get().bindEditor(binding.editAsm, state.activeFile);
+        updateEditorRemoteBadge();
     }
 
     private void applyRemoteFilesToMainProject(java.util.Map<String, String> updatedFiles, List<String> deletedFiles) {
@@ -1411,7 +1497,9 @@ public class MainActivity extends AppCompatActivity {
         }
         boolean currentModuleChanged = false;
         boolean activeFileUpdated = false;
+        boolean activeFileReplacedByNew = false;
         ModuleState current = getCurrentState();
+        String previousActive = current.activeFile;
 
         if (updatedFiles != null) {
             for (java.util.Map.Entry<String, String> entry : updatedFiles.entrySet()) {
@@ -1433,11 +1521,17 @@ public class MainActivity extends AppCompatActivity {
                         && !fileName.equals(placeholderName)) {
                     targetState.files.remove(placeholderName);
                     targetState.activeFile = fileName;
+                    if (targetState == current) {
+                        activeFileReplacedByNew = true;
+                    }
                 }
 
                 targetState.files.put(fileName, content);
                 if (targetState.activeFile == null || !targetState.files.containsKey(targetState.activeFile)) {
                     targetState.activeFile = fileName;
+                    if (targetState == current) {
+                        activeFileReplacedByNew = true;
+                    }
                 }
                 if (targetState == current) {
                     currentModuleChanged = true;
@@ -1464,6 +1558,7 @@ public class MainActivity extends AppCompatActivity {
                     if (current == cState) {
                         currentModuleChanged = true;
                         activeFileUpdated = true;
+                        activeFileReplacedByNew = true;
                     }
                 }
                 if (asmState.files.remove(fileName) != null) {
@@ -1477,6 +1572,7 @@ public class MainActivity extends AppCompatActivity {
                     if (current == asmState) {
                         currentModuleChanged = true;
                         activeFileUpdated = true;
+                        activeFileReplacedByNew = true;
                     }
                 }
             }
@@ -1485,7 +1581,15 @@ public class MainActivity extends AppCompatActivity {
         if (currentModuleChanged) {
             refreshTabs();
             if (activeFileUpdated) {
-                loadActiveFileInEditor();
+                boolean editorLiveAttached = RemoteAgentRuntime.get().editor().isAttached()
+                        && previousActive != null
+                        && previousActive.equals(current.activeFile)
+                        && !activeFileReplacedByNew;
+                if (!editorLiveAttached) {
+                    loadActiveFileInEditor();
+                } else {
+                    updateEditorRemoteBadge();
+                }
             }
         }
     }
@@ -3463,6 +3567,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (isTerminalMinimized) {
             binding.scrollLogs.setVisibility(View.GONE);
+            if (binding.panelAgentChat != null) binding.panelAgentChat.setVisibility(View.GONE);
             if (binding.btnClearLogs != null) binding.btnClearLogs.setVisibility(View.GONE);
             if (binding.btnToggleTerminalSize != null) binding.btnToggleTerminalSize.setVisibility(View.GONE);
             if (binding.btnMinimizeTerminal != null) {
@@ -3472,7 +3577,10 @@ public class MainActivity extends AppCompatActivity {
             lpLogs.verticalWeight = 0f;
             lpEditor.verticalWeight = 1.0f;
         } else {
-            binding.scrollLogs.setVisibility(View.VISIBLE);
+            binding.scrollLogs.setVisibility(isAgentChatTabActive ? View.GONE : View.VISIBLE);
+            if (binding.panelAgentChat != null) {
+                binding.panelAgentChat.setVisibility(isAgentChatTabActive ? View.VISIBLE : View.GONE);
+            }
             if (binding.btnClearLogs != null) binding.btnClearLogs.setVisibility(View.VISIBLE);
             if (binding.btnToggleTerminalSize != null) binding.btnToggleTerminalSize.setVisibility(View.VISIBLE);
             if (binding.btnMinimizeTerminal != null) {
@@ -3484,6 +3592,114 @@ public class MainActivity extends AppCompatActivity {
         }
         binding.cardLogs.setLayoutParams(lpLogs);
         binding.cardEditor.setLayoutParams(lpEditor);
+    }
+
+    private void setAgentChatTabActive(boolean active) {
+        isAgentChatTabActive = active;
+        if (isTerminalMinimized) {
+            toggleTerminalMinimize();
+        }
+        if (binding.scrollLogs != null) {
+            binding.scrollLogs.setVisibility(active ? View.GONE : View.VISIBLE);
+        }
+        if (binding.panelAgentChat != null) {
+            binding.panelAgentChat.setVisibility(active ? View.VISIBLE : View.GONE);
+        }
+        if (binding.textTerminalTitle != null) {
+            binding.textTerminalTitle.setTextColor(active ? 0xFF8B949E : 0xFF80CBC4);
+        }
+        if (binding.btnTabAgentChat != null) {
+            binding.btnTabAgentChat.setTextColor(active ? 0xFF80CBC4 : 0xFF8B949E);
+        }
+        if (active) {
+            refreshInlineAgentUi();
+        }
+    }
+
+    private void refreshInlineAgentUi() {
+        if (binding == null) {
+            return;
+        }
+        updateInlineAgentStatus(RemoteAgentRuntime.get().lastStatus());
+        if (binding.textInlineTranscript != null) {
+            AgentDialogHelper.renderTranscript(
+                    binding.textInlineTranscript,
+                    binding.scrollInlineTranscript,
+                    RemoteAgentRuntime.get().transcript());
+        }
+        updateEditorRemoteBadge();
+    }
+
+    private void updateInlineAgentStatus(String status) {
+        if (binding == null || binding.textInlineAgentStatus == null) {
+            return;
+        }
+        boolean connected = RemoteAgentRuntime.get().isConnected();
+        binding.textInlineAgentStatus.setText(
+                status == null || status.isEmpty()
+                        ? getString(R.string.remote_status_disconnected)
+                        : status);
+        if (binding.btnInlineAgentConnect != null) {
+            binding.btnInlineAgentConnect.setText(
+                    connected ? R.string.remote_disconnect : R.string.remote_connect);
+        }
+        if (binding.btnInlineSend != null) {
+            binding.btnInlineSend.setEnabled(connected);
+        }
+    }
+
+    private void updateEditorRemoteBadge() {
+        if (binding == null || binding.textEditorRemoteBadge == null) {
+            return;
+        }
+        String linkedPath = RemoteAgentRuntime.get().editor().openPath();
+        if (RemoteAgentRuntime.get().isConnected() && linkedPath != null && !linkedPath.isEmpty()) {
+            binding.textEditorRemoteBadge.setText(getString(R.string.editor_remote_linked_badge, linkedPath));
+            binding.textEditorRemoteBadge.setVisibility(View.VISIBLE);
+        } else {
+            binding.textEditorRemoteBadge.setVisibility(View.GONE);
+        }
+    }
+
+    private void handleInlineAgentConnectClick() {
+        if (RemoteAgentRuntime.get().isConnected()) {
+            RemoteAgentRuntime.get().disconnect(this);
+            updateInlineAgentStatus(getString(R.string.remote_status_disconnected));
+            updateEditorRemoteBadge();
+            return;
+        }
+        RemoteProfileStore store = new RemoteProfileStore(this);
+        List<RemoteProfile> profiles = store.list();
+        if (profiles.isEmpty()) {
+            startActivity(new Intent(this, RemoteAgentActivity.class));
+            return;
+        }
+        String activeId = store.getActiveId();
+        RemoteProfile target = store.find(activeId);
+        if (target == null) {
+            target = profiles.get(0);
+        }
+        if (!target.isComplete()) {
+            startActivity(new Intent(this, RemoteAgentActivity.class));
+            return;
+        }
+        RemoteAgentRuntime.get().connect(this, target);
+        updateInlineAgentStatus(getString(R.string.remote_notification_connecting));
+    }
+
+    private void sendInlineAgentPrompt() {
+        if (!RemoteAgentRuntime.get().isConnected()) {
+            Toast.makeText(this, getString(R.string.inline_agent_connect_first), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String text = binding.editInlinePrompt.getText() == null
+                ? ""
+                : binding.editInlinePrompt.getText().toString().trim();
+        if (text.isEmpty()) {
+            return;
+        }
+        binding.editInlinePrompt.setText("");
+        RemoteAgentRuntime.get().prompt(text);
     }
 
     private void updateLogs(String text) {
@@ -3532,6 +3748,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        RemoteAgentRuntime.get().addListener(inlineAgentListener);
+        refreshInlineAgentUi();
+    }
+
+    @Override
     protected void onPause() {
         RemoteAgentRuntime.get().unbindEditor();
         if (mBannerAdView != null) {
@@ -3549,6 +3772,11 @@ public class MainActivity extends AppCompatActivity {
         RemoteAgentRuntime.get().flushPendingProjectSync();
         if (binding != null) {
             RemoteAgentRuntime.get().bindEditor(binding.editAsm, getCurrentState().activeFile);
+            if (RemoteAgentRuntime.get().consumeOpenInlineAgentPanel()) {
+                setAgentChatTabActive(true);
+            } else {
+                refreshInlineAgentUi();
+            }
         }
     }
 
