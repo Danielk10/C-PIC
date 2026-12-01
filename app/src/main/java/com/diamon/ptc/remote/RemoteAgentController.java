@@ -98,6 +98,11 @@ public final class RemoteAgentController {
         thread.setDaemon(true);
         return thread;
     });
+    private final ExecutorService localIo = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "remote-agent-local-io");
+        thread.setDaemon(true);
+        return thread;
+    });
     private final AtomicBoolean connecting = new AtomicBoolean(false);
     private final AtomicBoolean connected = new AtomicBoolean(false);
 
@@ -189,9 +194,17 @@ public final class RemoteAgentController {
                 }
 
                 connected.set(true);
-                sync.start();
                 emitTranscript(TranscriptKind.SYSTEM, "Conectado. Proyecto: " + transport.remoteProjectPath());
-                sync.requestSync();
+                RemoteSyncEngine.SyncReport initial = sync.syncNow();
+                if (initial.success && initial.scannedFiles == 0) {
+                    int seeded = RemoteAgentRuntime.get().syncAppProjectToWorkspace(workspace);
+                    if (seeded > 0) {
+                        RemoteSyncEngine.SyncReport uploaded = sync.uploadProject();
+                        emitTranscript(TranscriptKind.SYSTEM,
+                                "Proyecto de la app creado en el host (" + uploaded.uploaded.size() + " archivos)");
+                    }
+                }
+                sync.start();
                 startAgent();
             } catch (SshTransport.SshException error) {
                 connected.set(false);
@@ -407,6 +420,21 @@ public final class RemoteAgentController {
         }
     }
 
+    public void reconnectAgent() {
+        if (!isConnected()) {
+            notifyError("Conecta SSH primero antes de iniciar el agente", null);
+            return;
+        }
+        network.execute(() -> {
+            if (acp != null) {
+                acp.stop();
+                acp = null;
+            }
+            agentRestarts = 0;
+            startAgent();
+        });
+    }
+
     // ------------------------------------------------------------------
     // Sincronización
     // ------------------------------------------------------------------
@@ -424,6 +452,23 @@ public final class RemoteAgentController {
         if (engine != null && path != null) {
             engine.markLocalEdit(path);
         }
+    }
+
+    public void saveAndMarkLocalEdit(String path, String content) {
+        if (path == null) {
+            return;
+        }
+        localIo.execute(() -> {
+            RemoteWorkspace ws = workspace;
+            RemoteSyncEngine engine = sync;
+            if (ws == null || engine == null || !connected.get()) {
+                return;
+            }
+            if (ws.writeText(path, content == null ? "" : content)) {
+                engine.markLocalEdit(path);
+                engine.requestSync();
+            }
+        });
     }
 
     public void acceptRemote(String path) {
@@ -453,6 +498,7 @@ public final class RemoteAgentController {
                 if (engine == null) {
                     return;
                 }
+                RemoteAgentRuntime.get().syncAppProjectToWorkspace(workspace);
                 RemoteSyncEngine.SyncReport report = engine.uploadProject();
                 emitTranscript(TranscriptKind.SYSTEM, report.message);
             } catch (Exception error) {
@@ -666,6 +712,7 @@ public final class RemoteAgentController {
             }
         });
         network.shutdown();
+        localIo.shutdown();
     }
 
     public List<String> excludes() {

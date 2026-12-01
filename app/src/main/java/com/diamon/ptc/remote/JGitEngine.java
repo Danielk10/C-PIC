@@ -302,6 +302,25 @@ public final class JGitEngine implements GitEngine {
     }
 
     @Override
+    public void setRemoteUrl(File directory, String remoteName, String url) throws GitException {
+        requireSupport();
+        if (url == null || url.trim().isEmpty()) {
+            throw new GitException("Falta la URL del remoto", null);
+        }
+        String name = (remoteName == null || remoteName.trim().isEmpty())
+                ? DEFAULT_REMOTE
+                : remoteName.trim();
+        try (Git git = Git.open(directory)) {
+            org.eclipse.jgit.lib.StoredConfig config = git.getRepository().getConfig();
+            config.setString("remote", name, "url", url.trim());
+            config.setString("remote", name, "fetch", "+refs/heads/*:refs/remotes/" + name + "/*");
+            config.save();
+        } catch (IOException error) {
+            throw new GitException("No se pudo guardar el remoto Git: " + error.getMessage(), error);
+        }
+    }
+
+    @Override
     public List<String> recentCommits(File directory, int limit) throws GitException {
         requireSupport();
         List<String> commits = new ArrayList<>();
@@ -325,7 +344,12 @@ public final class JGitEngine implements GitEngine {
         String token = explicitToken;
         if (token == null || token.isEmpty()) {
             try {
-                token = secureStore.get(profile.secretGitToken());
+                if (profile != null) {
+                    token = secureStore.get(profile.secretGitToken());
+                }
+                if ((token == null || token.isEmpty()) && secureStore != null) {
+                    token = secureStore.get(GitHubAccountStore.SECRET_KEY_TOKEN);
+                }
             } catch (SecureStore.SecureStoreException error) {
                 Log.w(TAG, "No se pudo leer el token de Git", error);
             }
@@ -351,15 +375,17 @@ public final class JGitEngine implements GitEngine {
     private SshSessionFactory createSshSessionFactory() {
         final JSch jsch = new JSch();
         try {
-            String privateKey = secureStore.get("ssh-key:" + profile.id);
-            String passphrase = secureStore.get(profile.secretKeyPassphrase());
-            if (privateKey != null && !privateKey.trim().isEmpty()) {
-                jsch.addIdentity("cpic-git-" + profile.id,
-                        privateKey.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                        null,
-                        passphrase == null || passphrase.isEmpty()
-                                ? null
-                                : passphrase.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            if (profile != null) {
+                String privateKey = secureStore.get("ssh-key:" + profile.id);
+                String passphrase = secureStore.get(profile.secretKeyPassphrase());
+                if (privateKey != null && !privateKey.trim().isEmpty()) {
+                    jsch.addIdentity("cpic-git-" + profile.id,
+                            privateKey.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                            null,
+                            passphrase == null || passphrase.isEmpty()
+                                    ? null
+                                    : passphrase.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
             }
         } catch (Exception error) {
             Log.w(TAG, "No se pudo cargar la clave SSH para Git", error);
@@ -412,15 +438,18 @@ public final class JGitEngine implements GitEngine {
                 hostKeyRepository = repository;
 
                 String user = uri.getUser();
-                if (user == null || user.isEmpty()) {
+                if ((user == null || user.isEmpty()) && profile != null) {
                     user = profile.user;
+                }
+                if (user == null || user.isEmpty()) {
+                    user = "git";
                 }
                 Session session = jsch.getSession(user, host, port);
                 session.setHostKeyRepository(repository);
                 session.setConfig("StrictHostKeyChecking", "yes");
                 session.setServerAliveInterval(30000);
                 session.setTimeout(timeoutMs);
-                if (profile.authMode == RemoteProfile.AuthMode.PASSWORD) {
+                if (profile != null && profile.authMode == RemoteProfile.AuthMode.PASSWORD) {
                     session.setConfig("PreferredAuthentications",
                             "password,keyboard-interactive");
                     String password = secureStore.get(profile.secretKeyPassword());

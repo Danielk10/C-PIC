@@ -22,6 +22,10 @@
         android:title="@string/menu_remote_agent"
         app:showAsAction="never" />
     <item
+        android:id="@+id/action_github_client"
+        android:title="@string/menu_github_client"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_change_export_folder"
         android:title="@string/menu_change_export_folder"
         app:showAsAction="never" />

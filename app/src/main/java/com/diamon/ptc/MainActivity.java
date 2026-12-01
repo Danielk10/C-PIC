@@ -57,6 +57,7 @@ import androidx.documentfile.provider.DocumentFile;
 
 import com.diamon.ptc.databinding.ActivityMainBinding;
 import com.diamon.ptc.policy.PolicyActivity;
+import com.diamon.ptc.remote.GitHubClientActivity;
 import com.diamon.ptc.remote.RemoteAgentActivity;
 import com.diamon.ptc.remote.RemoteAgentRuntime;
 import com.diamon.utilidades.GestorPantalla;
@@ -186,6 +187,7 @@ public class MainActivity extends AppCompatActivity {
     private final List<ForegroundColorSpan> activeHighlightSpans = new ArrayList<>();
     private final Runnable highlightTask = this::applySyntaxHighlighting;
     private boolean isApplyingHighlight;
+    private boolean isApplyingRemoteProjectSync;
     private boolean isUpdatingProjectName; // Flag para evitar bucles infinitos en el TextWatcher
     private boolean currentModeIsC;
     private InterstitialAd mInterstitialAd;
@@ -215,8 +217,27 @@ public class MainActivity extends AppCompatActivity {
     private final Handler logHandler = new Handler(Looper.getMainLooper());
     private boolean isLogUpdatePending = false;
     private volatile boolean isCompiling = false;
+    private final StringBuilder activeBuildLog = new StringBuilder();
+    private volatile boolean capturingBuildLog = false;
     private boolean consentRequested = false;
     private GestorPantalla gestorPantalla;
+    private final RemoteAgentRuntime.ProjectBridge remoteProjectBridge = new RemoteAgentRuntime.ProjectBridge() {
+        @Override
+        public String getActiveProjectName() {
+            return resolveProjectName();
+        }
+
+        @Override
+        public java.util.Map<String, String> snapshotProjectFiles() {
+            saveActiveEditorContent();
+            return new LinkedHashMap<>(getCurrentState().files);
+        }
+
+        @Override
+        public void applyRemoteProjectSync(java.util.Map<String, String> updatedFiles, List<String> deletedFiles) {
+            applyRemoteFilesToMainProject(updatedFiles, deletedFiles);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -237,6 +258,7 @@ public class MainActivity extends AppCompatActivity {
 
         initInitialGenericNames();
         initModuleStates();
+        RemoteAgentRuntime.get().bindProjectBridge(remoteProjectBridge);
 
         currentModeIsC = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(KEY_SELECTED_LANGUAGE, false);
         binding.toggleLanguage.check(currentModeIsC ? binding.btnLangC.getId() : binding.btnLangAsm.getId());
@@ -785,6 +807,9 @@ public class MainActivity extends AppCompatActivity {
         } else if (id == R.id.action_remote_agent) {
             startActivity(new Intent(this, RemoteAgentActivity.class));
             return true;
+        } else if (id == R.id.action_github_client) {
+            startActivity(new Intent(this, GitHubClientActivity.class));
+            return true;
         } else if (id == R.id.action_change_export_folder) {
             launchFolderPicker(true);
             return true;
@@ -857,11 +882,13 @@ public class MainActivity extends AppCompatActivity {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
             @Override public void afterTextChanged(Editable s) {
-                if (isApplyingHighlight) return;
+                if (isApplyingHighlight || isApplyingRemoteProjectSync) return;
                 saveActiveEditorContent();
                 updateLineNumbers();
                 scheduleSyntaxHighlighting();
-                RemoteAgentRuntime.get().onLocalEditorChange(getCurrentState().activeFile);
+                RemoteAgentRuntime.get().onLocalEditorChange(
+                        getCurrentState().activeFile,
+                        s == null ? "" : s.toString());
             }
         });
 
@@ -931,6 +958,7 @@ public class MainActivity extends AppCompatActivity {
             state.currentProjectName = newEffectiveName;
 
             refreshTabs();
+            RemoteAgentRuntime.get().onLocalEditorChange(newFileName, content);
         }
     }
 
@@ -1099,6 +1127,7 @@ public class MainActivity extends AppCompatActivity {
                     state.activeFile = name;
                     refreshTabs();
                     loadActiveFileInEditor();
+                    RemoteAgentRuntime.get().onLocalEditorChange(name, "");
                 })
                 .setNegativeButton(getString(R.string.btn_cancel), null)
                 .show();
@@ -1180,6 +1209,9 @@ public class MainActivity extends AppCompatActivity {
             String uniqueName = makeUniqueFileName(targetState, name);
             targetState.files.put(uniqueName, content);
             targetState.activeFile = uniqueName;
+            if (targetState == currentState) {
+                RemoteAgentRuntime.get().onLocalEditorChange(uniqueName, content);
+            }
 
             if (targetState == currentState) {
                 lastImportedInCurrent = uniqueName;
@@ -1307,6 +1339,7 @@ public class MainActivity extends AppCompatActivity {
             binding.editAsm.setSelection(binding.editAsm.getText().length());
             refreshEditorHighlighting();
             updateLineNumbers();
+            RemoteAgentRuntime.get().onLocalEditorChange(state.activeFile, newCode);
             String deviceName = (selectedDevice != null && !selectedDevice.isEmpty())
                     ? selectedDevice
                     : currentPort.familyName;
@@ -1359,12 +1392,102 @@ public class MainActivity extends AppCompatActivity {
         // El enlace anterior apunta a otro archivo: soltarlo antes de reemplazar
         // el texto evita marcar el archivo nuevo como editado localmente.
         RemoteAgentRuntime.get().unbindEditor();
-        binding.editAsm.setText(content);
-        binding.editAsm.setSelection(binding.editAsm.getText().length());
+        isApplyingRemoteProjectSync = true;
+        try {
+            binding.editAsm.setText(content);
+            binding.editAsm.setSelection(binding.editAsm.getText().length());
+        } finally {
+            isApplyingRemoteProjectSync = false;
+        }
         refreshEditorHighlighting();
         updateLineNumbers();
         binding.editAsm.post(this::updateLineNumbers);
         RemoteAgentRuntime.get().bindEditor(binding.editAsm, state.activeFile);
+    }
+
+    private void applyRemoteFilesToMainProject(java.util.Map<String, String> updatedFiles, List<String> deletedFiles) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        boolean currentModuleChanged = false;
+        boolean activeFileUpdated = false;
+        ModuleState current = getCurrentState();
+
+        if (updatedFiles != null) {
+            for (java.util.Map.Entry<String, String> entry : updatedFiles.entrySet()) {
+                String fileName = entry.getKey();
+                if (fileName == null || fileName.trim().isEmpty()) {
+                    continue;
+                }
+                String content = entry.getValue() == null ? "" : entry.getValue();
+                ModuleState targetState = isCSourceFile(fileName)
+                        ? cState
+                        : (isAsmSourceFile(fileName) ? asmState : current);
+
+                String placeholderName = targetState.genericBaseName + (targetState == cState ? ".c" : ".asm");
+                String placeholderDefault = targetState == cState ? DEFAULT_C : DEFAULT_ASM;
+                if (targetState.currentProjectName.equals(targetState.genericBaseName)
+                        && targetState.files.size() == 1
+                        && targetState.files.containsKey(placeholderName)
+                        && placeholderDefault.equals(targetState.files.get(placeholderName))
+                        && !fileName.equals(placeholderName)) {
+                    targetState.files.remove(placeholderName);
+                    targetState.activeFile = fileName;
+                }
+
+                targetState.files.put(fileName, content);
+                if (targetState.activeFile == null || !targetState.files.containsKey(targetState.activeFile)) {
+                    targetState.activeFile = fileName;
+                }
+                if (targetState == current) {
+                    currentModuleChanged = true;
+                    if (fileName.equals(current.activeFile)) {
+                        activeFileUpdated = true;
+                    }
+                }
+            }
+        }
+
+        if (deletedFiles != null) {
+            for (String fileName : deletedFiles) {
+                if (fileName == null || fileName.isEmpty()) {
+                    continue;
+                }
+                if (cState.files.remove(fileName) != null) {
+                    if (cState.files.isEmpty()) {
+                        String fallback = cState.currentProjectName + ".c";
+                        cState.files.put(fallback, "");
+                        cState.activeFile = fallback;
+                    } else if (fileName.equals(cState.activeFile)) {
+                        cState.activeFile = cState.files.keySet().iterator().next();
+                    }
+                    if (current == cState) {
+                        currentModuleChanged = true;
+                        activeFileUpdated = true;
+                    }
+                }
+                if (asmState.files.remove(fileName) != null) {
+                    if (asmState.files.isEmpty()) {
+                        String fallback = asmState.currentProjectName + ".asm";
+                        asmState.files.put(fallback, "");
+                        asmState.activeFile = fallback;
+                    } else if (fileName.equals(asmState.activeFile)) {
+                        asmState.activeFile = asmState.files.keySet().iterator().next();
+                    }
+                    if (current == asmState) {
+                        currentModuleChanged = true;
+                        activeFileUpdated = true;
+                    }
+                }
+            }
+        }
+
+        if (currentModuleChanged) {
+            refreshTabs();
+            if (activeFileUpdated) {
+                loadActiveFileInEditor();
+            }
+        }
     }
 
     private int lastLineCount = -1;
@@ -1970,6 +2093,8 @@ public class MainActivity extends AppCompatActivity {
                                     String activeFileName, String projectName) {
         executeAsync(() -> {
             isCompiling = true;
+            startBuildLogCapture();
+            boolean succeeded = false;
             try {
                 List<String> asmFiles = collectSourceFiles(snapshotFiles, ".asm");
                 if (asmFiles.isEmpty()) {
@@ -2038,8 +2163,9 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 applyOptionalPostProcessing(projectDir, outputBaseName);
-                checkGenerationSuccess(projectDir, ".hex", false);
+                succeeded = checkGenerationSuccess(projectDir, ".hex", false);
             } finally {
+                publishCapturedBuildLog(projectDir, projectName, false, selectedPic, succeeded);
                 isCompiling = false;
             }
         });
@@ -2049,6 +2175,8 @@ public class MainActivity extends AppCompatActivity {
                                  String activeFileName, String projectName) {
         executeAsync(() -> {
             isCompiling = true;
+            startBuildLogCapture();
+            boolean succeeded = false;
             try {
                 List<String> cFiles = collectSourceFiles(snapshotFiles, ".c");
 
@@ -2200,8 +2328,9 @@ public class MainActivity extends AppCompatActivity {
                 // Normalizar salidas
                 normalizeCOutputArtifacts(projectDir, outputBaseName);
                 applyOptionalPostProcessing(projectDir, outputBaseName);
-                checkGenerationSuccess(projectDir, ".hex", true);
+                succeeded = checkGenerationSuccess(projectDir, ".hex", true);
             } finally {
+                publishCapturedBuildLog(projectDir, projectName, true, selectedDevice, succeeded);
                 isCompiling = false;
             }
         });
@@ -2270,11 +2399,11 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void checkGenerationSuccess(File projectDir, String extension, boolean isCModule) {
+    private boolean checkGenerationSuccess(File projectDir, String extension, boolean isCModule) {
         File[] files = projectDir.listFiles();
         if (files == null) {
             log(getString(R.string.log_no_output_found, extension));
-            return;
+            return false;
         }
 
         List<String> generatedFiles = new ArrayList<>();
@@ -2300,9 +2429,57 @@ public class MainActivity extends AppCompatActivity {
         if (expectedFile != null) {
             log(getString(isCModule ? R.string.log_compile_success : R.string.log_assemble_success));
             log(getString(R.string.log_generated_output, expectedFile.getName()));
-            return;
+            return true;
         }
         log(getString(R.string.log_no_expected_output, extension));
+        return false;
+    }
+
+    private void startBuildLogCapture() {
+        synchronized (activeBuildLog) {
+            activeBuildLog.setLength(0);
+        }
+        capturingBuildLog = true;
+    }
+
+    private void appendCapturedBuildLog(String text) {
+        if (!capturingBuildLog || text == null || text.isEmpty()) {
+            return;
+        }
+        synchronized (activeBuildLog) {
+            if (activeBuildLog.length() < 256 * 1024) {
+                activeBuildLog.append(text);
+            }
+        }
+    }
+
+    private void publishCapturedBuildLog(File projectDir,
+                                         String projectName,
+                                         boolean isCModule,
+                                         String targetDevice,
+                                         boolean succeeded) {
+        capturingBuildLog = false;
+        String captured;
+        synchronized (activeBuildLog) {
+            captured = activeBuildLog.toString();
+            activeBuildLog.setLength(0);
+        }
+        StringBuilder header = new StringBuilder();
+        header.append("Proyecto: ").append(projectName == null ? "" : projectName).append('\n');
+        header.append("Modo: ").append(isCModule ? "C (SDCC)" : "ASM (GPUTILS)").append('\n');
+        if (targetDevice != null && !targetDevice.trim().isEmpty()) {
+            header.append("Dispositivo: ").append(targetDevice.trim()).append('\n');
+        }
+        header.append("Resultado: ").append(succeeded ? "OK" : "ERROR").append('\n');
+        header.append("Fecha: ").append(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date())).append('\n');
+        header.append("---\n");
+        header.append(captured);
+
+        String fullLog = header.toString();
+        if (projectDir != null) {
+            FileManager.writeToFile(new File(projectDir, RemoteAgentRuntime.BUILD_LOG_FILE), fullLog);
+        }
+        RemoteAgentRuntime.get().publishBuildLog(fullLog);
     }
 
     private File getProjectDir(String projectName) {
@@ -3082,6 +3259,7 @@ public class MainActivity extends AppCompatActivity {
     };
 
     public void log(String message) {
+        appendCapturedBuildLog(message + "\n");
         if (Looper.myLooper() == Looper.getMainLooper()) {
             appendLogOnUi(message);
         } else {
@@ -3090,6 +3268,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void logRaw(String chunk) {
+        appendCapturedBuildLog(chunk);
         if (Looper.myLooper() == Looper.getMainLooper()) {
             appendRawLogOnUi(chunk);
         } else {
@@ -3367,6 +3546,7 @@ public class MainActivity extends AppCompatActivity {
         if (mBannerAdView != null) {
             mBannerAdView.resume();
         }
+        RemoteAgentRuntime.get().flushPendingProjectSync();
         if (binding != null) {
             RemoteAgentRuntime.get().bindEditor(binding.editAsm, getCurrentState().activeFile);
         }
@@ -3374,6 +3554,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        RemoteAgentRuntime.get().unbindProjectBridge(remoteProjectBridge);
         // No dejar una vista enfocada al desacoplar la jerarquía: ViewRootImpl
         // puede lanzar NPE en fireAccessibilityFocusEventIfHasFocusedNode.
         if (binding != null) {

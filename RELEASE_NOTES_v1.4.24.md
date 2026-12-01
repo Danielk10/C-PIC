@@ -15,8 +15,14 @@ vivo, resolución de conflictos y un cliente Git real embebido con JGit.
   con Android Keystore y confianza TOFU de huellas SHA-256.
 - **ACP v1**: Claude Code ACP (`claude-agent-acp`), Codex ACP (`codex-acp`), Gemini CLI (`gemini --acp`), **Antigravity CLI**
   (`agy acp`), **OpenCode** (`opencode acp`) y comando personalizado.
-- **Editor en vivo**: los archivos que crea o modifica el agente aparecen en el
-  editor; las ediciones locales se suben en el siguiente ciclo.
+- **Editor y proyecto en vivo**: al conectar SSH se crea la carpeta elegida en
+  la PC y se sube el proyecto de la app si el destino está vacío; las ediciones
+  del editor y los archivos creados por el agente se sincronizan en ambos
+  sentidos.
+- **Cliente GitHub independiente**: nueva pantalla **GitHub (Git)** sin
+  necesidad de SSH para iniciar sesión con token personal o correo + token,
+  listar/crear repositorios y ejecutar `init`, `clone`, `commit`, `push`, `pull`
+  y cambio de ramas con JGit sobre el proyecto de la app.
 - **Sincronización**: manifiesto remoto con SHA-256, SFTP, watcher
   `inotifywait` con sondeo de respaldo y diálogo de conflictos.
 - **Git embebido (JGit 6.10)**: clonar, estado, preparar, commit, push, pull,
@@ -56,8 +62,13 @@ resolution, and a real embedded Git client based on JGit.
   encrypted store, and TOFU trust for SHA-256 fingerprints.
 - **ACP v1**: Claude Code ACP (`claude-agent-acp`), Codex ACP (`codex-acp`), Gemini CLI (`gemini --acp`), **Antigravity CLI**
   (`agy acp`), **OpenCode** (`opencode acp`), and a custom command.
-- **Live editor**: files created or changed by the agent appear in the editor;
-  local edits are uploaded on the next cycle.
+- **Live editor and project sync**: connecting over SSH creates the chosen PC
+  folder and uploads the app project when empty; editor changes and files
+  created by the agent sync both ways.
+- **Standalone GitHub client**: new **GitHub (Git)** screen independent of SSH
+  to sign in with a personal token or email + token, browse/create repositories,
+  and run `init`, `clone`, `commit`, `push`, `pull`, and branch checkout with
+  JGit on the app project.
 - **Sync**: remote manifest with SHA-256, SFTP, `inotifywait` watcher with
   polling fallback, and a conflict dialog.
 - **Embedded Git (JGit 6.10)**: clone, status, stage, commit, push, pull,

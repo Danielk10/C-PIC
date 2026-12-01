@@ -80,7 +80,7 @@ public final class RemoteWorkspace {
     // Manifiesto
     // ------------------------------------------------------------------
 
-    public String[] loadManifest() {
+    public synchronized String[] loadManifest() {
         File file = new File(stateDir, "manifest.txt");
         if (!file.isFile()) {
             return new String[0];
@@ -101,7 +101,7 @@ public final class RemoteWorkspace {
         return valid.toArray(new String[0]);
     }
 
-    public void saveManifest(String[] manifest) {
+    public synchronized void saveManifest(String[] manifest) {
         File file = new File(stateDir, "manifest.txt");
         try (FileOutputStream output = new FileOutputStream(file)) {
             StringBuilder builder = new StringBuilder();
@@ -119,7 +119,7 @@ public final class RemoteWorkspace {
     // ------------------------------------------------------------------
 
     /** Marca un archivo local como pendiente de subir, recordando su base remota. */
-    public void markDirty(String relativePath, String remoteBaseHash) {
+    public synchronized void markDirty(String relativePath, String remoteBaseHash) {
         String raw = preferences.getString("dirty", "{}");
         try {
             JSONObject object = new JSONObject(raw);
@@ -130,7 +130,7 @@ public final class RemoteWorkspace {
         }
     }
 
-    public void clearDirty(String relativePath) {
+    public synchronized void clearDirty(String relativePath) {
         String raw = preferences.getString("dirty", "{}");
         try {
             JSONObject object = new JSONObject(raw);
@@ -141,7 +141,7 @@ public final class RemoteWorkspace {
         }
     }
 
-    public Map<String, String> dirtyFiles() {
+    public synchronized Map<String, String> dirtyFiles() {
         Map<String, String> dirty = new LinkedHashMap<>();
         String raw = preferences.getString("dirty", "{}");
         try {
@@ -166,7 +166,7 @@ public final class RemoteWorkspace {
         }
     }
 
-    public String readText(String relativePath) {
+    public synchronized String readText(String relativePath) {
         try {
             File file = resolve(relativePath);
             if (!file.isFile()) {
@@ -190,7 +190,7 @@ public final class RemoteWorkspace {
         }
     }
 
-    public boolean writeText(String relativePath, String content) {
+    public synchronized boolean writeText(String relativePath, String content) {
         try {
             File file = resolve(relativePath);
             File parent = file.getParentFile();

@@ -69,6 +69,11 @@
             android:exported="false"
             android:label="@string/remote_title"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".remote.GitHubClientActivity"
+            android:exported="false"
+            android:label="@string/github_title"
+            android:windowSoftInputMode="adjustResize" />
 
         <service
             android:name=".remote.RemoteAgentService"

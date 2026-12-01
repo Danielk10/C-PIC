@@ -337,6 +337,15 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/remote_cancel" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_reconnect_agent"
+                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/remote_reconnect_agent"
+                            android:textColor="@color/primary" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -538,6 +547,14 @@
                             android:layout_weight="1"
                             android:text="@string/remote_git_pull" />
                     </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_open_github"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/remote_open_github_client" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>

@@ -5,6 +5,7 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -192,6 +193,10 @@ public final class RemoteAgentActivity extends AppCompatActivity {
     private void setupListeners() {
         binding.btnNewProfile.setOnClickListener(view -> {
             draft = new RemoteProfile();
+            String appProject = RemoteAgentRuntime.get().activeAppProjectName();
+            if (!appProject.isEmpty()) {
+                draft.remotePath = "~/proyectos/" + RemotePaths.sanitize(appProject);
+            }
             populate(draft);
             binding.textKeyStatus.setText(R.string.remote_key_missing);
         });
@@ -220,6 +225,11 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         binding.btnSend.setOnClickListener(view -> sendPrompt());
         binding.btnCancelPrompt.setOnClickListener(view ->
                 RemoteAgentRuntime.get().cancelPrompt());
+        binding.btnReconnectAgent.setOnClickListener(view -> {
+            if (ensureConnected()) {
+                RemoteAgentRuntime.get().reconnectAgent();
+            }
+        });
 
         binding.btnSync.setOnClickListener(view -> {
             if (ensureConnected()) {
@@ -298,6 +308,8 @@ public final class RemoteAgentActivity extends AppCompatActivity {
                 RemoteAgentRuntime.get().gitPull();
             }
         });
+        binding.btnOpenGithub.setOnClickListener(view ->
+                startActivity(new Intent(this, GitHubClientActivity.class)));
 
         binding.textTranscript.setOnLongClickListener(view -> {
             copyTranscript();
@@ -353,8 +365,11 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         binding.spinnerAgent.setSelection(agentIndex(profile.agentKind));
         binding.editAgentCommand.setText(profile.agentCommand);
         binding.editGitUrl.setText(profile.gitRemoteUrl);
-        binding.editGitName.setText(profile.gitUserName);
-        binding.editGitEmail.setText(profile.gitUserEmail);
+        GitHubAccountStore.Account githubAccount = new GitHubAccountStore(this).load();
+        String gitName = !profile.gitUserName.isEmpty() ? profile.gitUserName : githubAccount.name;
+        String gitEmail = !profile.gitUserEmail.isEmpty() ? profile.gitUserEmail : githubAccount.email;
+        binding.editGitName.setText(gitName);
+        binding.editGitEmail.setText(gitEmail);
         binding.editPassword.setText("");
         binding.editPassphrase.setText("");
         binding.editGitToken.setText("");

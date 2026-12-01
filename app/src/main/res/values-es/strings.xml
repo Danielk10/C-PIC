@@ -283,4 +283,46 @@
     <string name="remote_error_key_too_large">La clave es demasiado grande</string>
     <string name="remote_error_key_format">El archivo no parece una clave privada PEM/OpenSSH</string>
     <string name="remote_error_key_read">No se pudo leer la clave</string>
+    <string name="remote_reconnect_agent">Conectar agente</string>
+    <string name="remote_open_github_client">Abrir cliente GitHub independiente</string>
+
+    <!-- Cliente GitHub independiente -->
+    <string name="menu_github_client">GitHub (Git)</string>
+    <string name="github_title">Cliente GitHub</string>
+    <string name="github_section_account">CUENTA DE GITHUB</string>
+    <string name="github_not_signed_in">Sin sesión iniciada</string>
+    <string name="github_hint_email">Correo de GitHub (cuenta y commits)</string>
+    <string name="github_hint_token">Token personal de GitHub (ghp_…)</string>
+    <string name="github_token_note">GitHub exige un Token personal (PAT) para Git y su API. Se guarda cifrado con Android Keystore.</string>
+    <string name="github_sign_in">Iniciar sesión / Verificar</string>
+    <string name="github_get_token">Crear token en GitHub</string>
+    <string name="github_sign_out">Cerrar sesión</string>
+    <string name="github_section_repos">REPOSITORIOS</string>
+    <string name="github_refresh_repos">Actualizar repos</string>
+    <string name="github_new_repo">Nuevo repo en GitHub</string>
+    <string name="github_section_git">GIT INDEPENDIENTE (SIN SSH)</string>
+    <string name="github_branches">Ramas / Cambiar rama</string>
+    <string name="github_jgit_unsupported">Git embebido requiere Android 8 o superior</string>
+    <string name="github_signed_in_as">Conectado como %1$s</string>
+    <string name="github_email_saved_need_token">Correo guardado (%1$s). Agrega un token de GitHub para sincronizar.</string>
+    <string name="github_select_repo_placeholder">Selecciona un repositorio de GitHub…</string>
+    <string name="github_token_required_for_email">Ingresa tu Token personal de GitHub (o pulsa Crear token en GitHub)</string>
+    <string name="github_verifying_account">Verificando cuenta de GitHub…</string>
+    <string name="github_connected_repos_count">Conectado como @%1$s (%2$d repos cargados)</string>
+    <string name="github_profile_connected">Cuenta de GitHub verificada</string>
+    <string name="github_signed_out">Sesión de GitHub cerrada</string>
+    <string name="github_repos_loaded">%1$d repositorios cargados</string>
+    <string name="github_new_repo_name_hint">Nombre del repositorio</string>
+    <string name="github_new_repo_desc_hint">Descripción (opcional)</string>
+    <string name="github_new_repo_private">Repositorio privado</string>
+    <string name="github_create_action">Crear</string>
+    <string name="github_repo_created">Repositorio creado: %1$s</string>
+    <string name="github_local_project_label">Proyecto en la app: %1$s</string>
+    <string name="github_repo_initialized">Git iniciado con %1$d archivo(s) de la app</string>
+    <string name="github_clone_confirm">Clonar cargará los archivos del repositorio en el proyecto actual de la app. ¿Deseas continuar?</string>
+    <string name="github_init_first">Inicia o clona un repositorio primero</string>
+    <string name="github_branch_name_hint">Nombre de la rama</string>
+    <string name="github_branch_create">Crear rama nueva</string>
+    <string name="github_branches_title">Rama actual: %1$s</string>
+    <string name="github_branch_apply">Cambiar</string>
 </resources>

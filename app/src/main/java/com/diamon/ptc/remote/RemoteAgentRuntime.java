@@ -5,10 +5,18 @@ import android.os.Handler;
 import android.os.Looper;
 import android.widget.EditText;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -17,13 +25,23 @@ import java.util.concurrent.CopyOnWriteArrayList;
  *
  * <p>La {@link RemoteAgentActivity} pide conexión, prompts y operaciones Git; el
  * {@link RemoteAgentService} mantiene el proceso en primer plano; y
- * {@code MainActivity} engancha su editor para reflejar los cambios en vivo.
+ * {@code MainActivity} engancha su editor y proyecto para reflejar los cambios en vivo.
  */
 public final class RemoteAgentRuntime {
 
+    public static final String BUILD_LOG_FILE = "cpic_build_output.txt";
     private static final int MAX_TRANSCRIPT = 2000;
+    private static final int MAX_PROJECT_SYNC_BYTES = 1024 * 1024;
 
     private static final RemoteAgentRuntime INSTANCE = new RemoteAgentRuntime();
+
+    public interface ProjectBridge {
+        String getActiveProjectName();
+
+        Map<String, String> snapshotProjectFiles();
+
+        void applyRemoteProjectSync(Map<String, String> updatedFiles, List<String> deletedFiles);
+    }
 
     public interface Listener {
         default void onConnectionState(SshTransport.State state, String message) {
@@ -55,14 +73,37 @@ public final class RemoteAgentRuntime {
     private final List<RemoteAgentController.TranscriptEvent> transcript =
             Collections.synchronizedList(new ArrayList<>());
     private final EditorBridge editorBridge = new EditorBridge();
-    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final Handler mainHandler = createMainHandler();
     private final Set<String> knownPaths = Collections.synchronizedSet(new LinkedHashSet<>());
+    private final Map<String, String> pendingProjectUpdates =
+            Collections.synchronizedMap(new LinkedHashMap<>());
+    private final Set<String> pendingProjectDeletes =
+            Collections.synchronizedSet(new LinkedHashSet<>());
 
+    private volatile ProjectBridge projectBridge;
     private volatile RemoteAgentController controller;
     private volatile RemoteProfile profile;
     private volatile String lastStatus = "Desconectado";
+    private volatile String lastBuildLog = "";
 
     private RemoteAgentRuntime() {
+    }
+
+    private static Handler createMainHandler() {
+        try {
+            Looper looper = Looper.getMainLooper();
+            return looper == null ? null : new Handler(looper);
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+    }
+
+    private void postToMain(Runnable task) {
+        if (mainHandler != null) {
+            mainHandler.post(task);
+        } else {
+            task.run();
+        }
     }
 
     public static RemoteAgentRuntime get() {
@@ -174,6 +215,13 @@ public final class RemoteAgentRuntime {
         }
     }
 
+    public void reconnectAgent() {
+        RemoteAgentController current = controller;
+        if (current != null) {
+            current.reconnectAgent();
+        }
+    }
+
     public void syncNow() {
         RemoteAgentController current = controller;
         if (current != null) {
@@ -259,8 +307,177 @@ public final class RemoteAgentRuntime {
     }
 
     // ------------------------------------------------------------------
-    // Editor
+    // Editor y proyecto de la app
     // ------------------------------------------------------------------
+
+    public void bindProjectBridge(ProjectBridge bridge) {
+        this.projectBridge = bridge;
+        flushPendingProjectSync();
+    }
+
+    public void unbindProjectBridge(ProjectBridge bridge) {
+        if (this.projectBridge == bridge) {
+            this.projectBridge = null;
+        }
+    }
+
+    public void flushPendingProjectSync() {
+        ProjectBridge bridge = projectBridge;
+        if (bridge == null) {
+            return;
+        }
+        final Map<String, String> updates;
+        final List<String> deletes;
+        synchronized (pendingProjectUpdates) {
+            if (pendingProjectUpdates.isEmpty() && pendingProjectDeletes.isEmpty()) {
+                return;
+            }
+            updates = new LinkedHashMap<>(pendingProjectUpdates);
+            pendingProjectUpdates.clear();
+            deletes = new ArrayList<>(pendingProjectDeletes);
+            pendingProjectDeletes.clear();
+        }
+        postToMain(() -> {
+            ProjectBridge current = projectBridge;
+            if (current != null) {
+                current.applyRemoteProjectSync(updates, deletes);
+            }
+        });
+    }
+
+    public String activeAppProjectName() {
+        ProjectBridge bridge = projectBridge;
+        if (bridge == null) {
+            return "";
+        }
+        String name = bridge.getActiveProjectName();
+        return name == null ? "" : name.trim();
+    }
+
+    public Map<String, String> snapshotAppProjectFiles() {
+        ProjectBridge bridge = projectBridge;
+        if (bridge == null) {
+            return Collections.emptyMap();
+        }
+        Map<String, String> snapshot = bridge.snapshotProjectFiles();
+        return snapshot == null ? Collections.emptyMap() : new LinkedHashMap<>(snapshot);
+    }
+
+    /** Copia los archivos activos de la app al espejo local para subirlos al host. */
+    public int syncAppProjectToWorkspace(RemoteWorkspace workspace) {
+        if (workspace == null) {
+            return 0;
+        }
+        Map<String, String> files = snapshotAppProjectFiles();
+        int count = 0;
+        for (Map.Entry<String, String> entry : files.entrySet()) {
+            String safePath = RemotePaths.sanitize(entry.getKey());
+            if (safePath.isEmpty()) {
+                continue;
+            }
+            String content = entry.getValue() == null ? "" : entry.getValue();
+            if (workspace.writeText(safePath, content)) {
+                knownPaths.add(safePath);
+                workspace.markDirty(safePath, "");
+                count++;
+            }
+        }
+        String buildLog = lastBuildLog;
+        if (buildLog != null && !buildLog.isEmpty()) {
+            if (workspace.writeText(BUILD_LOG_FILE, buildLog)) {
+                knownPaths.add(BUILD_LOG_FILE);
+                workspace.markDirty(BUILD_LOG_FILE, "");
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Guarda el log de compilación o ensamblado en el directorio de trabajo del
+     * proyecto remoto para que el agente ACP tenga contexto inmediato.
+     */
+    public void publishBuildLog(String content) {
+        String text = content == null ? "" : content;
+        lastBuildLog = text;
+        if (text.isEmpty()) {
+            return;
+        }
+        RemoteAgentController current = controller;
+        if (current != null && current.isConnected()) {
+            knownPaths.add(BUILD_LOG_FILE);
+            current.saveAndMarkLocalEdit(BUILD_LOG_FILE, text);
+            RemoteAgentController.TranscriptEvent event = new RemoteAgentController.TranscriptEvent(
+                    RemoteAgentController.TranscriptKind.SYSTEM,
+                    "Log de compilación enviado al proyecto remoto: " + BUILD_LOG_FILE);
+            postToMain(() -> {
+                appendTranscript(event);
+                dispatch(listener -> listener.onTranscript(event));
+            });
+        }
+    }
+
+    public String lastBuildLog() {
+        return lastBuildLog;
+    }
+
+    /** Exporta el proyecto activo de la app hacia un directorio Git local. */
+    public int exportAppProjectToDirectory(File directory) {
+        if (directory == null) {
+            return 0;
+        }
+        if (!directory.exists() && !directory.mkdirs()) {
+            return 0;
+        }
+        Map<String, String> files = snapshotAppProjectFiles();
+        int count = 0;
+        for (Map.Entry<String, String> entry : files.entrySet()) {
+            String safePath = RemotePaths.sanitize(entry.getKey());
+            if (safePath.isEmpty()) {
+                continue;
+            }
+            try {
+                File target = RemotePaths.resolveWithin(directory, safePath);
+                File parent = target.getParentFile();
+                if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                    continue;
+                }
+                String content = entry.getValue() == null ? "" : entry.getValue();
+                try (FileOutputStream output = new FileOutputStream(target)) {
+                    output.write(content.getBytes(StandardCharsets.UTF_8));
+                }
+                count++;
+            } catch (IOException ignored) {
+            }
+        }
+        return count;
+    }
+
+    /** Importa archivos fuente desde un directorio Git local hacia el proyecto de la app. */
+    public int importDirectoryToAppProject(File directory) {
+        if (directory == null || !directory.isDirectory()) {
+            return 0;
+        }
+        Map<String, String> imported = new LinkedHashMap<>();
+        RemotePaths.walkTree(directory, "", RemotePaths.defaultExcludes(), (file, relative) -> {
+            if (!isSyncableSourceFile(relative) || file.length() > MAX_PROJECT_SYNC_BYTES) {
+                return;
+            }
+            String content = readSmallTextFile(file);
+            if (content != null) {
+                imported.put(RemotePaths.baseName(relative), content);
+            }
+        });
+        if (!imported.isEmpty()) {
+            queueOrApplyProjectSync(imported, Collections.emptyList());
+            RemoteAgentController current = controller;
+            if (current != null && current.isConnected()) {
+                for (Map.Entry<String, String> entry : imported.entrySet()) {
+                    current.saveAndMarkLocalEdit(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+        return imported.size();
+    }
 
     /**
      * Engancha el editor al archivo remoto cuyo nombre base coincide con el
@@ -284,16 +501,24 @@ public final class RemoteAgentRuntime {
         editorBridge.detach();
     }
 
-    /** Marca el archivo como editado por el usuario para subirlo en el próximo ciclo. */
-    public void onLocalEditorChange(String localFileName) {
-        if (editorBridge.isApplying()) {
+    /** Guarda el contenido editado en el espejo local y lo marca para subirlo al host. */
+    public void onLocalEditorChange(String localFileName, String content) {
+        if (editorBridge.isApplying() || localFileName == null) {
+            return;
+        }
+        RemoteAgentController current = controller;
+        if (current == null || !current.isConnected()) {
             return;
         }
         String path = findRemotePath(localFileName);
-        RemoteAgentController current = controller;
-        if (path != null && current != null) {
-            current.markLocalEdit(path);
+        if (path == null) {
+            path = RemotePaths.sanitize(localFileName);
+            if (path.isEmpty()) {
+                return;
+            }
+            knownPaths.add(path);
         }
+        current.saveAndMarkLocalEdit(path, content == null ? "" : content);
     }
 
     public String findRemotePath(String localFileName) {
@@ -302,6 +527,9 @@ public final class RemoteAgentRuntime {
         }
         String wanted = RemotePaths.baseName(localFileName);
         synchronized (knownPaths) {
+            if (knownPaths.contains(localFileName)) {
+                return localFileName;
+            }
             for (String path : knownPaths) {
                 if (RemotePaths.baseName(path).equals(wanted)) {
                     return path;
@@ -309,6 +537,53 @@ public final class RemoteAgentRuntime {
             }
         }
         return null;
+    }
+
+    private void queueOrApplyProjectSync(Map<String, String> updated, List<String> deleted) {
+        ProjectBridge bridge = projectBridge;
+        if (bridge == null) {
+            synchronized (pendingProjectUpdates) {
+                pendingProjectUpdates.putAll(updated);
+                pendingProjectDeletes.addAll(deleted);
+            }
+            return;
+        }
+        postToMain(() -> {
+            ProjectBridge current = projectBridge;
+            if (current != null) {
+                current.applyRemoteProjectSync(updated, deleted);
+            }
+        });
+    }
+
+    public static boolean isSyncableSourceFile(String path) {
+        if (path == null || path.isEmpty()) {
+            return false;
+        }
+        String lower = path.toLowerCase(Locale.US);
+        return lower.endsWith(".c")
+                || lower.endsWith(".h")
+                || lower.endsWith(".asm")
+                || lower.endsWith(".inc");
+    }
+
+    private static String readSmallTextFile(File file) {
+        try {
+            byte[] data = new byte[(int) file.length()];
+            try (FileInputStream input = new FileInputStream(file)) {
+                int offset = 0;
+                while (offset < data.length) {
+                    int read = input.read(data, offset, data.length - offset);
+                    if (read < 0) {
+                        break;
+                    }
+                    offset += read;
+                }
+            }
+            return new String(data, StandardCharsets.UTF_8);
+        } catch (IOException error) {
+            return null;
+        }
     }
 
     private void applyToEditor(String path) {
@@ -323,13 +598,13 @@ public final class RemoteAgentRuntime {
         editorBridge.applyRemote(path, content, new EditorBridge.Callback() {
             @Override
             public void onRemoteApplied(String changedPath, int hunkCount) {
-                mainHandler.post(() -> dispatch(listener ->
+                postToMain(() -> dispatch(listener ->
                         listener.onSyncStatus("Editor actualizado: " + changedPath)));
             }
 
             @Override
             public void onRemoteReloaded(String changedPath) {
-                mainHandler.post(() -> dispatch(listener ->
+                postToMain(() -> dispatch(listener ->
                         listener.onSyncStatus("Editor recargado: " + changedPath)));
             }
         });
@@ -343,7 +618,7 @@ public final class RemoteAgentRuntime {
         return new RemoteAgentController.Listener() {
             @Override
             public void onConnectionState(SshTransport.State state, String message) {
-                mainHandler.post(() -> {
+                postToMain(() -> {
                     pushStatus(message);
                     dispatch(listener -> listener.onConnectionState(state, message));
                 });
@@ -351,12 +626,12 @@ public final class RemoteAgentRuntime {
 
             @Override
             public void onAgentState(AcpClient.State state, String message) {
-                mainHandler.post(() -> dispatch(listener -> listener.onAgentState(state, message)));
+                postToMain(() -> dispatch(listener -> listener.onAgentState(state, message)));
             }
 
             @Override
             public void onTranscript(RemoteAgentController.TranscriptEvent event) {
-                mainHandler.post(() -> {
+                postToMain(() -> {
                     appendTranscript(event);
                     dispatch(listener -> listener.onTranscript(event));
                 });
@@ -364,7 +639,7 @@ public final class RemoteAgentRuntime {
 
             @Override
             public void onSyncStatus(String message) {
-                mainHandler.post(() -> {
+                postToMain(() -> {
                     pushStatus(message);
                     dispatch(listener -> listener.onSyncStatus(message));
                 });
@@ -372,7 +647,31 @@ public final class RemoteAgentRuntime {
 
             @Override
             public void onRemoteFilesChanged(List<String> paths) {
-                mainHandler.post(() -> {
+                RemoteAgentController active = controller;
+                Map<String, String> projectUpdates = new LinkedHashMap<>();
+                List<String> projectDeletes = new ArrayList<>();
+                if (active != null && active.workspace() != null) {
+                    RemoteWorkspace ws = active.workspace();
+                    for (String path : paths) {
+                        knownPaths.add(path);
+                        if (!isSyncableSourceFile(path)) {
+                            continue;
+                        }
+                        try {
+                            File local = ws.resolve(path);
+                            if (local.isFile() && local.length() <= MAX_PROJECT_SYNC_BYTES) {
+                                projectUpdates.put(RemotePaths.baseName(path), ws.readText(path));
+                            } else if (!local.exists()) {
+                                projectDeletes.add(RemotePaths.baseName(path));
+                            }
+                        } catch (IOException ignored) {
+                        }
+                    }
+                }
+                if (!projectUpdates.isEmpty() || !projectDeletes.isEmpty()) {
+                    queueOrApplyProjectSync(projectUpdates, projectDeletes);
+                }
+                postToMain(() -> {
                     knownPaths.addAll(paths);
                     for (String path : paths) {
                         applyToEditor(path);
@@ -382,12 +681,12 @@ public final class RemoteAgentRuntime {
 
             @Override
             public void onConflicts(List<RemoteSyncEngine.Conflict> conflicts) {
-                mainHandler.post(() -> dispatch(listener -> listener.onConflicts(conflicts)));
+                postToMain(() -> dispatch(listener -> listener.onConflicts(conflicts)));
             }
 
             @Override
             public void onPermissionRequest(RemoteAgentController.PermissionRequest request) {
-                mainHandler.post(() -> {
+                postToMain(() -> {
                     if (listeners.isEmpty()) {
                         request.cancel();
                         return;
@@ -398,12 +697,12 @@ public final class RemoteAgentRuntime {
 
             @Override
             public void onGitStatus(GitStatus status) {
-                mainHandler.post(() -> dispatch(listener -> listener.onGitStatus(status)));
+                postToMain(() -> dispatch(listener -> listener.onGitStatus(status)));
             }
 
             @Override
             public void onError(String message, Throwable error) {
-                mainHandler.post(() -> {
+                postToMain(() -> {
                     pushStatus(message);
                     dispatch(listener -> listener.onError(message, error));
                 });

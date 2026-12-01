@@ -61,5 +61,7 @@ public interface GitEngine {
 
     Result checkout(File directory, String branch, boolean create) throws GitException;
 
+    void setRemoteUrl(File directory, String remoteName, String url) throws GitException;
+
     List<String> recentCommits(File directory, int limit) throws GitException;
 }

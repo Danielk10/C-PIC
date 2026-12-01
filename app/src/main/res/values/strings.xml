@@ -283,5 +283,47 @@
     <string name="remote_error_key_too_large">The key is too large</string>
     <string name="remote_error_key_format">The file does not look like a PEM/OpenSSH private key</string>
     <string name="remote_error_key_read">Could not read the key</string>
+    <string name="remote_reconnect_agent">Connect agent</string>
+    <string name="remote_open_github_client">Open standalone GitHub client</string>
+
+    <!-- Standalone GitHub client -->
+    <string name="menu_github_client">GitHub (Git)</string>
+    <string name="github_title">GitHub Client</string>
+    <string name="github_section_account">GITHUB ACCOUNT</string>
+    <string name="github_not_signed_in">Not signed in</string>
+    <string name="github_hint_email">GitHub email (for account &amp; commits)</string>
+    <string name="github_hint_token">GitHub Personal Access Token (ghp_…)</string>
+    <string name="github_token_note">GitHub requires a Personal Access Token (PAT) for Git &amp; API operations. Stored encrypted in Android Keystore.</string>
+    <string name="github_sign_in">Sign in / Verify</string>
+    <string name="github_get_token">Create GitHub token</string>
+    <string name="github_sign_out">Sign out</string>
+    <string name="github_section_repos">REPOSITORIES</string>
+    <string name="github_refresh_repos">Refresh repos</string>
+    <string name="github_new_repo">New GitHub repo</string>
+    <string name="github_section_git">STANDALONE GIT (NO SSH REQUIRED)</string>
+    <string name="github_branches">Branches / Checkout</string>
+    <string name="github_jgit_unsupported">Embedded Git requires Android 8 or newer</string>
+    <string name="github_signed_in_as">Signed in as %1$s</string>
+    <string name="github_email_saved_need_token">Email saved (%1$s). Add a GitHub token to sync.</string>
+    <string name="github_select_repo_placeholder">Select a GitHub repository…</string>
+    <string name="github_token_required_for_email">Enter your GitHub Personal Access Token (or tap Create GitHub token)</string>
+    <string name="github_verifying_account">Verifying GitHub account…</string>
+    <string name="github_connected_repos_count">Signed in as @%1$s (%2$d repos loaded)</string>
+    <string name="github_profile_connected">GitHub account verified</string>
+    <string name="github_signed_out">Signed out of GitHub</string>
+    <string name="github_repos_loaded">%1$d repositories loaded</string>
+    <string name="github_new_repo_name_hint">Repository name</string>
+    <string name="github_new_repo_desc_hint">Description (optional)</string>
+    <string name="github_new_repo_private">Private repository</string>
+    <string name="github_create_action">Create</string>
+    <string name="github_repo_created">Repository created: %1$s</string>
+    <string name="github_local_project_label">App project: %1$s</string>
+    <string name="github_repo_initialized">Git initialized with %1$d app file(s)</string>
+    <string name="github_clone_confirm">Cloning will load the repository files into the current app project. Continue?</string>
+    <string name="github_init_first">Initialize or clone a repository first</string>
+    <string name="github_branch_name_hint">Branch name</string>
+    <string name="github_branch_create">Create new branch</string>
+    <string name="github_branches_title">Current branch: %1$s</string>
+    <string name="github_branch_apply">Switch</string>
 </resources>
 
