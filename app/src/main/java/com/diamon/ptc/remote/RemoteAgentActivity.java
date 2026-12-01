@@ -54,6 +54,7 @@ public final class RemoteAgentActivity extends AppCompatActivity {
 
     private final List<RemoteProfile> profiles = new ArrayList<>();
     private RemoteProfile draft;
+    private boolean guideExpanded;
     private final AtomicBoolean trustDialogShown = new AtomicBoolean(false);
     private ActivityResultLauncher<String[]> keyPicker;
 
@@ -191,6 +192,8 @@ public final class RemoteAgentActivity extends AppCompatActivity {
     }
 
     private void setupListeners() {
+        binding.btnToggleGuide.setOnClickListener(view -> setGuideExpanded(!guideExpanded));
+
         binding.btnNewProfile.setOnClickListener(view -> {
             draft = new RemoteProfile();
             String appProject = RemoteAgentRuntime.get().activeAppProjectName();
@@ -348,10 +351,24 @@ public final class RemoteAgentActivity extends AppCompatActivity {
             draft = profiles.get(selection);
             binding.spinnerProfile.setSelection(selection);
             populate(draft);
+            setGuideExpanded(false);
         } else {
             draft = new RemoteProfile();
+            String appProject = RemoteAgentRuntime.get().activeAppProjectName();
+            if (!appProject.isEmpty()) {
+                draft.remotePath = "~/proyectos/" + RemotePaths.sanitize(appProject);
+            }
             populate(draft);
+            setGuideExpanded(true);
         }
+    }
+
+    private void setGuideExpanded(boolean expanded) {
+        guideExpanded = expanded;
+        binding.textRemoteGuide.setVisibility(expanded ? View.VISIBLE : View.GONE);
+        binding.btnToggleGuide.setText(expanded
+                ? R.string.remote_guide_hide
+                : R.string.remote_guide_show);
     }
 
     private void populate(RemoteProfile profile) {
