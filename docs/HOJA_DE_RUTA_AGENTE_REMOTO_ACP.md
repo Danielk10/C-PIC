@@ -64,7 +64,7 @@ La app debe:
                                 ▼
 ┌────────────────────────────── Host ─────────────────────────────┐
 │  ~/proyectos/app                                                │
-│    ├─ agente ACP: codex-acp | claude-code-acp | gemini ...      │
+│    ├─ agente ACP: codex-acp | claude-agent-acp | gemini --acp   │
 │    │              | agy acp | opencode acp | comando propio     │
 │    ├─ inotifywait (opcional)                                    │
 │    └─ git (solo si el usuario lo usa fuera de la app)           │
@@ -173,9 +173,9 @@ cd '<ruta-del-proyecto>' && exec <comando-del-agente>
 
 | Agente | Comando por defecto | Instalación / autenticación |
 |---|---|---|
-| **Claude Code ACP** | `claude-code-acp` | `npm install -g @zed-industries/claude-code-acp`; iniciar sesión con `claude` si hace falta. |
-| **Codex ACP** | `codex-acp` | `npm install -g @zed-industries/codex-acp`; autenticar Codex en el host. |
-| **Gemini CLI** | `gemini --experimental-acp` | `npm install -g @google/gemini-cli`; autenticar con `gemini`. |
+| **Claude Code ACP** | `claude-agent-acp` | `npm install -g @agentclientprotocol/claude-agent-acp`; iniciar sesión con `claude` si hace falta. |
+| **Codex ACP** | `codex-acp` | `npm install -g @agentclientprotocol/codex-acp`; autenticar Codex en el host. |
+| **Gemini CLI** | `gemini --acp` | `npm install -g @google/gemini-cli`; autenticar con `gemini`. |
 | **Antigravity CLI** | `agy acp` | `curl -fsSL https://antigravity.google/cli/install.sh \| bash`; `agy` o `agy acp --login`. |
 | **OpenCode** | `opencode acp` | Instalador oficial o `npm install -g opencode-ai`; `opencode auth login`. |
 | **Personalizado** | El que escriba el usuario | Cualquier adaptador ACP v1 que hable JSON-RPC por stdin/stdout. |

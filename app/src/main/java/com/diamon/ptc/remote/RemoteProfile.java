@@ -22,8 +22,8 @@ public final class RemoteProfile {
     /** Adaptadores ACP conocidos. El comando se puede sobrescribir. */
     public enum AgentKind {
         CODEX_ACP("codex-acp"),
-        CLAUDE_ACP("claude-code-acp"),
-        GEMINI_ACP("gemini --experimental-acp"),
+        CLAUDE_ACP("claude-agent-acp"),
+        GEMINI_ACP("gemini --acp"),
         ANTIGRAVITY_ACP("agy acp"),
         OPENCODE_ACP("opencode acp"),
         CUSTOM("");

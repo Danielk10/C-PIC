@@ -13,7 +13,7 @@ vivo, resolución de conflictos y un cliente Git real embebido con JGit.
 ### Cambios
 - **SSH**: contraseña o clave privada, importación de clave al almacén cifrado
   con Android Keystore y confianza TOFU de huellas SHA-256.
-- **ACP v1**: Claude Code ACP, Codex ACP, Gemini CLI, **Antigravity CLI**
+- **ACP v1**: Claude Code ACP (`claude-agent-acp`), Codex ACP (`codex-acp`), Gemini CLI (`gemini --acp`), **Antigravity CLI**
   (`agy acp`), **OpenCode** (`opencode acp`) y comando personalizado.
 - **Editor en vivo**: los archivos que crea o modifica el agente aparecen en el
   editor; las ediciones locales se suben en el siguiente ciclo.
@@ -54,7 +54,7 @@ resolution, and a real embedded Git client based on JGit.
 ### Changes
 - **SSH**: password or private key, key import into the Android Keystore
   encrypted store, and TOFU trust for SHA-256 fingerprints.
-- **ACP v1**: Claude Code ACP, Codex ACP, Gemini CLI, **Antigravity CLI**
+- **ACP v1**: Claude Code ACP (`claude-agent-acp`), Codex ACP (`codex-acp`), Gemini CLI (`gemini --acp`), **Antigravity CLI**
   (`agy acp`), **OpenCode** (`opencode acp`), and a custom command.
 - **Live editor**: files created or changed by the agent appear in the editor;
   local edits are uploaded on the next cycle.

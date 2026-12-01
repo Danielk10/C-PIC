@@ -90,8 +90,9 @@ sin abrir puertos entrantes:
 - **SSH** con contraseña o clave privada (importada y cifrada con Android
   Keystore). La primera conexión muestra la huella SHA-256 para aprobarla.
 - **ACP (Agent Client Protocol)** sobre stdio. Adaptadores incluidos para
-  Claude Code ACP, Codex ACP, Gemini CLI, **Antigravity CLI** (`agy acp`) y
-  **OpenCode** (`opencode acp`), además de un comando personalizado.
+  Claude Code ACP (`claude-agent-acp`), Codex ACP (`codex-acp`), Gemini CLI
+  (`gemini --acp`), **Antigravity CLI** (`agy acp`) y **OpenCode**
+  (`opencode acp`), además de un comando personalizado.
 - **Sincronización en vivo** del proyecto por SFTP, con detección de conflictos
   y `inotifywait` cuando el host lo tiene disponible.
 - **Git embebido con JGit**: clonar, ver estado, preparar, commit, push, pull,
