@@ -216,7 +216,7 @@
     <string name="remote_auth_password">Contraseña</string>
     <string name="remote_auth_key">Clave privada</string>
     <string name="remote_hint_password">Contraseña SSH</string>
-    <string name="remote_hint_passphrase">Passphrase de la clave</string>
+    <string name="remote_hint_passphrase">Passphrase</string>
     <string name="remote_pick_key">Importar clave privada</string>
     <string name="remote_key_loaded">Clave cargada en el almacén cifrado</string>
     <string name="remote_key_missing">Sin clave cargada</string>

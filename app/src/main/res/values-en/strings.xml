@@ -216,7 +216,7 @@
     <string name="remote_auth_password">Password</string>
     <string name="remote_auth_key">Private key</string>
     <string name="remote_hint_password">SSH password</string>
-    <string name="remote_hint_passphrase">Key passphrase</string>
+    <string name="remote_hint_passphrase">Passphrase</string>
     <string name="remote_pick_key">Import private key</string>
     <string name="remote_key_loaded">Key loaded in the encrypted store</string>
     <string name="remote_key_missing">No key loaded</string>
