@@ -4,7 +4,7 @@
 **Rama:** `feature/remote-agent-acp`
 **Versión objetivo:** 1.4.24 (versionCode 44)
 **Fecha:** diciembre de 2026
-**Estado:** implementación base completada; validación en dispositivo pendiente
+**Estado:** implementación base y acceso Pro completados; validación en dispositivo y Play pendientes
 
 ---
 
@@ -25,6 +25,9 @@ La app debe:
    confirmar, subir, bajar y cambiar de rama, sin usar la API REST de GitHub.
 6. Cumplir las políticas de Google Play: Foreground Service con notificación
    visible, credenciales en Android Keystore y código nativo empaquetado.
+7. Mantener la guía ACP/SSH gratuita y desbloquear Conectar/Enviar con un
+   **pase Pro de 15 minutos** (anuncio recompensado) o **Pro de por vida**
+   (`remove_ads`), ocultando los anuncios mientras el acceso esté activo.
 
 ---
 
@@ -42,6 +45,8 @@ La app debe:
 | Secretos | Android Keystore AES-256/GCM | Nunca se guardan contraseñas, passphrases ni tokens en texto plano. |
 | Confianza SSH | TOFU explícito con huella SHA-256 | El usuario aprueba la huella; si cambia, la conexión se rechaza. |
 | Servicio | Foreground Service `dataSync` | Play exige notificación visible para trabajo largo; evita permisos de `connectedDevice`. |
+| Acceso Pro | Pase de 15 min con rewarded o compra `remove_ads` | Desbloquea ACP/SSH y quita anuncios; el pase se respalda en Firestore y en un archivo firmado. |
+| Guía | `RemoteGuideDialog` gratuita | Linux, Windows y macOS con comandos copiables, separada de la configuración. |
 
 ### 2.1. Flujo de una sesión
 
@@ -50,6 +55,8 @@ La app debe:
 │  MainActivity (panel AGENTE)                                    │
 │    ├─ chat / instrucciones     RemoteAgentRuntime               │
 │    ├─ editor en vivo           EditorBridge ← MainActivity      │
+│    ├─ acceso Pro               ProPassManager + BillingManager  │
+│    ├─ guía ACP/SSH             RemoteGuideDialog                │
 │    └─ log de compilación       cpic_build_output.txt            │
 │                                                                  │
 │  RemoteAgentActivity (ventana ACP/SSH)                          │
@@ -84,7 +91,7 @@ La app debe:
 |---|---|
 | `RemoteProfile` | Perfil: host, puerto, usuario, autenticación, ruta remota, agente y datos Git. |
 | `RemoteProfileStore` | Persistencia de perfiles en `SharedPreferences` (`cpic_remote_agents`). |
-| `SecureStore` | Cifrado AES-256/GCM con clave del Android Keystore (`cpic_remote_secrets`). |
+| `SecureStore` | Cifrado AES-256/GCM (AES-128 de respaldo) con clave del Android Keystore; alias `cpic_remote_secrets_v2`, IV manual y recuperación de clave. |
 | `HostKeyStore` | Huellas SHA-256 conocidas por host:puerto (`cpic_remote_hostkeys`). |
 | `HostKeyRepositoryAdapter` | Política TOFU para JSch; rechaza claves cambiadas. |
 | `SshTransport` | Conexión, comandos, SFTP, shell persistente, túneles y lectura/escritura de texto. |
@@ -99,9 +106,19 @@ La app debe:
 | `RemoteAgentRuntime` | Singleton de estado, transcripción, `ProjectBridge` bidireccional con `MainActivity`, log de compilación (`cpic_build_output.txt`) y enlace con el editor. |
 | `RemoteAgentService` | Foreground Service, notificación, acciones Sincronizar/Desconectar. |
 | `RemoteAgentActivity` | Ventana de configuración: perfiles, credenciales cifradas, estado y conexión SSH/ACP. El chat vive en la pestaña AGENTE de `MainActivity`. |
+| `RemoteGuideDialog` | Guía gratuita ACP/SSH con secciones Linux, Windows y macOS y comandos copiables. |
 | `GitHubAccountStore` | Sesión del cliente GitHub independiente (`cpic_github_account` + token cifrado `github-standalone-token` en `SecureStore`). |
 | `GitHubApiClient` | Cliente REST ligero (`api.github.com`) para verificar token, obtener usuario/correo, listar y crear repositorios. |
 | `GitHubClientActivity` | Pantalla GitHub/Git independiente de SSH para operar sobre el proyecto local de C-PIC. |
+
+#### 3.1.1. Acceso Pro y anuncios
+
+| Archivo | Responsabilidad |
+|---|---|
+| `BillingManager` | Compra `remove_ads` (Pro de por vida), precio formateado por Play y restauración. |
+| `ProPassManager` | Pase de 15 min: `SharedPreferences`, respaldo firmado y `pro_passes/{deviceId}` en Firestore. |
+| `ProAccessDialog` | Diálogo de pase con rewarded y compra de por vida; muestra el estado si ya es Pro. |
+| `RewardedAdManager` | Carga y muestra el anuncio recompensado de AdMob; sigue disponible con el pase activo para extenderlo. |
 
 ### 3.2. Capa nativa C++ (`app/src/main/cpp/agent/`)
 
@@ -175,6 +192,9 @@ Además:
   cambio de ramas directamente sobre el proyecto de C-PIC en
   `filesDir/github-projects/<proyecto>/`.
 - El token de GitHub se usa solo para autenticación API/HTTPS y se guarda cifrado.
+- La URL de creación del token usa la descripción **C PIC Compiler** y los permisos `repo` + `user:email`.
+- `SecureStore` usa el alias `cpic_remote_secrets_v2`, IV manual, `setRandomizedEncryptionRequired(false)`, AES-128 de respaldo y reintento tras invalidar la clave; corrige el error “Could not encrypt the credentials”.
+- La ventana **Git/GitHub** es independiente de la configuración ACP/SSH; esta última solo gestiona perfiles y conexión.
 - Para SSH se reutiliza la clave del perfil y la misma política de huellas.
 - El clonado vacía el espejo local (con confirmación en la UI), porque JGit no
   clona sobre un directorio no vacío y la sincronización ya lo había llenado.
@@ -279,7 +299,7 @@ dedicado al protocolo.
 - [x] Reinicio automático del agente (máximo 3 intentos con retroceso).
 - [x] Detección de `auth_required` (-32000) con pista de login por adaptador
       (`opencode auth login`, `agy acp --login`, etc.).
-- [x] Botón dedicado para conectar/reiniciar el agente ACP sin cerrar SSH.
+- [ ] Botón dedicado para reconectar el agente ACP sin cerrar SSH.
 - [ ] Botón de login interactivo que abra el flujo del agente en una shell.
 - [ ] Manejo de prompts con imágenes o recursos embebidos.
 
@@ -305,7 +325,7 @@ dedicado al protocolo.
       para subir al PC.
 - [x] Sincronización de pestañas nuevas y cambios PC → app en `MainActivity`.
 - [x] Reenlace al cambiar de pestaña o al volver a la actividad (`onResume`).
-- [ ] Indicador visual de “archivo remoto enlazado” en la barra del editor.
+- [x] Indicador visual de “archivo remoto enlazado” en la barra del editor.
 
 ### F5 — Git embebido y cliente GitHub
 - [x] JGit 6.10.0 + JSch; API REST de GitHub solo para autenticar, leer perfil y
@@ -313,6 +333,11 @@ dedicado al protocolo.
 - [x] Clone, status, add, commit, push, pull, branch, checkout y `setRemoteUrl`.
 - [x] Cliente GitHub independiente (`GitHubClientActivity`) sin requerir SSH,
       con inicio de sesión por token o correo + token.
+- [x] Menú **Git/GitHub** y ventana independiente; la configuración ACP/SSH ya
+      no mezcla Git, GitHub ni chat.
+- [x] URL de token con descripción **C PIC Compiler** y permisos `repo` + `user:email`.
+- [x] `SecureStore` v2 con IV manual, AES-128 de respaldo y reintento tras
+      invalidación; corrige “Could not encrypt the credentials”.
 - [x] Detección de conflictos de merge y de checkout.
 - [x] Token HTTPS cifrado en `SecureStore`.
 - [x] SSH Git con la misma clave y política de huellas.
@@ -329,15 +354,24 @@ dedicado al protocolo.
 - [x] Pruebas JVM de manifiesto, rutas, exclusiones, symlinks, perfiles ACP y
       sincronización de proyecto (`ProjectBridge`).
 - [x] Compilación Java contra `android.jar` + JGit/JSch reales.
-- [x] `testDebugUnitTest` y `assembleDebug` verdes en local.
+- [x] `testDebugUnitTest` y `assembleDebug` verdes en local (115 pruebas, 1 omitida sin `GITHUB_TOKEN`).
+- [x] Pruebas JVM del pase Pro y del sobre AES/GCM de `SecureStore`.
+- [x] Pase Pro de 15 min con rewarded de AdMob y respaldo firmado local + Firestore (`pro_passes/{deviceId}`).
+- [x] Pro de por vida con Play Billing (`remove_ads`), precio formateado y restauración.
+- [x] Anuncios ocultos con pase/compra; el rewarded sigue disponible para extender el pase.
+- [x] Conectar/Enviar bloqueados sin Pro; guía ACP/SSH gratuita desde el panel y el menú.
+- [x] Cadenas de recursos en inglés y español sincronizadas (345/345/345).
 - [x] `assembleRelease` verde, incluido `lintVitalRelease`, y APK firmado con
-      certificado de producción (`firma_c_pic_compiler.jks`) + `google-services.json` real.
+      certificado de producción (`firma_c_pic_compiler.jks`) + `google-services.json` real
+      (verificado antes de Firestore/Pro).
+- [ ] Revalidar `assembleRelease`/`lintVitalRelease` y firma tras Firestore/Pro.
+- [ ] Validar en dispositivo el Keystore, el pase, el rewarded y la compra.
 - [ ] Pipeline CI automatizado.
 - [ ] Pruebas en dispositivo: API 24, 26, 34, 35 y 37.
 - [ ] Prueba E2E contra un VPS real con cada adaptador.
 - [ ] Revisión de tamaño de APK y reglas de ProGuard/R8.
 - [ ] Internacionalización de los mensajes de estado dinámicos.
-- [ ] Revisión de política de Play para `dataSync` y datos remotos.
+- [ ] Revisión de política de Play para `dataSync`, datos remotos y anuncios.
 
 ### F7 — Futuro
 - [ ] Sesiones ACP persistentes y reanudables (`session/load`).
@@ -391,6 +425,12 @@ dedicado al protocolo.
 - El servicio se detiene al desconectar y no queda en segundo plano.
 - No se ejecuta ningún binario descargado dentro de Android.
 - Las credenciales no aparecen en logs, backups ni capturas de pantalla.
+- El pase Pro se restaura desde `pro_passes/{deviceId}` y un respaldo firmado;
+  no se comparte entre dispositivos.
+- La compra de por vida usa `remove_ads`; el precio se muestra formateado por
+  Play y hay un respaldo de `$5.00` para desarrollo.
+- El anuncio recompensado solo se muestra con consentimiento UMP y sigue
+  disponible con el pase activo para extenderlo.
 
 ---
 
@@ -417,12 +457,20 @@ Cobertura actual:
   y validación de perfil (3 pruebas).
 - `RemoteAgentRuntimeSyncTest`: filtro de fuentes sincronizables, exclusión de
   `cpic_build_output.txt` y exportación/importación con `ProjectBridge` (2 pruebas).
-- **31 pruebas del módulo remoto** y **107 pruebas de la app**, todas en verde.
+- `SecureStoreTest`: sobre AES/GCM, IV manual de 12 bytes y rechazo de
+  ciphertext manipulado (3 pruebas).
+- `ProPassManagerTest`: duración de 15 min, vencimiento y redondeo de minutos
+  (4 pruebas).
+- `GitHubApiLiveTest`: usuario y repositorios reales con `GITHUB_TOKEN`; se
+  omite si la variable no está definida (1 prueba).
+- **35 pruebas del módulo remoto** (1 omitida sin token), **4 del pase Pro** y
+  **115 pruebas de la app**; 0 fallos.
 - `./gradlew :app:testDebugUnitTest :app:assembleDebug` termina en verde y
-  genera `app-debug.apk` con las dos ABIs y la capa nativa C++.
-- `./gradlew :app:assembleRelease` termina en verde, incluido
-  `lintVitalRelease`; el APK release firmado con `firma_c_pic_compiler.jks`
-  (verificado con `apksigner`) ronda los 75 MB (assets del compilador incluidos).
+  genera `app-debug.apk` (94 MB) con las dos ABIs y la capa nativa C++.
+- `./gradlew :app:assembleRelease` terminó en verde antes de añadir Firestore/Pro,
+  incluido `lintVitalRelease`; el APK release firmado con
+  `firma_c_pic_compiler.jks` (verificado con `apksigner`) ronda los 75 MB.
+  Pendiente revalidarlo con los cambios actuales.
 - Verificado en el APK que D8 reescribió `SftpATTRS` de JSch a `j$/time`, por lo
   que SFTP no falla en API 24–25.
 
@@ -430,14 +478,19 @@ Cobertura actual:
 
 1. En el host: crear `~/proyectos/app`, autenticar el agente e instalar
    `inotifywait` (opcional).
-2. En la app: crear perfil, importar clave, aceptar la huella.
-3. Conectar y comprobar la transcripción “Sesión ACP lista”.
-4. Pedir al agente: “crea `hola.c` con un blink para PIC16F628A”.
-5. Comprobar que el archivo aparece en el editor y que el contenido coincide.
-6. Editar una línea en el teléfono y esperar la subida.
-7. Provocar un conflicto editando el mismo archivo en ambos lados.
-8. Clonar un repositorio de prueba, hacer commit y push.
-9. Desconectar y verificar que no quedan procesos SSH ni notificaciones.
+2. En la app: abrir **Pro**, ver el rewarded para activar el pase de 15 min (o
+   comprar Pro de por vida) y comprobar que desaparecen los anuncios y se
+   habilitan Conectar/Enviar.
+3. Crear perfil, importar clave y aceptar la huella.
+4. Conectar y comprobar la transcripción “Sesión ACP lista”.
+5. Pedir al agente: “crea `hola.c` con un blink para PIC16F628A”.
+6. Comprobar que el archivo aparece en el editor y que el contenido coincide.
+7. Editar una línea en el teléfono y esperar la subida.
+8. Provocar un conflicto editando el mismo archivo en ambos lados.
+9. Clonar un repositorio de prueba, hacer commit y push.
+10. Desconectar y verificar que no quedan procesos SSH ni notificaciones; el
+    contador del pase debe seguir mostrando solo minutos y el rewarded debe
+    seguir disponible para extenderlo.
 
 ---
 
@@ -468,6 +521,13 @@ Cobertura actual:
 - **Datos:** el usuario configura el host y el agente; la app no envía datos a
   servidores propios. El token de Git se guarda cifrado y solo se usa para el
   remoto configurado.
+- **Pro:** `remove_ads` es una compra única; el pase de 15 min se obtiene con un
+  anuncio recompensado. El acceso Pro no solicita permisos adicionales.
+- **Anuncios:** se respeta el consentimiento UMP. Con Pro se ocultan banner,
+  nativo e intersticial; el rewarded sigue disponible para extender el pase.
+- **Firestore:** `pro_passes/{deviceId}` solo guarda `deviceId`, `expireTime`,
+  `active`, `app` y `updatedAt`. Las reglas permiten `get` y `create/update` del
+  propio documento y bloquean `list`/`delete`.
 
 ---
 
@@ -483,7 +543,11 @@ Cobertura actual:
 | `inotifywait` ausente | Latencia de hasta 2 s | Sondeo configurable (`pollIntervalMs`). |
 | Diferencias entre agentes ACP | Mensajes o permisos no estándar | Adaptadores probados y comando personalizado. |
 | Autenticación de agentes | OpenCode/Antigravity necesitan login previo | Documentar `opencode auth login` y `agy acp --login`. |
-| Mensajes de estado en español | Inconsistencia con `values/` en inglés | Fase F6 de i18n. |
+| Mensajes dinámicos de estado | Algunos siguen en español | Internacionalizarlos en F6; las cadenas de recursos ya están en inglés/español. |
+| Sin dispositivo/emulador | Keystore, pase, rewarded y compra no validados en hardware | Probar en dispositivo o emulador con KVM. |
+| Firestore sin facturación | La base `(default)` no se puede crear; se usa la base nombrada `default` | Mantener `firebase.json`/reglas y probar la restauración del pase. |
+| Precio de Play pendiente | El menú usa `$5.00` como respaldo | Configurar el precio de `remove_ads` en Play Console. |
+| Rewarded sin inventario | El pase no se puede activar en ese momento | Mensaje claro y reintento; la compra de por vida sigue disponible. |
 
 ---
 
@@ -506,6 +570,7 @@ app/src/main/java/com/diamon/ptc/remote/
 ├── RemoteAgentController.java
 ├── RemoteAgentRuntime.java
 ├── RemoteAgentService.java
+├── RemoteGuideDialog.java
 ├── RemoteManifest.java
 ├── RemotePaths.java
 ├── RemoteProfile.java
@@ -514,6 +579,14 @@ app/src/main/java/com/diamon/ptc/remote/
 ├── RemoteWorkspace.java
 ├── SecureStore.java
 └── SshTransport.java
+
+app/src/main/java/com/diamon/ptc/
+├── BillingManager.java
+├── ads/
+│   └── RewardedAdManager.java
+└── pro/
+    ├── ProAccessDialog.java
+    └── ProPassManager.java
 
 app/src/main/cpp/agent/
 ├── agent_jni.cpp
@@ -524,21 +597,34 @@ app/src/main/cpp/agent/
 └── text_patch.cpp
 
 app/src/test/java/com/diamon/ptc/remote/
+├── GitHubApiLiveTest.java
 ├── RemoteAgentRuntimeSyncTest.java
 ├── RemoteManifestTest.java
 ├── RemotePathsTest.java
-└── RemoteProfileTest.java
+├── RemoteProfileTest.java
+└── SecureStoreTest.java
+
+app/src/test/java/com/diamon/ptc/pro/
+└── ProPassManagerTest.java
+
+firebase.json
+.firebaserc
+firestore.rules
 ```
 
 ---
 
 ## 11. Próximos pasos inmediatos
 
-1. Probar en un dispositivo real (API 24, 26, 34, 35 y 37) con un VPS y los
-   cinco adaptadores.
-2. Medir el impacto real de JGit/JSch en el tamaño del APK y evaluar R8
-   (`minifyEnabled true`) para release.
-3. Internacionalizar los estados dinámicos que aún están en español.
-4. Añadir resolución de conflictos Git en la UI.
-5. Evaluar Git sobre el host para alinear el `.git` remoto.
+1. Validar en un dispositivo real (API 24, 26, 34, 35 y 37): guardar/leer el
+   token de GitHub y un perfil SSH con Keystore, activar el pase con rewarded,
+   completar la compra de por vida y usar Conectar/Enviar.
+2. Configurar el precio de `remove_ads` en Play Console y probar compra y
+   restauración; el menú usa `$5.00` como respaldo.
+3. Probar el flujo E2E con un VPS y los cinco adaptadores ACP.
+4. Revalidar `assembleRelease`, `lintVitalRelease`, R8 y el tamaño del APK tras
+   Firestore/Pro.
+5. Añadir resolución de conflictos Git en la UI.
 6. Configurar CI para `testDebugUnitTest`, `assembleDebug` y `assembleRelease`.
+7. Internacionalizar los estados dinámicos que aún están en español.
+8. Evaluar Git sobre el host para alinear el `.git` remoto.
