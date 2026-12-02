@@ -137,7 +137,8 @@ public final class GitHubClientActivity extends AppCompatActivity {
                 : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         binding.btnGithubSignIn.setEnabled(!locked);
         binding.btnGithubCreateToken.setEnabled(!locked);
-        binding.btnGithubSignOut.setEnabled(locked);
+        // Cerrar sesión solo tiene sentido con una cuenta conectada.
+        binding.btnGithubSignOut.setVisibility(locked ? View.VISIBLE : View.GONE);
     }
 
     /** Muestra solo el prefijo del token; el resto queda en asteriscos. */
