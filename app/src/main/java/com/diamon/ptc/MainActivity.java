@@ -206,6 +206,11 @@ public class MainActivity extends AppCompatActivity {
     private NativeAd mNativeAd;
     private AdView mBannerAdView;
     private boolean mBannerLoaded = false;
+    /**
+     * Ancho usado al crear el banner. AdView solo admite setAdSize() una vez;
+     * para cambiar de tamaño hay que destruirlo y crear otro.
+     */
+    private int mBannerWidthDp = -1;
     /** Un intersticial cargado se descarta pasado este tiempo. */
     private static final long INTERSTITIAL_TTL_MS = 60 * 60 * 1000L;
     /** Tiempo mínimo entre dos intersticiales. */
@@ -216,6 +221,8 @@ public class MainActivity extends AppCompatActivity {
     private RewardedAdManager rewardedAdManager;
     private Runnable pendingProAction;
     private Boolean lastProActive;
+    /** Menú actual, para actualizar el contador sin recrearlo cada segundo. */
+    private android.view.Menu optionsMenu;
     private final Runnable proPassTicker = new Runnable() {
         @Override
         public void run() {
@@ -223,7 +230,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             if (proPassManager.hasActivePass()) {
-                updateProTitle();
+                updateProMenuItem(optionsMenu);
                 mainHandler.postDelayed(this, 1000L);
             } else {
                 refreshProUi();
@@ -439,10 +446,22 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
+        int bannerWidthDp = getAdaptiveBannerWidthDp();
+        // setAdSize() solo se puede llamar una vez por AdView. Si cambió el
+        // ancho (rotación o pase Pro terminado), se reemplaza la vista.
+        if (mBannerAdView != null && mBannerWidthDp != bannerWidthDp) {
+            binding.bannerContainer.removeView(mBannerAdView);
+            mBannerAdView.destroy();
+            mBannerAdView = null;
+            mBannerLoaded = false;
+        }
+
         if (mBannerAdView == null) {
+            mBannerWidthDp = bannerWidthDp;
             mBannerAdView = new AdView(this);
             mBannerAdView.setAdUnitId(getString(R.string.ad_banner_id));
-            mBannerAdView.setAdSize(getAdaptiveBannerAdSize());
+            mBannerAdView.setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
+                    this, bannerWidthDp));
             mBannerAdView.setAdListener(new AdListener() {
                 @Override
                 public void onAdLoaded() {
@@ -479,9 +498,6 @@ public class MainActivity extends AppCompatActivity {
             binding.bannerContainer.addView(mBannerAdView, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT));
-        } else {
-            // Recreación o cambio de orientación: recalcular el ancho.
-            mBannerAdView.setAdSize(getAdaptiveBannerAdSize());
         }
 
         binding.bannerContainer.setVisibility(mBannerLoaded ? View.VISIBLE : View.GONE);
@@ -492,14 +508,13 @@ public class MainActivity extends AppCompatActivity {
      * Calcula el banner adaptable anclado al ancho real de la ventana en la
      * orientación actual, con el mismo criterio que las demás apps.
      */
-    private AdSize getAdaptiveBannerAdSize() {
+    private int getAdaptiveBannerWidthDp() {
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int widthPixels = dm.widthPixels;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             widthPixels = getWindowManager().getCurrentWindowMetrics().getBounds().width();
         }
-        int widthDp = Math.max(1, (int) (widthPixels / dm.density));
-        return AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(this, widthDp);
+        return Math.max(1, (int) (widthPixels / dm.density));
     }
 
     /**
@@ -802,25 +817,41 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public boolean onCreateOptionsMenu(android.view.Menu menu) {
+        optionsMenu = menu;
         getMenuInflater().inflate(R.menu.main_menu, menu);
         updateProMenuItem(menu);
         return true;
     }
 
+    /**
+     * El estado Pro se muestra en el menú superior derecho, como en PIC-k150:
+     * {@code ⭐ Pro 15 min} mientras corre el pase y {@code 👑 Pro Permanente}
+     * con la compra. Sin segundos y sin cambiar el título de la app.
+     */
     private void updateProMenuItem(android.view.Menu menu) {
+        if (menu == null) {
+            return;
+        }
         MenuItem proItem = menu.findItem(R.id.action_pro);
         if (proItem == null) {
             return;
         }
         if (isProLifetime()) {
             proItem.setTitle(R.string.menu_pro_lifetime);
-            return;
+        } else if (proPassManager != null && proPassManager.hasActivePass()) {
+            CharSequence title = getString(
+                    R.string.menu_pro_timer, proPassManager.getRemainingMinutes());
+            if (!TextUtils.equals(proItem.getTitle(), title)) {
+                proItem.setTitle(title);
+            }
+        } else {
+            proItem.setTitle(R.string.menu_pro);
         }
-        proItem.setTitle(R.string.menu_pro);
     }
 
     @Override
     public boolean onPrepareOptionsMenu(android.view.Menu menu) {
+        optionsMenu = menu;
         updateProMenuItem(menu);
         MenuItem privacyItem = menu.findItem(R.id.action_privacy_options);
         if (privacyItem != null) {
@@ -3778,21 +3809,16 @@ public class MainActivity extends AppCompatActivity {
         invalidateOptionsMenu();
     }
 
-    /** Muestra el estado Pro en el lugar del título de la app. */
+    /**
+     * El título del toolbar siempre muestra el nombre de la app. El estado Pro
+     * y el contador viven en el menú superior derecho.
+     */
     private void updateProTitle() {
         if (binding == null || binding.toolbar == null) {
             return;
         }
         binding.toolbar.setSubtitle(null);
-        if (isProLifetime()) {
-            binding.toolbar.setTitle(R.string.pro_toolbar_lifetime);
-        } else if (proPassManager != null && proPassManager.hasActivePass()) {
-            String title = getString(
-                    R.string.pro_toolbar_subtitle, proPassManager.getRemainingMinutes());
-            if (!TextUtils.equals(binding.toolbar.getTitle(), title)) {
-                binding.toolbar.setTitle(title);
-            }
-        } else {
+        if (!TextUtils.equals(binding.toolbar.getTitle(), getString(R.string.app_name))) {
             binding.toolbar.setTitle(R.string.app_name);
         }
     }
@@ -3939,6 +3965,7 @@ public class MainActivity extends AppCompatActivity {
         if (mBannerAdView != null) {
             mBannerAdView.destroy();
             mBannerAdView = null;
+            mBannerWidthDp = -1;
         }
 
         super.onDestroy();

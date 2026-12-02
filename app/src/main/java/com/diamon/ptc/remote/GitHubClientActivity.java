@@ -4,6 +4,7 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.AdapterView;
@@ -11,6 +12,9 @@ import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -25,13 +29,13 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Cliente GitHub independiente (sin depender de una sesión SSH).
+ * Ventana Git y GitHub del proyecto.
  *
- * <p>Permite iniciar sesión mediante Token personal (PAT) o correo + token,
- * consultar y crear repositorios con {@link GitHubApiClient}, y ejecutar
- * operaciones Git reales ({@code init}, {@code clone}, {@code status},
- * {@code commit}, {@code push}, {@code pull}, {@code checkout}) mediante
- * {@link JGitEngine} sobre el proyecto local de C-PIC.
+ * <p>Permite iniciar sesión con un token personal, consultar y crear
+ * repositorios con {@link GitHubApiClient}, y ejecutar operaciones Git reales
+ * ({@code init}, {@code clone}, {@code status}, {@code commit}, {@code push},
+ * {@code pull}, {@code checkout}) mediante {@link JGitEngine} sobre el
+ * proyecto local de C-PIC. No necesita una sesión SSH activa.
  */
 public final class GitHubClientActivity extends AppCompatActivity {
 
@@ -57,10 +61,9 @@ public final class GitHubClientActivity extends AppCompatActivity {
         binding = ActivityGithubClientBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         setSupportActionBar(binding.toolbar);
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-        }
-        binding.toolbar.setNavigationOnClickListener(view -> finish());
+        // Sin flecha de cierre en la barra superior: el cierre visible queda
+        // en el botón inferior de la ventana.
+        binding.btnGithubClose.setOnClickListener(view -> finish());
 
         accountStore = new GitHubAccountStore(this);
         secureStore = new SecureStore(this);
@@ -72,12 +75,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
         setupListeners();
         updateLocalProjectLabel();
 
-        if (!JGitEngine.isSupported()) {
-            binding.textGitStatus.setText(R.string.github_jgit_unsupported);
-            setGitButtonsEnabled(false);
-        } else {
-            refreshGitStatus();
-        }
+        updateGitAvailability();
         if (accountStore.hasToken()) {
             refreshRepositories(false);
         }
@@ -90,22 +88,71 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void populateAccountUi() {
+        boolean connected = accountStore.hasToken();
         binding.editGithubEmail.setText(account.email);
         binding.editGithubName.setText(account.name);
         binding.editRepoUrl.setText(account.repoUrl);
-        binding.editGithubToken.setText("");
 
-        if (account.isSignedIn() && accountStore.hasToken()) {
+        String maskedToken = "";
+        if (connected) {
+            try {
+                maskedToken = maskToken(accountStore.loadToken());
+            } catch (SecureStore.SecureStoreException error) {
+                appendLog(getString(R.string.remote_error_secret_store_read));
+            }
+        }
+        binding.editGithubToken.setText(maskedToken);
+        setAccountFieldsLocked(connected);
+        binding.textTokenNote.setText(connected
+                ? R.string.github_token_connected_note
+                : R.string.github_token_note);
+
+        if (connected) {
             String userLabel = !account.login.isEmpty() ? "@" + account.login : account.name;
-            String emailLabel = account.email.isEmpty() ? "" : " (" + account.email + ")";
-            binding.textAccountStatus.setText(
-                    getString(R.string.github_signed_in_as, userLabel + emailLabel));
+            String emailLabel = account.email.isEmpty() ? "" : " · " + account.email;
+            String status = userLabel.isEmpty()
+                    ? getString(R.string.github_token_saved)
+                    : getString(R.string.github_signed_in_as, userLabel + emailLabel);
+            binding.textAccountStatus.setText(status);
         } else if (!account.email.isEmpty()) {
             binding.textAccountStatus.setText(
                     getString(R.string.github_email_saved_need_token, account.email));
         } else {
             binding.textAccountStatus.setText(R.string.github_not_signed_in);
         }
+    }
+
+    /**
+     * Con la cuenta conectada, el token, el correo y el usuario quedan
+     * bloqueados. Para cambiarlos hay que cerrar la sesión primero.
+     */
+    private void setAccountFieldsLocked(boolean locked) {
+        binding.editGithubEmail.setEnabled(!locked);
+        binding.editGithubName.setEnabled(!locked);
+        binding.editGithubToken.setEnabled(!locked);
+        // Conectado se muestra el texto enmascarado con asteriscos; al
+        // desconectar vuelve el modo contraseña para escribir uno nuevo.
+        binding.editGithubToken.setInputType(locked
+                ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        binding.btnGithubSignIn.setEnabled(!locked);
+        binding.btnGithubCreateToken.setEnabled(!locked);
+        binding.btnGithubSignOut.setEnabled(locked);
+    }
+
+    /** Muestra solo el prefijo del token; el resto queda en asteriscos. */
+    private static String maskToken(String token) {
+        if (token == null || token.isEmpty()) {
+            return "";
+        }
+        String clean = token.trim();
+        int visible = Math.min(4, clean.length());
+        StringBuilder masked = new StringBuilder(clean.length());
+        masked.append(clean, 0, visible);
+        for (int i = visible; i < clean.length(); i++) {
+            masked.append('*');
+        }
+        return masked.toString();
     }
 
     private void setupRepoSpinner() {
@@ -134,7 +181,9 @@ public final class GitHubClientActivity extends AppCompatActivity {
         List<String> labels = new ArrayList<>();
         labels.add(getString(R.string.github_select_repo_placeholder));
         for (GitHubApiClient.RepoInfo item : items) {
-            labels.add(item.fullName + (item.isPrivate ? " (private)" : ""));
+            labels.add(item.fullName + (item.isPrivate
+                    ? " · " + getString(R.string.github_repo_private_suffix)
+                    : ""));
         }
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, labels);
@@ -160,6 +209,11 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void signIn() {
+        if (accountStore.hasToken()) {
+            // Los datos están bloqueados: primero hay que cerrar la sesión.
+            toast(getString(R.string.github_sign_out_to_edit));
+            return;
+        }
         String emailInput = binding.editGithubEmail.getText().toString().trim();
         String nameInput = binding.editGithubName.getText().toString().trim();
         String tokenInput = binding.editGithubToken.getText().toString().trim();
@@ -205,6 +259,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
                 runOnUiThread(() -> {
                     populateAccountUi();
                     updateRepoSpinner(repos);
+                    updateGitAvailability();
                     appendLog(getString(R.string.github_connected_repos_count,
                             user.login, repos.size()));
                     toast(getString(R.string.github_profile_connected));
@@ -231,6 +286,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
         account = new GitHubAccountStore.Account();
         populateAccountUi();
         updateRepoSpinner(new ArrayList<>());
+        updateGitAvailability();
         appendLog(getString(R.string.github_signed_out));
     }
 
@@ -262,21 +318,28 @@ public final class GitHubClientActivity extends AppCompatActivity {
             return;
         }
 
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        int pad = (int) (16 * getResources().getDisplayMetrics().density);
         container.setPadding(pad, pad / 2, pad, 0);
 
         EditText nameInput = new EditText(this);
         nameInput.setHint(R.string.github_new_repo_name_hint);
+        nameInput.setSingleLine(true);
+        nameInput.setInputType(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         String activeName = RemoteAgentRuntime.get().activeAppProjectName();
         if (!activeName.isEmpty()) {
             nameInput.setText(activeName);
         }
+        container.addView(dialogLabel(R.string.github_label_repo));
         container.addView(nameInput);
 
         EditText descInput = new EditText(this);
         descInput.setHint(R.string.github_new_repo_desc_hint);
+        descInput.setSingleLine(true);
+        descInput.setInputType(InputType.TYPE_CLASS_TEXT);
+        container.addView(dialogLabel(R.string.github_label_description));
         container.addView(descInput);
 
         CheckBox privateBox = new CheckBox(this);
@@ -284,17 +347,65 @@ public final class GitHubClientActivity extends AppCompatActivity {
         privateBox.setChecked(true);
         container.addView(privateBox);
 
+        CheckBox readmeBox = new CheckBox(this);
+        readmeBox.setText(R.string.github_new_repo_readme);
+        readmeBox.setChecked(true);
+        container.addView(readmeBox);
+
+        String[] licenseKeys = {"mit", "apache-2.0", "gpl-3.0", null};
+        Spinner licenseSpinner = new Spinner(this);
+        ArrayAdapter<String> licenseAdapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item,
+                new String[]{
+                        getString(R.string.github_license_mit),
+                        getString(R.string.github_license_apache),
+                        getString(R.string.github_license_gpl),
+                        getString(R.string.github_license_none)
+                });
+        licenseAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        licenseSpinner.setAdapter(licenseAdapter);
+        container.addView(dialogLabel(R.string.github_label_license));
+        container.addView(licenseSpinner);
+
+        String[] gitignoreKeys = {"C", "Android", "Java", null};
+        Spinner gitignoreSpinner = new Spinner(this);
+        ArrayAdapter<String> gitignoreAdapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item,
+                new String[]{
+                        getString(R.string.github_gitignore_c),
+                        getString(R.string.github_gitignore_android),
+                        getString(R.string.github_gitignore_java),
+                        getString(R.string.github_gitignore_none)
+                });
+        gitignoreAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        gitignoreSpinner.setAdapter(gitignoreAdapter);
+        container.addView(dialogLabel(R.string.github_label_gitignore));
+        container.addView(gitignoreSpinner);
+
+        readmeBox.setOnCheckedChangeListener((button, checked) -> {
+            licenseSpinner.setEnabled(checked);
+            gitignoreSpinner.setEnabled(checked);
+        });
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(container);
+
         new AlertDialog.Builder(this)
                 .setTitle(R.string.github_new_repo)
-                .setView(container)
+                .setView(scroll)
                 .setPositiveButton(R.string.github_create_action, (dialog, which) -> {
                     String name = nameInput.getText().toString().trim();
                     String desc = descInput.getText().toString().trim();
                     boolean isPrivate = privateBox.isChecked();
+                    boolean autoInit = readmeBox.isChecked();
+                    String license = autoInit
+                            ? licenseKeys[licenseSpinner.getSelectedItemPosition()] : null;
+                    String gitignore = autoInit
+                            ? gitignoreKeys[gitignoreSpinner.getSelectedItemPosition()] : null;
                     worker.execute(() -> {
                         try {
-                            GitHubApiClient.RepoInfo created =
-                                    GitHubApiClient.createRepository(token, name, desc, isPrivate);
+                            GitHubApiClient.RepoInfo created = GitHubApiClient.createRepository(
+                                    token, name, desc, isPrivate, autoInit, gitignore, license);
                             List<GitHubApiClient.RepoInfo> repos =
                                     GitHubApiClient.listRepositories(token);
                             runOnUiThread(() -> {
@@ -302,7 +413,9 @@ public final class GitHubClientActivity extends AppCompatActivity {
                                 binding.editRepoUrl.setText(created.cloneUrl);
                                 account.repoUrl = created.cloneUrl;
                                 accountStore.save(account);
-                                appendLog(getString(R.string.github_repo_created, created.fullName));
+                                appendLog(getString(autoInit
+                                        ? R.string.github_repo_created_templates
+                                        : R.string.github_repo_created, created.fullName));
                             });
                         } catch (Exception error) {
                             runOnUiThread(() -> {
@@ -316,8 +429,17 @@ public final class GitHubClientActivity extends AppCompatActivity {
                 .show();
     }
 
+    private TextView dialogLabel(int textRes) {
+        TextView label = new TextView(this);
+        label.setText(textRes);
+        label.setTextSize(12);
+        label.setTextColor(0xFF90A4AE);
+        label.setPadding(0, (int) (8 * getResources().getDisplayMetrics().density), 0, 0);
+        return label;
+    }
+
     // ------------------------------------------------------------------
-    // Git local independiente (sin SSH)
+    // Proyecto local y Git
     // ------------------------------------------------------------------
 
     private File activeGitDirectory() {
@@ -356,7 +478,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void initLocalRepo() {
-        if (!JGitEngine.isSupported()) {
+        if (!requireGitSession()) {
             return;
         }
         File dir = activeGitDirectory();
@@ -380,7 +502,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void confirmClone() {
-        if (!JGitEngine.isSupported()) {
+        if (!requireGitSession()) {
             return;
         }
         String url = binding.editRepoUrl.getText().toString().trim();
@@ -424,7 +546,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void commitLocalRepo() {
-        if (!JGitEngine.isSupported()) {
+        if (!requireGitSession()) {
             return;
         }
         String message = binding.editCommitMessage.getText().toString().trim();
@@ -468,7 +590,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void pushLocalRepo() {
-        if (!JGitEngine.isSupported()) {
+        if (!requireGitSession()) {
             return;
         }
         File dir = activeGitDirectory();
@@ -497,7 +619,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void pullLocalRepo() {
-        if (!JGitEngine.isSupported()) {
+        if (!requireGitSession()) {
             return;
         }
         File dir = activeGitDirectory();
@@ -530,7 +652,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void showBranchDialog() {
-        if (!JGitEngine.isSupported()) {
+        if (!requireGitSession()) {
             return;
         }
         File dir = activeGitDirectory();
@@ -593,17 +715,47 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private String readEffectiveToken() {
-        String typed = binding.editGithubToken.getText().toString().trim();
-        if (!typed.isEmpty()) {
-            return typed;
+        // Con la sesión conectada el campo muestra asteriscos: el token real
+        // se lee siempre del almacén cifrado.
+        if (accountStore.hasToken()) {
+            try {
+                String stored = accountStore.loadToken();
+                return stored == null ? "" : stored;
+            } catch (SecureStore.SecureStoreException error) {
+                appendLog(getString(R.string.remote_error_secret_store_read));
+                toast(getString(R.string.remote_error_secret_store_read));
+                return "";
+            }
         }
-        try {
-            return accountStore.loadToken();
-        } catch (SecureStore.SecureStoreException error) {
-            appendLog(getString(R.string.remote_error_secret_store_read));
-            toast(getString(R.string.remote_error_secret_store_read));
-            return "";
+        return binding.editGithubToken.getText().toString().trim();
+    }
+
+    /**
+     * Las operaciones Git solo se habilitan con una sesión de GitHub activa.
+     * Sin token no se puede iniciar el repositorio ni subir cambios.
+     */
+    private void updateGitAvailability() {
+        boolean supported = JGitEngine.isSupported();
+        boolean signedIn = accountStore.hasToken();
+        setGitButtonsEnabled(supported && signedIn);
+        if (!supported) {
+            binding.textGitStatus.setText(R.string.github_jgit_unsupported);
+        } else if (!signedIn) {
+            binding.textGitStatus.setText(R.string.github_git_sign_in_required);
+        } else {
+            refreshGitStatus();
         }
+    }
+
+    private boolean requireGitSession() {
+        if (!JGitEngine.isSupported()) {
+            return false;
+        }
+        if (!accountStore.hasToken()) {
+            toast(getString(R.string.github_git_sign_in_required));
+            return false;
+        }
+        return true;
     }
 
     private void setGitButtonsEnabled(boolean enabled) {

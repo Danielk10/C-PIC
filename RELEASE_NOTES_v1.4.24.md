@@ -15,14 +15,31 @@ vivo, resolución de conflictos y un cliente Git real embebido con JGit.
   con Android Keystore y confianza TOFU de huellas SHA-256.
 - **ACP v1**: Claude Code ACP (`claude-agent-acp`), Codex ACP (`codex-acp`), Gemini CLI (`gemini --acp`), **Antigravity CLI**
   (`agy acp`), **OpenCode** (`opencode acp`) y comando personalizado.
+- **Guía ACP/SSH**: el botón Cerrar queda solo al final de la guía; se quitó el
+  cierre duplicado de la cabecera superior.
 - **Editor y proyecto en vivo**: al conectar SSH se crea la carpeta elegida en
   la PC y se sube el proyecto de la app si el destino está vacío; las ediciones
   del editor y los archivos creados por el agente se sincronizan en ambos
   sentidos.
-- **Cliente GitHub independiente**: nueva pantalla **GitHub (Git)** sin
-  necesidad de SSH para iniciar sesión con token personal o correo + token,
-  listar/crear repositorios y ejecutar `init`, `clone`, `commit`, `push`, `pull`
-  y cambio de ramas con JGit sobre el proyecto de la app.
+- **Ventana Git y GitHub**: pantalla propia, sin necesidad de SSH, para iniciar
+  sesión con token personal, listar/crear repositorios y ejecutar `init`,
+  `clone`, `commit`, `push`, `pull` y cambio de ramas con JGit sobre el proyecto
+  de la app. Al crear un repositorio se añaden README, `.gitignore` y licencia
+  (MIT, Apache 2.0 o GPL 3.0).
+- **Cuenta protegida**: al conectar, el token, el correo y el usuario quedan
+  bloqueados. El token se muestra con asteriscos y solo se puede cambiar tras
+  cerrar la sesión. El cierre visible queda en el botón inferior de la ventana.
+- **Git con sesión iniciada**: iniciar el repositorio, clonar, confirmar, subir,
+  bajar y cambiar de rama solo se habilitan cuando la cuenta de GitHub está
+  conectada con su token. Sin sesión, los botones quedan desactivados.
+- **Ventana Pro ordenada**: primero el video del pase gratuito de 15 minutos y
+  después la compra Pro de por vida, sin texto intermedio. Los textos ahora
+  indican claramente que la compra quita los anuncios de por vida.
+- **Contador Pro en el menú**: el pase muestra `⭐ Pro 15 min` en el extremo
+  superior derecho, sin segundos ni puntos, y el título de la app ya no cambia.
+- **Corrección del pase Pro**: al vencer el contador de 15 minutos la app ya no
+  se cierra; el banner adaptable se recrea de forma segura cuando cambia el
+  ancho en lugar de reconfigurar un `AdView` ya cargado.
 - **Sincronización**: manifiesto remoto con SHA-256, SFTP, watcher
   `inotifywait` con sondeo de respaldo y diálogo de conflictos.
 - **Git embebido (JGit 6.10)**: clonar, estado, preparar, commit, push, pull,
@@ -62,13 +79,30 @@ resolution, and a real embedded Git client based on JGit.
   encrypted store, and TOFU trust for SHA-256 fingerprints.
 - **ACP v1**: Claude Code ACP (`claude-agent-acp`), Codex ACP (`codex-acp`), Gemini CLI (`gemini --acp`), **Antigravity CLI**
   (`agy acp`), **OpenCode** (`opencode acp`), and a custom command.
+- **ACP/SSH guide**: the Close button now appears only at the end of the guide;
+  the duplicate header close was removed.
 - **Live editor and project sync**: connecting over SSH creates the chosen PC
   folder and uploads the app project when empty; editor changes and files
   created by the agent sync both ways.
-- **Standalone GitHub client**: new **GitHub (Git)** screen independent of SSH
-  to sign in with a personal token or email + token, browse/create repositories,
-  and run `init`, `clone`, `commit`, `push`, `pull`, and branch checkout with
-  JGit on the app project.
+- **Git and GitHub screen**: a dedicated screen, no SSH session required, to
+  sign in with a personal token, browse/create repositories, and run `init`,
+  `clone`, `commit`, `push`, `pull`, and branch checkout with JGit on the app
+  project. New repositories include a README, `.gitignore`, and a license
+  (MIT, Apache 2.0, or GPL 3.0).
+- **Protected account**: once connected, the token, email, and user fields are
+  locked. The token is shown with asterisks and can only be changed after
+  signing out. The visible close control stays at the bottom of the screen.
+- **Git requires a session**: initializing the repository, cloning, committing,
+  pushing, pulling, and branch checkout stay disabled until the GitHub account
+  is connected with its token.
+- **Clearer Pro window**: the free 15-minute video pass comes first and the
+  lifetime Pro purchase second, with no text between them. The copy now states
+  that the purchase removes ads for life.
+- **Pro counter in the menu**: the pass shows `⭐ Pro 15 min` at the top right,
+  with no seconds or dots, and the app title no longer changes.
+- **Pro pass fix**: when the 15-minute counter expires the app no longer closes;
+  the adaptive banner is safely recreated when its width changes instead of
+  reconfiguring an already loaded `AdView`.
 - **Sync**: remote manifest with SHA-256, SFTP, `inotifywait` watcher with
   polling fallback, and a conflict dialog.
 - **Embedded Git (JGit 6.10)**: clone, status, stage, commit, push, pull,

@@ -79,11 +79,13 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_new_profile"
-                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:minHeight="48dp"
                             android:text="@string/remote_new_profile"
-                            android:textColor="@color/primary" />
+                            app:cornerRadius="10dp" />
                     </LinearLayout>
 
                     <EditText
@@ -179,11 +181,12 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_pick_key"
-                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:minHeight="48dp"
                             android:text="@string/remote_pick_key"
-                            android:textColor="@color/primary" />
+                            app:cornerRadius="10dp" />
 
                         <TextView
                             android:id="@+id/text_key_status"
@@ -243,27 +246,36 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_save_profile"
-                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:minHeight="48dp"
                             android:text="@string/remote_save_profile"
-                            android:textColor="@color/primary" />
+                            app:cornerRadius="10dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_connect"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
                             android:layout_weight="1"
-                            android:text="@string/remote_connect" />
+                            android:minHeight="48dp"
+                            android:text="@string/remote_connect"
+                            app:cornerRadius="10dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_disconnect"
                             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
                             android:layout_weight="1"
-                            android:text="@string/remote_disconnect" />
+                            android:minHeight="48dp"
+                            android:text="@string/remote_disconnect"
+                            android:textColor="#F07178"
+                            app:cornerRadius="10dp"
+                            app:strokeColor="#F07178" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

@@ -4,7 +4,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 /**
- * Persistencia de la sesión del cliente GitHub independiente.
+ * Persistencia de la sesión de Git y GitHub.
  *
  * <p>Los metadatos no sensibles (usuario, correo, nombre de autor y URL del
  * repositorio activo) se guardan en {@link SharedPreferences}. El token personal

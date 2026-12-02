@@ -107,7 +107,7 @@ La app debe:
 | `RemoteAgentService` | Foreground Service, notificación, acciones Sincronizar/Desconectar. |
 | `RemoteAgentActivity` | Ventana de configuración: perfiles, credenciales cifradas, estado y conexión SSH/ACP. El chat vive en la pestaña AGENTE de `MainActivity`. |
 | `RemoteGuideDialog` | Guía gratuita ACP/SSH con secciones Linux, Windows y macOS y comandos copiables. |
-| `GitHubAccountStore` | Sesión del cliente GitHub independiente (`cpic_github_account` + token cifrado `github-standalone-token` en `SecureStore`). |
+| `GitHubAccountStore` | Sesión de Git y GitHub (`cpic_github_account` + token cifrado `github-standalone-token` en `SecureStore`). |
 | `GitHubApiClient` | Cliente REST ligero (`api.github.com`) para verificar token, obtener usuario/correo, listar y crear repositorios. |
 | `GitHubClientActivity` | Pantalla GitHub/Git independiente de SSH para operar sobre el proyecto local de C-PIC. |
 
@@ -180,12 +180,12 @@ Además:
   las pestañas y el editor de `MainActivity` (incluso al volver desde la pantalla
   del agente).
 
-### 3.5. Git embebido y cliente GitHub independiente
+### 3.5. Git embebido y ventana Git/GitHub
 
 - **JGit 6.10.0** con `SshSessionFactory` propio sobre JSch.
 - Operaciones: `clone`, `status`, `stageAll`, `commit`, `push`, `pull`,
   `branches`, `currentBranch`, `checkout`, `setRemoteUrl`, `recentCommits`.
-- **Cliente GitHub independiente (`GitHubClientActivity`):** accesible desde el
+- **Ventana Git y GitHub (`GitHubClientActivity`):** accesible desde el
   menú principal (**Git/GitHub**) sin requerir conexión SSH. Permite iniciar
   sesión con token personal (PAT) o correo + token, consultar/crear repositorios
   con `GitHubApiClient` y operar `init`, `clone`, `commit`, `push`, `pull` y
@@ -194,7 +194,7 @@ Además:
 - El token de GitHub se usa solo para autenticación API/HTTPS y se guarda cifrado.
 - La URL de creación del token usa la descripción **C PIC Compiler** y los permisos `repo` + `user:email`.
 - `SecureStore` usa el alias `cpic_remote_secrets_v2`, IV manual, `setRandomizedEncryptionRequired(false)`, AES-128 de respaldo y reintento tras invalidar la clave; corrige el error “Could not encrypt the credentials”.
-- La ventana **Git/GitHub** es independiente de la configuración ACP/SSH; esta última solo gestiona perfiles y conexión.
+- La ventana **Git/GitHub** está separada de la configuración ACP/SSH; esta última solo gestiona perfiles y conexión.
 - Para SSH se reutiliza la clave del perfil y la misma política de huellas.
 - El clonado vacía el espejo local (con confirmación en la UI), porque JGit no
   clona sobre un directorio no vacío y la sincronización ya lo había llenado.
@@ -331,7 +331,7 @@ dedicado al protocolo.
 - [x] JGit 6.10.0 + JSch; API REST de GitHub solo para autenticar, leer perfil y
       listar/crear repositorios.
 - [x] Clone, status, add, commit, push, pull, branch, checkout y `setRemoteUrl`.
-- [x] Cliente GitHub independiente (`GitHubClientActivity`) sin requerir SSH,
+- [x] Ventana Git y GitHub (`GitHubClientActivity`) sin requerir SSH,
       con inicio de sesión por token o correo + token.
 - [x] Menú **Git/GitHub** y ventana independiente; la configuración ACP/SSH ya
       no mezcla Git, GitHub ni chat.
@@ -342,6 +342,17 @@ dedicado al protocolo.
 - [x] Token HTTPS cifrado en `SecureStore`.
 - [x] SSH Git con la misma clave y política de huellas.
 - [x] Confirmación antes de reemplazar el espejo al clonar.
+- [x] Creación de repositorios con README automático, plantilla `.gitignore`
+      y licencia elegida (MIT, Apache 2.0, GPL 3.0) mediante la API de GitHub.
+- [x] Ventana Git/GitHub revisada: etiquetas claras, botones Material visibles
+      y token/correo/usuario bloqueados al conectar. El token se muestra con
+      asteriscos y solo se puede cambiar después de cerrar la sesión. El cierre
+      visible queda en el botón inferior, sin flecha redundante en la barra.
+- [x] Guía ACP/SSH con un solo cierre visible al final; se quitó el “Cerrar”
+      duplicado de la cabecera superior.
+- [x] Git local solo se habilita con la sesión de GitHub iniciada y el token
+      guardado; sin credenciales no se puede iniciar, clonar, confirmar, subir,
+      bajar ni cambiar de rama.
 - [ ] Resolución de conflictos Git en la UI (marcar resueltos y continuar).
 - [ ] `fetch` y `pull` con estrategia configurable (merge/rebase).
 
@@ -360,12 +371,21 @@ dedicado al protocolo.
 - [x] Pro de por vida con Play Billing (`remove_ads`), precio formateado y restauración.
 - [x] Anuncios ocultos con pase/compra; el rewarded sigue disponible para extender el pase.
 - [x] Conectar/Enviar requieren Pro; el botón Enviar permanece siempre visible con su icono y avisa si no hay conexión.
-- [x] Botón Pro fijo en la barra superior (estilo PIC-k150) y contador en el título (`C PIC Compiler · 15 min`).
-- [x] Cadenas de recursos en inglés y español sincronizadas (345/345/345).
+- [x] Botón Pro fijo en la barra superior (estilo PIC-k150) y contador en el
+      menú superior derecho (`⭐ Pro 15 min`), sin segundos y sin puntos; el
+      título de la app no cambia.
+- [x] Corregido el cierre inesperado al vencer el pase Pro: el banner adaptable
+      se recrea cuando cambia el ancho en lugar de llamar `setAdSize()` dos
+      veces sobre el mismo `AdView`.
+- [x] Ventana Pro alineada con PIC-k150: primero el video del pase gratuito de
+      15 min y después la compra Pro de por vida, ambos seguidos y sin texto
+      intermedio. El texto de compra indica que quita los anuncios de por vida.
+- [x] Cadenas de recursos en inglés y español sincronizadas (370/370/370).
 - [x] `assembleRelease` verde, incluido `lintVitalRelease`, y APK firmado con
       certificado de producción (`firma_c_pic_compiler.jks`) + `google-services.json` real.
 - [x] Release 1.4.24 (versionCode 44) instalada y abierta en TECNO BF7 (Android 12,
-      arm64-v8a); verificados barra Pro, contador en el título y botón Enviar.
+      arm64-v8a); verificados barra Pro, contador en el menú superior derecho y
+      botón Enviar.
 - [ ] Validar en dispositivo el Keystore, el pase completo, el rewarded y la compra.
 - [ ] Pipeline CI automatizado.
 - [ ] Pruebas en dispositivo: API 24, 26, 34, 35 y 37.

@@ -104,13 +104,6 @@ public final class RemoteGuideDialog {
         title.setLayoutParams(new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         header.addView(title);
-
-        TextView closeTop = new TextView(activity);
-        closeTop.setText(R.string.guide_close);
-        closeTop.setTextSize(13);
-        closeTop.setTextColor(COLOR_MUTED);
-        closeTop.setPadding(dp(8, density), dp(6, density), 0, dp(6, density));
-        header.addView(closeTop);
         root.addView(header);
 
         TextView subtitle = new TextView(activity);
@@ -161,19 +154,25 @@ public final class RemoteGuideDialog {
         freeNote.setPadding(0, dp(10, density), 0, dp(6, density));
         root.addView(freeNote);
 
-        TextView closeBottom = new TextView(activity);
+        com.google.android.material.button.MaterialButton closeBottom =
+                new com.google.android.material.button.MaterialButton(activity, null,
+                        com.google.android.material.R.attr.materialButtonOutlinedStyle);
         closeBottom.setText(R.string.guide_close);
         closeBottom.setTextSize(14);
         closeBottom.setTypeface(null, Typeface.BOLD);
         closeBottom.setTextColor(COLOR_ACCENT);
-        closeBottom.setGravity(Gravity.CENTER);
-        closeBottom.setPadding(0, dp(10, density), 0, dp(10, density));
+        closeBottom.setMinHeight(dp(48, density));
+        closeBottom.setCornerRadius(dp(10, density));
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        closeParams.topMargin = dp(12, density);
+        closeBottom.setLayoutParams(closeParams);
         root.addView(closeBottom);
 
         scrollView.addView(root);
 
         AlertDialog dialog = new AlertDialog.Builder(activity).setView(scrollView).create();
-        closeTop.setOnClickListener(view -> dialog.dismiss());
         closeBottom.setOnClickListener(view -> dialog.dismiss());
         dialog.show();
         if (dialog.getWindow() != null) {

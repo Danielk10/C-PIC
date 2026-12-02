@@ -117,6 +117,23 @@ public final class GitHubApiClient {
 
     public static RepoInfo createRepository(String token, String name, String description,
                                             boolean isPrivate) throws ApiException {
+        return createRepository(token, name, description, isPrivate, true, null, null);
+    }
+
+    /**
+     * Crea un repositorio y, si se pide, lo inicializa con README, plantilla de
+     * {@code .gitignore} y licencia. GitHub genera esos archivos en el primer
+     * commit cuando {@code auto_init} está activo.
+     *
+     * @param gitignoreTemplate plantilla de GitHub, por ejemplo {@code Android},
+     *                          {@code C} o {@code Java}; {@code null} para omitirla.
+     * @param licenseTemplate   clave de licencia de GitHub, por ejemplo
+     *                          {@code mit}, {@code apache-2.0} o {@code gpl-3.0}.
+     */
+    public static RepoInfo createRepository(String token, String name, String description,
+                                            boolean isPrivate, boolean autoInit,
+                                            String gitignoreTemplate,
+                                            String licenseTemplate) throws ApiException {
         String cleanToken = requireToken(token);
         if (name == null || name.trim().isEmpty()) {
             throw new ApiException(-1, "El nombre del repositorio está vacío");
@@ -128,11 +145,25 @@ public final class GitHubApiClient {
             if (description != null && !description.trim().isEmpty()) {
                 payload.put("description", description.trim());
             }
+            boolean withTemplates = autoInit
+                    || !isBlank(gitignoreTemplate)
+                    || !isBlank(licenseTemplate);
+            payload.put("auto_init", withTemplates);
+            if (withTemplates && !isBlank(gitignoreTemplate)) {
+                payload.put("gitignore_template", gitignoreTemplate.trim());
+            }
+            if (withTemplates && !isBlank(licenseTemplate)) {
+                payload.put("license_template", licenseTemplate.trim());
+            }
             String body = request("POST", "/user/repos", cleanToken, payload.toString());
             return parseRepo(new JSONObject(body));
         } catch (JSONException error) {
             throw new ApiException("No se pudo crear el repositorio", error);
         }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 
     private static String fetchPrimaryEmail(String token) {

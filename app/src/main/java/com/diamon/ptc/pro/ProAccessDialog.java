@@ -23,11 +23,13 @@ import com.diamon.ptc.ads.RewardedAdManager;
 /**
  * Diálogo modal de C PIC Compiler Pro.
  *
- * <p>Ofrece las dos vías de acceso:</p>
+ * <p>Ofrece las dos vías de acceso, en este orden:</p>
  * <ol>
- *   <li>Ver un anuncio recompensado y activar el pase de 15 minutos.</li>
+ *   <li>Ver un anuncio recompensado y activar el pase gratuito de 15 minutos.</li>
  *   <li>Comprar Pro de por vida mediante Google Play Billing.</li>
  * </ol>
+ * <p>Los dos botones van seguidos, sin texto intermedio, para que la elección
+ * sea directa.</p>
  *
  * <p>Si el usuario ya compró Pro de por vida, el diálogo de compra no se
  * muestra: la app informa del estado permanente.</p>
@@ -158,50 +160,6 @@ public final class ProAccessDialog {
 
         AlertDialog dialog = new AlertDialog.Builder(activity).setView(scrollView).create();
 
-        Button buyButton = new Button(activity);
-        String price = billing == null ? null : billing.getFormattedPrice();
-        if (price == null || price.trim().isEmpty()) {
-            price = activity.getString(R.string.pro_buy_fallback_price);
-        }
-        buyButton.setText(activity.getString(R.string.pro_btn_buy_lifetime, price));
-        buyButton.setTextSize(14);
-        buyButton.setTypeface(null, Typeface.BOLD);
-        buyButton.setTextColor(0xFF1E1E2E);
-        GradientDrawable buyBackground = new GradientDrawable();
-        buyBackground.setColor(COLOR_ACCENT_GOLD);
-        buyBackground.setCornerRadius(dp(8, density));
-        buyButton.setBackground(buyBackground);
-        buyButton.setPadding(dp(12, density), dp(12, density), dp(12, density), dp(12, density));
-        buyButton.setOnClickListener(view -> {
-            if (billing == null) {
-                Toast.makeText(activity, R.string.pro_billing_unavailable, Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (!billing.isProductAvailable()) {
-                billing.refreshProducts();
-                Toast.makeText(activity, R.string.pro_billing_unavailable, Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (billing.launchPurchaseFlow(activity)) {
-                dialog.dismiss();
-            } else {
-                Toast.makeText(activity, R.string.pro_billing_unavailable, Toast.LENGTH_SHORT).show();
-            }
-        });
-        root.addView(buyButton);
-
-        View buttonSpacer = new View(activity);
-        buttonSpacer.setMinimumHeight(dp(14, density));
-        root.addView(buttonSpacer);
-
-        TextView passAlternative = new TextView(activity);
-        passAlternative.setText(R.string.pro_pass_alternative);
-        passAlternative.setTextSize(12);
-        passAlternative.setTextColor(COLOR_TEXT_SECONDARY);
-        passAlternative.setGravity(Gravity.CENTER);
-        passAlternative.setPadding(0, 0, 0, dp(8, density));
-        root.addView(passAlternative);
-
         Button rewardButton = new Button(activity);
         rewardButton.setText(R.string.pro_btn_watch_rewarded);
         rewardButton.setTextSize(14);
@@ -250,12 +208,55 @@ public final class ProAccessDialog {
         });
         root.addView(rewardButton);
 
-        Button cancelButton = new Button(activity);
+        View buttonSpacer = new View(activity);
+        buttonSpacer.setMinimumHeight(dp(10, density));
+        root.addView(buttonSpacer);
+
+        Button buyButton = new Button(activity);
+        String price = billing == null ? null : billing.getFormattedPrice();
+        if (price == null || price.trim().isEmpty()) {
+            price = activity.getString(R.string.pro_buy_fallback_price);
+        }
+        buyButton.setText(activity.getString(R.string.pro_btn_buy_lifetime, price));
+        buyButton.setTextSize(14);
+        buyButton.setTypeface(null, Typeface.BOLD);
+        buyButton.setTextColor(0xFF1E1E2E);
+        GradientDrawable buyBackground = new GradientDrawable();
+        buyBackground.setColor(COLOR_ACCENT_GOLD);
+        buyBackground.setCornerRadius(dp(8, density));
+        buyButton.setBackground(buyBackground);
+        buyButton.setPadding(dp(12, density), dp(12, density), dp(12, density), dp(12, density));
+        buyButton.setOnClickListener(view -> {
+            if (billing == null) {
+                Toast.makeText(activity, R.string.pro_billing_unavailable, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (!billing.isProductAvailable()) {
+                billing.refreshProducts();
+                Toast.makeText(activity, R.string.pro_billing_unavailable, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (billing.launchPurchaseFlow(activity)) {
+                dialog.dismiss();
+            } else {
+                Toast.makeText(activity, R.string.pro_billing_unavailable, Toast.LENGTH_SHORT).show();
+            }
+        });
+        root.addView(buyButton);
+
+        com.google.android.material.button.MaterialButton cancelButton =
+                new com.google.android.material.button.MaterialButton(activity, null,
+                        com.google.android.material.R.attr.materialButtonOutlinedStyle);
         cancelButton.setText(R.string.pro_cancel);
         cancelButton.setTextSize(13);
         cancelButton.setTextColor(COLOR_TEXT_SECONDARY);
-        cancelButton.setBackgroundColor(Color.TRANSPARENT);
-        cancelButton.setPadding(0, dp(8, density), 0, dp(2, density));
+        cancelButton.setMinHeight(dp(48, density));
+        cancelButton.setCornerRadius(dp(10, density));
+        LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        cancelParams.topMargin = dp(10, density);
+        cancelButton.setLayoutParams(cancelParams);
         cancelButton.setOnClickListener(view -> dialog.dismiss());
         root.addView(cancelButton);
 

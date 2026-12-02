@@ -29,20 +29,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="10dp">
+            android:padding="12dp">
 
-            <!-- Cuenta GitHub (Token o Correo) -->
+            <!-- Cuenta de GitHub -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 app:cardBackgroundColor="@color/surface"
-                app:cardCornerRadius="8dp">
+                app:cardCornerRadius="12dp"
+                app:cardElevation="2dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="10dp">
+                    android:padding="14dp">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -56,51 +57,79 @@
                         android:id="@+id/text_account_status"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="6dp"
                         android:text="@string/github_not_signed_in"
                         android:textColor="@color/accent_amber"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/github_label_email"
+                        android:textColor="#90A4AE"
                         android:textSize="12sp" />
 
                     <EditText
                         android:id="@+id/edit_github_email"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
                         android:hint="@string/github_hint_email"
                         android:inputType="textEmailAddress"
-                        android:textColor="#E0E0E0"
-                        android:textColorHint="#78909C" />
-
-                    <EditText
-                        android:id="@+id/edit_github_name"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:hint="@string/remote_hint_git_name"
-                        android:inputType="textPersonName"
-                        android:textColor="#E0E0E0"
-                        android:textColorHint="#78909C" />
-
-                    <EditText
-                        android:id="@+id/edit_github_token"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:hint="@string/github_hint_token"
-                        android:inputType="textPassword"
-                        android:textColor="#E0E0E0"
+                        android:maxLines="1"
+                        android:textColor="#ECEFF1"
                         android:textColorHint="#78909C" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/github_label_name"
+                        android:textColor="#90A4AE"
+                        android:textSize="12sp" />
+
+                    <EditText
+                        android:id="@+id/edit_github_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="@string/github_hint_name"
+                        android:inputType="textPersonName"
+                        android:maxLines="1"
+                        android:textColor="#ECEFF1"
+                        android:textColorHint="#78909C" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/github_label_token"
+                        android:textColor="#90A4AE"
+                        android:textSize="12sp" />
+
+                    <EditText
+                        android:id="@+id/edit_github_token"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:hint="@string/github_hint_token"
+                        android:inputType="textPassword"
+                        android:maxLines="1"
+                        android:textColor="#ECEFF1"
+                        android:textColorHint="#78909C" />
+
+                    <TextView
+                        android:id="@+id/text_token_note"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
                         android:text="@string/github_token_note"
                         android:textColor="#90A4AE"
-                        android:textSize="11sp" />
+                        android:textSize="12sp" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="10dp"
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
@@ -108,41 +137,50 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="@string/github_sign_in" />
+                            android:minHeight="48dp"
+                            android:text="@string/github_sign_in"
+                            app:cornerRadius="10dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_github_create_token"
                             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
+                            android:layout_marginStart="8dp"
                             android:layout_weight="1"
-                            android:text="@string/github_get_token" />
+                            android:minHeight="48dp"
+                            android:text="@string/github_get_token"
+                            app:cornerRadius="10dp" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_github_sign_out"
-                        style="@style/Widget.MaterialComponents.Button.TextButton"
-                        android:layout_width="wrap_content"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:minHeight="48dp"
                         android:text="@string/github_sign_out"
-                        android:textColor="#F07178" />
+                        android:textColor="#F07178"
+                        app:cornerRadius="10dp"
+                        app:strokeColor="#F07178" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Repositorios GitHub -->
+            <!-- Repositorios -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="10dp"
                 app:cardBackgroundColor="@color/surface"
-                app:cardCornerRadius="8dp">
+                app:cardCornerRadius="12dp"
+                app:cardElevation="2dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="10dp">
+                    android:padding="14dp">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -152,17 +190,25 @@
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/github_label_repo"
+                        android:textColor="#90A4AE"
+                        android:textSize="12sp" />
+
                     <Spinner
                         android:id="@+id/spinner_github_repos"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="2dp"
                         android:theme="@style/ThemeOverlay.AppCompat.Dark" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="8dp"
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
@@ -171,44 +217,56 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="@string/github_refresh_repos" />
+                            android:minHeight="48dp"
+                            android:text="@string/github_refresh_repos"
+                            app:cornerRadius="10dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_new_github_repo"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
+                            android:layout_marginStart="8dp"
                             android:layout_weight="1"
-                            android:text="@string/github_new_repo" />
+                            android:minHeight="48dp"
+                            android:text="@string/github_new_repo"
+                            app:cornerRadius="10dp" />
                     </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/github_label_repo_url"
+                        android:textColor="#90A4AE"
+                        android:textSize="12sp" />
 
                     <EditText
                         android:id="@+id/edit_repo_url"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:hint="@string/remote_hint_git_url"
+                        android:hint="@string/github_hint_repo_url"
                         android:inputType="textUri"
-                        android:textColor="#E0E0E0"
+                        android:maxLines="1"
+                        android:textColor="#ECEFF1"
                         android:textColorHint="#78909C" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Cliente Git local independiente -->
+            <!-- Proyecto local y Git -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:layout_marginBottom="12dp"
+                android:layout_marginTop="10dp"
+                android:layout_marginBottom="16dp"
                 app:cardBackgroundColor="@color/surface"
-                app:cardCornerRadius="8dp">
+                app:cardCornerRadius="12dp"
+                app:cardElevation="2dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="10dp">
+                    android:padding="14dp">
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -222,7 +280,7 @@
                         android:id="@+id/text_local_project"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="6dp"
                         android:textColor="#B0BEC5"
                         android:textSize="12sp" />
 
@@ -238,36 +296,49 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
+                        android:layout_marginTop="8dp"
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_git_status"
-                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
+                            android:minHeight="48dp"
                             android:text="@string/remote_git_status"
-                            android:textColor="@color/primary" />
+                            app:cornerRadius="10dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_git_init"
-                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
                             android:layout_weight="1"
+                            android:minHeight="48dp"
                             android:text="@string/remote_git_init"
-                            android:textColor="@color/primary" />
+                            app:cornerRadius="10dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_git_clone"
-                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
                             android:layout_weight="1"
+                            android:minHeight="48dp"
                             android:text="@string/remote_git_clone"
-                            android:textColor="@color/primary" />
+                            app:cornerRadius="10dp" />
                     </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/github_label_commit"
+                        android:textColor="#90A4AE"
+                        android:textSize="12sp" />
 
                     <EditText
                         android:id="@+id/edit_commit_message"
@@ -275,12 +346,14 @@
                         android:layout_height="wrap_content"
                         android:hint="@string/remote_hint_commit_message"
                         android:inputType="text"
-                        android:textColor="#E0E0E0"
+                        android:maxLines="2"
+                        android:textColor="#ECEFF1"
                         android:textColorHint="#78909C" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
@@ -288,24 +361,30 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="@string/remote_git_commit" />
+                            android:minHeight="48dp"
+                            android:text="@string/remote_git_commit"
+                            app:cornerRadius="10dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_git_push"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="4dp"
+                            android:layout_marginStart="6dp"
                             android:layout_weight="1"
-                            android:text="@string/remote_git_push" />
+                            android:minHeight="48dp"
+                            android:text="@string/remote_git_push"
+                            app:cornerRadius="10dp" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_git_pull"
                             style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="4dp"
+                            android:layout_marginStart="6dp"
                             android:layout_weight="1"
-                            android:text="@string/remote_git_pull" />
+                            android:minHeight="48dp"
+                            android:text="@string/remote_git_pull"
+                            app:cornerRadius="10dp" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -313,13 +392,23 @@
                         style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="@string/github_branches" />
+                        android:layout_marginTop="6dp"
+                        android:minHeight="48dp"
+                        android:text="@string/github_branches"
+                        app:cornerRadius="10dp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/github_label_log"
+                        android:textColor="#90A4AE"
+                        android:textSize="12sp" />
 
                     <ScrollView
                         android:layout_width="match_parent"
                         android:layout_height="150dp"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="2dp"
                         android:background="#0D1117">
 
                         <TextView
@@ -334,6 +423,17 @@
                     </ScrollView>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_github_close"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="8dp"
+                android:minHeight="48dp"
+                android:text="@string/btn_close"
+                app:cornerRadius="10dp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

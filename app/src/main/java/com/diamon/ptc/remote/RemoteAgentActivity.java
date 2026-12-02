@@ -39,8 +39,7 @@ import java.util.regex.Pattern;
  *
  * <p>Solo contiene los perfiles, las credenciales cifradas y el estado de la
  * sesión. La conversación con el agente vive en la pestaña AGENTE del panel de
- * log de la pantalla principal; Git y GitHub tienen su propia ventana
- * independiente.</p>
+ * log de la pantalla principal; Git y GitHub tienen su propia ventana.</p>
  */
 public final class RemoteAgentActivity extends AppCompatActivity {
     private static final String TAG = "RemoteAgentActivity";
