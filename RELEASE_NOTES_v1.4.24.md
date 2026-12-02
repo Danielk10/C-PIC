@@ -13,8 +13,9 @@ vivo, resolución de conflictos y un cliente Git real embebido con JGit.
 ### Cambios
 - **SSH**: contraseña o clave privada, importación de clave al almacén cifrado
   con Android Keystore y confianza TOFU de huellas SHA-256.
-- **ACP v1**: Claude Code ACP (`claude-agent-acp`), Codex ACP (`codex-acp`), Gemini CLI (`gemini --acp`), **Antigravity CLI**
-  (`agy acp`), **OpenCode** (`opencode acp`) y comando personalizado.
+- **Agentes CLI por ACP v1**: Claude Code CLI (`claude-agent-acp`), Codex CLI
+  (`codex-acp`), Gemini CLI (`gemini --acp`), **Antigravity CLI** (`agy acp`),
+  **OpenCode** (`opencode acp`) y comando personalizado.
 - **Guía ACP/SSH**: el botón Cerrar queda solo al final de la guía; se quitó el
   cierre duplicado de la cabecera superior.
 - **Editor y proyecto en vivo**: al conectar SSH se crea la carpeta elegida en
@@ -99,8 +100,9 @@ resolution, and a real embedded Git client based on JGit.
 ### Changes
 - **SSH**: password or private key, key import into the Android Keystore
   encrypted store, and TOFU trust for SHA-256 fingerprints.
-- **ACP v1**: Claude Code ACP (`claude-agent-acp`), Codex ACP (`codex-acp`), Gemini CLI (`gemini --acp`), **Antigravity CLI**
-  (`agy acp`), **OpenCode** (`opencode acp`), and a custom command.
+- **CLI agents over ACP v1**: Claude Code CLI (`claude-agent-acp`), Codex CLI
+  (`codex-acp`), Gemini CLI (`gemini --acp`), **Antigravity CLI** (`agy acp`),
+  **OpenCode** (`opencode acp`), and a custom command.
 - **ACP/SSH guide**: the Close button now appears only at the end of the guide;
   the duplicate header close was removed.
 - **Live editor and project sync**: connecting over SSH creates the chosen PC

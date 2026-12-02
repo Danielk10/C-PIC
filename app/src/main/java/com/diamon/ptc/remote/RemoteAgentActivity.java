@@ -495,6 +495,7 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         persistSecrets(profile);
         profileStore.save(profile);
         draft = profile;
+        loadProfiles(profile.id);
 
         if (profile.authMode == RemoteProfile.AuthMode.PASSWORD) {
             try {

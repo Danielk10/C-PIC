@@ -16,7 +16,7 @@
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
             app:title="@string/github_title"
-            app:titleTextColor="@color/primary" />
+            app:titleTextColor="#FFFFFF" />
     </com.google.android.material.appbar.AppBarLayout>
 
     <androidx.core.widget.NestedScrollView
@@ -134,6 +134,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_github_sign_in"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -213,6 +214,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_new_github_repo"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
@@ -348,6 +350,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_git_commit"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -357,6 +360,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_git_push"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"

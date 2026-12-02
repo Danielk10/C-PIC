@@ -219,8 +219,8 @@ cd '<ruta-del-proyecto>' && exec <comando-del-agente>
 
 | Agente | Comando por defecto | Instalación / autenticación |
 |---|---|---|
-| **Claude Code ACP** | `claude-agent-acp` | `npm install -g @agentclientprotocol/claude-agent-acp`; iniciar sesión con `claude` si hace falta. |
-| **Codex ACP** | `codex-acp` | `npm install -g @agentclientprotocol/codex-acp`; autenticar Codex en el host. |
+| **Claude Code CLI** | `claude-agent-acp` | `npm install -g @agentclientprotocol/claude-agent-acp`; iniciar sesión con `claude` si hace falta. |
+| **Codex CLI** | `codex-acp` | `npm install -g @agentclientprotocol/codex-acp`; autenticar Codex en el host. |
 | **Gemini CLI** | `gemini --acp` | `npm install -g @google/gemini-cli`; autenticar con `gemini`. |
 | **Antigravity CLI** | `agy acp` | `curl -fsSL https://antigravity.google/cli/install.sh \| bash`; `agy` o `agy acp --login`. |
 | **OpenCode** | `opencode acp` | Instalador oficial o `npm install -g opencode-ai`; `opencode auth login`. |

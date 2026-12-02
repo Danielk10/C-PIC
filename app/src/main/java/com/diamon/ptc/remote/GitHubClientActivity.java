@@ -323,6 +323,12 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void refreshRepositories(boolean notifyIfMissing) {
+        if (!accountStore.isSignedIn()) {
+            if (notifyIfMissing) {
+                toast(getString(R.string.github_repo_sign_in_required));
+            }
+            return;
+        }
         String token = readEffectiveToken();
         if (token == null || token.isEmpty()) {
             if (notifyIfMissing) {
@@ -344,6 +350,10 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void showCreateRepoDialog() {
+        if (!accountStore.isSignedIn()) {
+            toast(getString(R.string.github_repo_sign_in_required));
+            return;
+        }
         String token = readEffectiveToken();
         if (token == null || token.isEmpty()) {
             toast(getString(R.string.github_token_required_for_email));

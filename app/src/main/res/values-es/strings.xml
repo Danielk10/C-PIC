@@ -203,7 +203,6 @@
     <!-- Agente remoto (SSH + ACP + Git) -->
     <string name="menu_remote_agent">Agente remoto ACP/SSH</string>
     <string name="remote_title">Conexión ACP/SSH</string>
-    <string name="remote_section_connection">CONEXIÓN ACP/SSH</string>
     <string name="remote_section_activity">ACTIVIDAD DEL AGENTE</string>
     <string name="remote_section_sync">SINCRONIZACIÓN</string>
     <string name="remote_section_git">GIT</string>
@@ -221,12 +220,12 @@
     <string name="remote_key_loaded">Clave cargada en el almacén cifrado</string>
     <string name="remote_key_missing">Sin clave cargada</string>
     <string name="remote_hint_remote_path">Carpeta del proyecto en el host</string>
-    <string name="remote_label_agent">AGENTE ACP:</string>
-    <string name="remote_agent_codex">Codex ACP</string>
-    <string name="remote_agent_claude">Claude Code ACP</string>
-    <string name="remote_agent_gemini">Gemini CLI ACP</string>
-    <string name="remote_agent_antigravity">Antigravity CLI · agy acp</string>
-    <string name="remote_agent_opencode">OpenCode · opencode acp</string>
+    <string name="remote_label_agent">AGENTE CLI:</string>
+    <string name="remote_agent_codex">Codex CLI</string>
+    <string name="remote_agent_claude">Claude Code CLI</string>
+    <string name="remote_agent_gemini">Gemini CLI</string>
+    <string name="remote_agent_antigravity">Antigravity CLI</string>
+    <string name="remote_agent_opencode">OpenCode</string>
     <string name="remote_agent_custom">Personalizado</string>
     <string name="remote_hint_agent_command">Comando personalizado</string>
     <string name="remote_connect">Conectar</string>
@@ -341,7 +340,6 @@
     <string name="pro_btn_loading_rewarded">🎬 Cargando video…</string>
     <string name="pro_btn_buy_lifetime">👑 Comprar Pro de por vida · %1$s</string>
     <string name="pro_buy_fallback_price">$5.00</string>
-    <string name="pro_pass_active">Pase Pro activo: quedan %1$d min</string>
     <string name="pro_pass_expired">Pase Pro expirado</string>
     <string name="pro_pass_activated">Pase Pro activado por 15 minutos</string>
     <string name="pro_pass_minutes">%1$d min</string>
@@ -355,13 +353,13 @@
     <string name="ad_rewarded_id">ca-app-pub-5141499161332805/1666104641</string>
 
     <!-- Configuración ACP/SSH y guía gratuita -->
-    <string name="remote_settings_subtitle">Configura el host, las credenciales y el agente. La conversación se abre en el panel AGENTE.</string>
+    <string name="remote_settings_subtitle">Configura el host, las credenciales y el agente.</string>
     <string name="remote_settings_chat_hint">El chat y las instrucciones están en la pestaña AGENTE del panel de log principal. Esta ventana solo gestiona la conexión.</string>
     <string name="remote_error_secret_store_read">No se pudieron leer las credenciales guardadas. Vuelve a introducirlas.</string>
     <string name="guide_title">Guía de conexión ACP/SSH</string>
-    <string name="guide_subtitle">Conecta C PIC Compiler con Claude Code, Codex, Gemini, OpenCode o Antigravity en tu PC, Mac o VPS.</string>
+    <string name="guide_subtitle">Conecta C PIC Compiler con Claude Code CLI, Codex CLI, Gemini CLI, OpenCode o Antigravity CLI en tu PC, Mac o VPS.</string>
     <string name="guide_intro_title">Cómo funciona</string>
-    <string name="guide_intro_body">El agente IA se ejecuta en tu equipo. C PIC Compiler abre una sesión SSH, sincroniza el proyecto y habla con el agente por ACP. No se ejecutan binarios descargados dentro de Android.</string>
+    <string name="guide_intro_body">El agente CLI se ejecuta en tu equipo. C PIC Compiler abre una sesión SSH, sincroniza el proyecto y habla con el agente por ACP. No se ejecutan binarios descargados dentro de Android.</string>
     <string name="guide_step_os">1. Prepara el servidor SSH</string>
     <string name="guide_step_os_body">Elige tu sistema operativo. Las secciones de Linux, Windows y macOS son independientes: usa solo los comandos de tu sistema.</string>
     <string name="guide_linux">Linux (Ubuntu / Debian)</string>
@@ -369,18 +367,18 @@
     <string name="guide_macos">macOS</string>
     <string name="guide_copy">Copiar</string>
     <string name="guide_copied">Comando copiado</string>
-    <string name="guide_step_agent">2. Instala e inicia sesión en un agente ACP</string>
+    <string name="guide_step_agent">2. Instala e inicia sesión en un agente CLI</string>
     <string name="guide_step_agent_body">Instala solo el agente que vayas a usar. Debe quedar autenticado en el equipo remoto.</string>
     <string name="guide_agent_install">Instalar (elige el agente que usarás)</string>
     <string name="guide_agent_login">Iniciar sesión (una sola vez)</string>
-    <string name="guide_agent_note">Después de instalar, ejecuta una vez el comando de acceso de tu agente en el equipo remoto. C PIC Compiler configura el comando ACP automáticamente.</string>
+    <string name="guide_agent_note">Después de instalar, ejecuta una vez el comando de acceso de tu agente en el equipo remoto. C PIC Compiler configura el comando del agente automáticamente.</string>
     <string name="guide_step_connect">3. Conecta desde C PIC Compiler</string>
     <string name="guide_step_connect_body">• Abre el panel AGENTE y pulsa Conectar.\n• En la ventana ACP/SSH crea un perfil con Host/IP, puerto 22, usuario y contraseña o clave privada.\n• Indica la carpeta remota (por ejemplo ~/proyectos/mi_pic) y elige el agente.\n• Pulsa Conectar y acepta la huella SHA-256 la primera vez.</string>
     <string name="guide_step_work">4. Trabaja con el agente</string>
     <string name="guide_step_work_body">• Escribe la instrucción en el panel AGENTE y pulsa Enviar.\n• Aprueba los permisos que solicite el agente.\n• Al compilar o ensamblar, el log se envía a cpic_build_output.txt para que el agente vea los errores.\n• Los cambios se sincronizan en ambos sentidos entre el editor y la carpeta remota.</string>
     <string name="guide_tip_title">Red local, Tailscale o VPS</string>
     <string name="guide_tip_body">En la misma Wi-Fi usa la IP local del equipo (por ejemplo 192.168.1.50). Fuera de casa usa Tailscale/ZeroTier o la IP pública de tu VPS. No necesitas abrir puertos en el router para la red local.</string>
-    <string name="guide_free_note">Esta guía es gratuita. El agente ACP/SSH requiere Pro.</string>
+    <string name="guide_free_note">Esta guía es gratuita. El agente CLI remoto requiere Pro.</string>
     <string name="guide_close">Cerrar</string>
     <string name="github_hint_name">Tu nombre o usuario de GitHub</string>
     <string name="github_label_email">Correo</string>
@@ -409,6 +407,7 @@
     <string name="github_repo_private_suffix">privado</string>
     <string name="github_repo_created_templates">Repositorio creado con README, .gitignore y licencia: %1$s</string>
     <string name="menu_pro_timer">⭐ Pro %1$d min</string>
+    <string name="github_repo_sign_in_required">Inicia sesión en GitHub para ver o crear repositorios.</string>
     <string name="github_git_sign_in_required">Inicia sesión en GitHub para usar Git en la app.</string>
     <string name="remote_auth_help_password">Escribe la contraseña del usuario SSH. Se guarda cifrada en este dispositivo.</string>
     <string name="remote_auth_help_key">Importa tu clave privada (.pem, id_rsa o id_ed25519). La passphrase solo es necesaria si la clave está cifrada; se guarda cifrada en este dispositivo.</string>
