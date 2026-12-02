@@ -19,6 +19,7 @@ public final class GitHubAccountStore {
     private static final String KEY_NAME = "name";
     private static final String KEY_EMAIL = "email";
     private static final String KEY_REPO_URL = "repo_url";
+    private static final String KEY_SIGNED_IN = "signed_in";
 
     public static final class Account {
         public String login = "";
@@ -77,9 +78,32 @@ public final class GitHubAccountStore {
         return secureStore.contains(SECRET_KEY_TOKEN);
     }
 
+    /**
+     * Indica si la cuenta está conectada. El token puede seguir guardado
+     * después de cerrar sesión; en ese caso la sesión está inactiva hasta que
+     * el usuario vuelva a conectar.
+     */
+    public boolean isSignedIn() {
+        if (!hasToken()) {
+            return false;
+        }
+        // Compatibilidad: las versiones anteriores no guardaban este indicador.
+        boolean signedIn = preferences.contains(KEY_SIGNED_IN)
+                ? preferences.getBoolean(KEY_SIGNED_IN, false)
+                : true;
+        return signedIn;
+    }
+
+    public void setSignedIn(boolean signedIn) {
+        preferences.edit().putBoolean(KEY_SIGNED_IN, signedIn).apply();
+    }
+
+    /**
+     * Cierra la sesión sin borrar los datos de la cuenta ni el token cifrado.
+     * Así el usuario puede reconectar sin volver a escribirlos y editarlos.
+     */
     public void signOut() {
-        preferences.edit().clear().apply();
-        secureStore.remove(SECRET_KEY_TOKEN);
+        preferences.edit().putBoolean(KEY_SIGNED_IN, false).apply();
     }
 
     private static String safe(String value) {

@@ -348,11 +348,28 @@ dedicado al protocolo.
       y token/correo/usuario bloqueados al conectar. El token se muestra con
       asteriscos y solo se puede cambiar después de cerrar la sesión. El cierre
       visible queda en el botón inferior, sin flecha redundante en la barra.
+- [x] Al cerrar sesión de GitHub se conservan el correo, el usuario y el token
+      cifrado; los campos quedan editables y se puede reconectar sin volver a
+      escribirlos. Los botones Git permanecen activos y avisan si falta la sesión.
+- [x] Registro de GitHub con botón **Limpiar** y copia al portapapeles al
+      mantener pulsado el texto.
 - [x] Guía ACP/SSH con un solo cierre visible al final; se quitó el “Cerrar”
       duplicado de la cabecera superior.
-- [x] Git local solo se habilita con la sesión de GitHub iniciada y el token
-      guardado; sin credenciales no se puede iniciar, clonar, confirmar, subir,
-      bajar ni cambiar de rama.
+- [x] Ventana ACP/SSH sin ambigüedad: con contraseña solo aparece la casilla de
+      contraseña; con clave privada solo aparecen la importación de la clave y
+      la frase opcional, con una ayuda breve para cada modo.
+- [x] El campo de comando del agente solo aparece al elegir **Personalizado**;
+      con Claude, Codex, Gemini, Antigravity u OpenCode se muestra el comando
+      que se ejecutará automáticamente.
+- [x] Ejemplos cortos bajo host, usuario, carpeta remota y comando del agente;
+      el selector vacío muestra “Sin perfiles” y el botón queda como
+      “Nuevo perfil”, sin repetir “Nuevo”.
+- [x] Botones de GitHub y ACP/SSH con relleno azul bien definido; las acciones
+      destructivas (Desconectar, Cerrar sesión) usan relleno rojo.
+- [x] El botón Desconectar de ACP/SSH solo aparece cuando la sesión SSH está
+      conectada, igual que Cerrar sesión en GitHub.
+- [x] Git local solo se ejecuta con la sesión de GitHub iniciada y el token
+      guardado; sin credenciales la operación avisa y no se ejecuta.
 - [ ] Resolución de conflictos Git en la UI (marcar resueltos y continuar).
 - [ ] `fetch` y `pull` con estrategia configurable (merge/rebase).
 
@@ -380,6 +397,8 @@ dedicado al protocolo.
 - [x] Ventana Pro alineada con PIC-k150: primero el video del pase gratuito de
       15 min y después la compra Pro de por vida, ambos seguidos y sin texto
       intermedio. El texto de compra indica que quita los anuncios de por vida.
+      No muestra contador interno y el botón Cancelar vuelve a ser de texto,
+      como en PIC-k150.
 - [x] Cadenas de recursos en inglés y español sincronizadas (370/370/370).
 - [x] `assembleRelease` verde, incluido `lintVitalRelease`, y APK firmado con
       certificado de producción (`firma_c_pic_compiler.jks`) + `google-services.json` real.

@@ -155,18 +155,15 @@ public final class RemoteGuideDialog {
         root.addView(freeNote);
 
         com.google.android.material.button.MaterialButton closeBottom =
-                new com.google.android.material.button.MaterialButton(activity, null,
-                        com.google.android.material.R.attr.materialButtonOutlinedStyle);
+                new com.google.android.material.button.MaterialButton(activity);
         closeBottom.setText(R.string.guide_close);
         closeBottom.setTextSize(14);
         closeBottom.setTypeface(null, Typeface.BOLD);
-        closeBottom.setTextColor(COLOR_ACCENT);
+        closeBottom.setTextColor(COLOR_BG);
         closeBottom.setMinHeight(dp(48, density));
         closeBottom.setCornerRadius(dp(10, density));
-        closeBottom.setStrokeWidth(Math.max(1, dp(1, density)));
-        closeBottom.setStrokeColor(android.content.res.ColorStateList.valueOf(COLOR_ACCENT));
         closeBottom.setBackgroundTintList(
-                android.content.res.ColorStateList.valueOf(COLOR_CARD));
+                android.content.res.ColorStateList.valueOf(COLOR_ACCENT));
         LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);

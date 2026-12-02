@@ -207,7 +207,7 @@
     <string name="remote_section_activity">AGENT ACTIVITY</string>
     <string name="remote_section_sync">SYNCHRONIZATION</string>
     <string name="remote_section_git">GIT</string>
-    <string name="remote_new_profile">New</string>
+    <string name="remote_new_profile">New profile</string>
     <string name="remote_save_profile">Save</string>
     <string name="remote_hint_name">Profile name</string>
     <string name="remote_hint_host">Host or IP address</string>
@@ -217,7 +217,7 @@
     <string name="remote_auth_password">Password</string>
     <string name="remote_auth_key">Private key</string>
     <string name="remote_hint_password">SSH password</string>
-    <string name="remote_hint_passphrase">Private key passphrase</string>
+    <string name="remote_hint_passphrase">Key passphrase</string>
     <string name="remote_pick_key">Import private key</string>
     <string name="remote_key_loaded">Key loaded in the encrypted store</string>
     <string name="remote_key_missing">No key loaded</string>
@@ -229,7 +229,7 @@
     <string name="remote_agent_antigravity">Antigravity CLI · agy acp</string>
     <string name="remote_agent_opencode">OpenCode · opencode acp</string>
     <string name="remote_agent_custom">Custom</string>
-    <string name="remote_hint_agent_command">ACP agent command</string>
+    <string name="remote_hint_agent_command">Custom command</string>
     <string name="remote_connect">Connect</string>
     <string name="remote_disconnect">Disconnect</string>
     <string name="remote_status_disconnected">Disconnected</string>
@@ -405,4 +405,19 @@
     <string name="github_repo_created_templates">Repository created with README, .gitignore and license: %1$s</string>
     <string name="menu_pro_timer">⭐ Pro %1$d min</string>
     <string name="github_git_sign_in_required">Sign in to GitHub to use Git in the app.</string>
+    <string name="remote_auth_help_password">Enter the SSH user password. It is stored encrypted on this device.</string>
+    <string name="remote_auth_help_key">Import your private key (.pem, id_rsa or id_ed25519). The passphrase is only needed if the key is encrypted; it is stored encrypted on this device.</string>
+    <string name="remote_key_required">Import your private key before connecting.</string>
+    <string name="github_hint_token_saved">Saved token (leave empty to reuse)</string>
+    <string name="github_token_saved_edit_note">Token saved on this device. Type a new one to replace it, or leave the field empty to reuse it.</string>
+    <string name="github_signed_out_saved">Session closed. Your credentials are still saved; connect to sign in again.</string>
+    <string name="github_log_clear">Clear</string>
+    <string name="github_log_copy_hint">Long-press the log to copy it to the clipboard.</string>
+    <string name="github_log_copied">Log copied to clipboard</string>
+    <string name="remote_no_profiles">No profiles</string>
+    <string name="remote_help_host">Example: 192.168.1.50 or my-pc.tailnet.ts.net (port 22 by default)</string>
+    <string name="remote_help_user">Example: pi, ubuntu or root</string>
+    <string name="remote_help_remote_path">Example: ~/proyectos/my_pic (created on connect)</string>
+    <string name="remote_help_agent_command">Example: my-agent --acp. It must be installed on the PC.</string>
+    <string name="remote_agent_command_preview">Will run: %1$s</string>
 </resources>

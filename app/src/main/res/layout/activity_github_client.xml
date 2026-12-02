@@ -143,7 +143,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_github_create_token"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
@@ -155,15 +155,13 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_github_sign_out"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/Widget.CPic.Button.Danger"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:minHeight="48dp"
                         android:text="@string/github_sign_out"
-                        android:textColor="#F07178"
-                        app:cornerRadius="10dp"
-                        app:strokeColor="#F07178" />
+                        app:cornerRadius="10dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -213,7 +211,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_refresh_repos"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -301,7 +299,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_git_status"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -311,7 +309,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_git_init"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
@@ -322,7 +320,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_git_clone"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
@@ -377,7 +375,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_git_pull"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
@@ -389,7 +387,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_git_branch"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        style="@style/Widget.CPic.Button"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
@@ -397,18 +395,49 @@
                         android:text="@string/github_branches"
                         app:cornerRadius="10dp" />
 
-                    <TextView
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="@string/github_label_log"
-                        android:textColor="#90A4AE"
-                        android:textSize="12sp" />
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/github_label_log"
+                            android:textColor="#90A4AE"
+                            android:textSize="12sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_clear_log"
+                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/github_log_clear"
+                            android:textColor="#58A6FF"
+                            android:textSize="10sp"
+                            android:minHeight="0dp"
+                            android:minWidth="0dp"
+                            android:paddingStart="4dp"
+                            android:paddingEnd="4dp"
+                            android:paddingTop="1dp"
+                            android:paddingBottom="1dp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/github_log_copy_hint"
+                        android:textColor="#78909C"
+                        android:textSize="11sp" />
 
                     <ScrollView
                         android:layout_width="match_parent"
                         android:layout_height="150dp"
-                        android:layout_marginTop="2dp"
+                        android:layout_marginTop="4dp"
                         android:background="#0D1117">
 
                         <TextView
@@ -418,7 +447,7 @@
                             android:fontFamily="monospace"
                             android:padding="8dp"
                             android:textColor="#B2FF59"
-                            android:textIsSelectable="true"
+                            android:textIsSelectable="false"
                             android:textSize="12sp" />
                     </ScrollView>
                 </LinearLayout>
@@ -426,7 +455,7 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_github_close"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/Widget.CPic.Button"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"

@@ -105,18 +105,6 @@ public final class ProAccessDialog {
         subtitle.setPadding(0, dp(6, density), 0, dp(14, density));
         root.addView(subtitle);
 
-        if (passManager.hasActivePass()) {
-            TextView passStatus = new TextView(activity);
-            passStatus.setText(activity.getString(
-                    R.string.pro_pass_active, passManager.getRemainingMinutes()));
-            passStatus.setTextSize(13);
-            passStatus.setTypeface(null, Typeface.BOLD);
-            passStatus.setTextColor(COLOR_ACCENT_CYAN);
-            passStatus.setGravity(Gravity.CENTER);
-            passStatus.setPadding(0, 0, 0, dp(12, density));
-            root.addView(passStatus);
-        }
-
         LinearLayout card = new LinearLayout(activity);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(16, density), dp(14, density), dp(16, density), dp(14, density));
@@ -244,23 +232,12 @@ public final class ProAccessDialog {
         });
         root.addView(buyButton);
 
-        com.google.android.material.button.MaterialButton cancelButton =
-                new com.google.android.material.button.MaterialButton(activity, null,
-                        com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        Button cancelButton = new Button(activity);
         cancelButton.setText(R.string.pro_cancel);
         cancelButton.setTextSize(13);
         cancelButton.setTextColor(COLOR_TEXT_SECONDARY);
-        cancelButton.setMinHeight(dp(48, density));
-        cancelButton.setCornerRadius(dp(10, density));
-        cancelButton.setStrokeWidth(Math.max(1, dp(1, density)));
-        cancelButton.setStrokeColor(android.content.res.ColorStateList.valueOf(COLOR_CARD_STROKE));
-        cancelButton.setBackgroundTintList(
-                android.content.res.ColorStateList.valueOf(COLOR_CARD));
-        LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        cancelParams.topMargin = dp(10, density);
-        cancelButton.setLayoutParams(cancelParams);
+        cancelButton.setBackgroundColor(Color.TRANSPARENT);
+        cancelButton.setPadding(0, dp(10, density), 0, dp(4, density));
         cancelButton.setOnClickListener(view -> dialog.dismiss());
         root.addView(cancelButton);
 

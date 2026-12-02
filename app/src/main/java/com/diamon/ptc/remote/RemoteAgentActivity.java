@@ -65,7 +65,8 @@ public final class RemoteAgentActivity extends AppCompatActivity {
             boolean connected = state == SshTransport.State.CONNECTED;
             boolean busy = connected || state == SshTransport.State.CONNECTING;
             binding.btnConnect.setEnabled(!busy);
-            binding.btnDisconnect.setEnabled(busy);
+            binding.btnDisconnect.setVisibility(connected ? View.VISIBLE : View.GONE);
+            binding.btnDisconnect.setEnabled(connected);
         }
 
         @Override
@@ -140,7 +141,11 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         setStatus(RemoteAgentRuntime.get().lastStatus());
         if (RemoteAgentRuntime.get().isConnected()) {
             binding.btnConnect.setEnabled(false);
+            binding.btnDisconnect.setVisibility(View.VISIBLE);
             binding.btnDisconnect.setEnabled(true);
+        } else {
+            binding.btnConnect.setEnabled(true);
+            binding.btnDisconnect.setVisibility(View.GONE);
         }
     }
 
@@ -172,6 +177,16 @@ public final class RemoteAgentActivity extends AppCompatActivity {
                         getString(R.string.remote_auth_password)});
         authAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         binding.spinnerAuth.setAdapter(authAdapter);
+        binding.spinnerAuth.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                updateAuthFields();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
 
         ArrayAdapter<String> agentAdapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item,
@@ -184,6 +199,16 @@ public final class RemoteAgentActivity extends AppCompatActivity {
                         agentLabel(RemoteProfile.AgentKind.CUSTOM)});
         agentAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         binding.spinnerAgent.setAdapter(agentAdapter);
+        binding.spinnerAgent.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                updateAgentCommandFields();
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
 
         binding.spinnerProfile.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
@@ -236,6 +261,8 @@ public final class RemoteAgentActivity extends AppCompatActivity {
 
         binding.btnConnect.setOnClickListener(view -> connect());
         binding.btnDisconnect.setOnClickListener(view -> {
+            binding.btnDisconnect.setVisibility(View.GONE);
+            binding.btnConnect.setEnabled(true);
             RemoteAgentRuntime.get().disconnect(this);
             setStatus(getString(R.string.remote_status_disconnected));
         });
@@ -249,7 +276,7 @@ public final class RemoteAgentActivity extends AppCompatActivity {
             labels.add(profile.displayName());
         }
         if (labels.isEmpty()) {
-            labels.add(getString(R.string.remote_new_profile));
+            labels.add(getString(R.string.remote_no_profiles));
         }
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item, labels);
@@ -297,6 +324,39 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         } catch (Exception ignored) {
         }
         binding.textKeyStatus.setText(hasKey ? R.string.remote_key_loaded : R.string.remote_key_missing);
+        updateAuthFields();
+        updateAgentCommandFields();
+    }
+
+    /**
+     * El comando solo se escribe para el agente personalizado. Para los agentes
+     * de la lista se muestra el comando que se ejecutará automáticamente.
+     */
+    private void updateAgentCommandFields() {
+        int index = binding.spinnerAgent.getSelectedItemPosition();
+        RemoteProfile.AgentKind kind = agentFromIndex(index);
+        boolean custom = kind == RemoteProfile.AgentKind.CUSTOM;
+        binding.groupAgentCommand.setVisibility(custom ? View.VISIBLE : View.GONE);
+        binding.textAgentCommandPreview.setVisibility(custom ? View.GONE : View.VISIBLE);
+        if (custom) {
+            binding.textAgentCommandPreview.setText("");
+        } else {
+            binding.textAgentCommandPreview.setText(
+                    getString(R.string.remote_agent_command_preview, kind.defaultCommand));
+        }
+    }
+
+    /**
+     * Muestra solo los campos de la autenticación elegida: contraseña para el
+     * modo contraseña, o importación de clave y frase para el modo clave.
+     */
+    private void updateAuthFields() {
+        boolean password = binding.spinnerAuth.getSelectedItemPosition() == 1;
+        binding.groupPassword.setVisibility(password ? View.VISIBLE : View.GONE);
+        binding.groupKey.setVisibility(password ? View.GONE : View.VISIBLE);
+        binding.textAuthHelp.setText(password
+                ? R.string.remote_auth_help_password
+                : R.string.remote_auth_help_key);
     }
 
     private String agentLabel(RemoteProfile.AgentKind kind) {
@@ -363,7 +423,9 @@ public final class RemoteAgentActivity extends AppCompatActivity {
                 ? RemoteProfile.AuthMode.PASSWORD
                 : RemoteProfile.AuthMode.PRIVATE_KEY;
         profile.agentKind = agentFromIndex(binding.spinnerAgent.getSelectedItemPosition());
-        profile.agentCommand = binding.editAgentCommand.getText().toString().trim();
+        profile.agentCommand = profile.agentKind == RemoteProfile.AgentKind.CUSTOM
+                ? binding.editAgentCommand.getText().toString().trim()
+                : "";
         try {
             profile.port = Integer.parseInt(binding.editPort.getText().toString().trim());
         } catch (NumberFormatException error) {
@@ -386,13 +448,16 @@ public final class RemoteAgentActivity extends AppCompatActivity {
 
     private void persistSecrets(RemoteProfile profile) {
         try {
-            String password = binding.editPassword.getText().toString();
-            if (!password.isEmpty()) {
-                secureStore.put(profile.secretKeyPassword(), password);
-            }
-            String passphrase = binding.editPassphrase.getText().toString();
-            if (!passphrase.isEmpty()) {
-                secureStore.put(profile.secretKeyPassphrase(), passphrase);
+            if (profile.authMode == RemoteProfile.AuthMode.PASSWORD) {
+                String password = binding.editPassword.getText().toString();
+                if (!password.isEmpty()) {
+                    secureStore.put(profile.secretKeyPassword(), password);
+                }
+            } else {
+                String passphrase = binding.editPassphrase.getText().toString();
+                if (!passphrase.isEmpty()) {
+                    secureStore.put(profile.secretKeyPassphrase(), passphrase);
+                }
             }
         } catch (SecureStore.SecureStoreException error) {
             toast(getString(R.string.remote_error_secret_store));
@@ -447,6 +512,14 @@ public final class RemoteAgentActivity extends AppCompatActivity {
             try {
                 if (!secureStore.contains(profile.secretKeyPassword())) {
                     toast(getString(R.string.remote_hint_password));
+                    return;
+                }
+            } catch (Exception ignored) {
+            }
+        } else {
+            try {
+                if (!secureStore.contains("ssh-key:" + profile.id)) {
+                    toast(getString(R.string.remote_key_required));
                     return;
                 }
             } catch (Exception ignored) {

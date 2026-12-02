@@ -79,7 +79,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_new_profile"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
@@ -124,6 +124,10 @@
                             android:textColorHint="#78909C" />
                     </LinearLayout>
 
+                    <TextView
+                        style="@style/Widget.CPic.Hint"
+                        android:text="@string/remote_help_host" />
+
                     <EditText
                         android:id="@+id/edit_user"
                         android:layout_width="match_parent"
@@ -132,6 +136,10 @@
                         android:inputType="textNoSuggestions"
                         android:textColor="#E0E0E0"
                         android:textColorHint="#78909C" />
+
+                    <TextView
+                        style="@style/Widget.CPic.Hint"
+                        android:text="@string/remote_help_user" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -155,47 +163,73 @@
                             android:theme="@style/ThemeOverlay.AppCompat.Dark" />
                     </LinearLayout>
 
-                    <EditText
-                        android:id="@+id/edit_password"
+                    <TextView
+                        android:id="@+id/text_auth_help"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="@string/remote_hint_password"
-                        android:inputType="textPassword"
-                        android:textColor="#E0E0E0"
-                        android:textColorHint="#78909C" />
-
-                    <EditText
-                        android:id="@+id/edit_passphrase"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:hint="@string/remote_hint_passphrase"
-                        android:inputType="textPassword"
-                        android:textColor="#E0E0E0"
-                        android:textColorHint="#78909C" />
+                        android:layout_marginTop="4dp"
+                        android:paddingStart="2dp"
+                        android:paddingEnd="2dp"
+                        android:text="@string/remote_auth_help_key"
+                        android:textColor="#9DA7B3"
+                        android:textSize="11sp" />
 
                     <LinearLayout
+                        android:id="@+id/group_password"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:orientation="vertical">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_pick_key"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
+                        <EditText
+                            android:id="@+id/edit_password"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:minHeight="48dp"
-                            android:text="@string/remote_pick_key"
-                            app:cornerRadius="10dp" />
+                            android:hint="@string/remote_hint_password"
+                            android:inputType="textPassword"
+                            android:textColor="#E0E0E0"
+                            android:textColorHint="#78909C" />
+                    </LinearLayout>
 
-                        <TextView
-                            android:id="@+id/text_key_status"
-                            android:layout_width="0dp"
+                    <LinearLayout
+                        android:id="@+id/group_key"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/remote_key_missing"
-                            android:textColor="#78909C"
-                            android:textSize="12sp" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_pick_key"
+                                style="@style/Widget.CPic.Button"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:minHeight="48dp"
+                                android:text="@string/remote_pick_key"
+                                app:cornerRadius="10dp" />
+
+                            <TextView
+                                android:id="@+id/text_key_status"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:text="@string/remote_key_missing"
+                                android:textColor="#78909C"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
+                        <EditText
+                            android:id="@+id/edit_passphrase"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="@string/remote_hint_passphrase"
+                            android:inputType="textPassword"
+                            android:textColor="#E0E0E0"
+                            android:textColorHint="#78909C" />
                     </LinearLayout>
 
                     <EditText
@@ -207,6 +241,10 @@
                         android:text="~/proyectos/app"
                         android:textColor="#E0E0E0"
                         android:textColorHint="#78909C" />
+
+                    <TextView
+                        style="@style/Widget.CPic.Hint"
+                        android:text="@string/remote_help_remote_path" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -230,14 +268,30 @@
                             android:theme="@style/ThemeOverlay.AppCompat.Dark" />
                     </LinearLayout>
 
-                    <EditText
-                        android:id="@+id/edit_agent_command"
+                    <TextView
+                        android:id="@+id/text_agent_command_preview"
+                        style="@style/Widget.CPic.Hint"
+                        android:textColor="#9DA7B3" />
+
+                    <LinearLayout
+                        android:id="@+id/group_agent_command"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:hint="@string/remote_hint_agent_command"
-                        android:inputType="textNoSuggestions"
-                        android:textColor="#E0E0E0"
-                        android:textColorHint="#78909C" />
+                        android:orientation="vertical">
+
+                        <EditText
+                            android:id="@+id/edit_agent_command"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:hint="@string/remote_hint_agent_command"
+                            android:inputType="textNoSuggestions"
+                            android:textColor="#E0E0E0"
+                            android:textColorHint="#78909C" />
+
+                        <TextView
+                            style="@style/Widget.CPic.Hint"
+                            android:text="@string/remote_help_agent_command" />
+                    </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -246,7 +300,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_save_profile"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
@@ -256,6 +310,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_connect"
+                            style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="6dp"
@@ -263,20 +318,18 @@
                             android:minHeight="48dp"
                             android:text="@string/remote_connect"
                             app:cornerRadius="10dp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_disconnect"
-                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:layout_weight="1"
-                            android:minHeight="48dp"
-                            android:text="@string/remote_disconnect"
-                            android:textColor="#F07178"
-                            app:cornerRadius="10dp"
-                            app:strokeColor="#F07178" />
                     </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_disconnect"
+                        style="@style/Widget.CPic.Button.Danger"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:minHeight="48dp"
+                        android:text="@string/remote_disconnect"
+                        android:visibility="gone"
+                        app:cornerRadius="10dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

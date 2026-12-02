@@ -29,12 +29,31 @@ vivo, resolución de conflictos y un cliente Git real embebido con JGit.
 - **Cuenta protegida**: al conectar, el token, el correo y el usuario quedan
   bloqueados. El token se muestra con asteriscos y solo se puede cambiar tras
   cerrar la sesión. El cierre visible queda en el botón inferior de la ventana.
-- **Git con sesión iniciada**: iniciar el repositorio, clonar, confirmar, subir,
-  bajar y cambiar de rama solo se habilitan cuando la cuenta de GitHub está
-  conectada con su token. Sin sesión, los botones quedan desactivados.
+- **Cerrar sesión conserva los datos**: el correo, el usuario y el token cifrado
+  siguen guardados y editables; al reconectar se reutiliza el token si el campo
+  se deja vacío.
+- **Registro de GitHub**: botón **Limpiar** con el mismo estilo de texto que el
+  log principal y copia del registro al portapapeles manteniendo pulsado el
+  texto.
+- **ACP/SSH sin ambigüedad**: el modo contraseña muestra solo la casilla de
+  contraseña; el modo clave privada muestra solo la importación de la clave y
+  la frase opcional, con una ayuda breve para cada modo. Bajo host, usuario,
+  carpeta remota y comando hay ejemplos cortos; el selector vacío dice
+  “Sin perfiles”.
+- **Comando del agente claro**: el campo de comando solo aparece al elegir
+  **Personalizado**; con Claude, Codex, Gemini, Antigravity u OpenCode se
+  muestra el comando que se ejecutará automáticamente.
+- **Botones sólidos**: GitHub y ACP/SSH usan botones azules con relleno bien
+  definido; las acciones destructivas (Desconectar, Cerrar sesión) usan relleno
+  rojo. El botón **Desconectar** solo aparece mientras la sesión SSH está
+  conectada.
+- **Git con sesión iniciada**: los botones permanecen activos, pero iniciar el
+  repositorio, clonar, confirmar, subir, bajar o cambiar de rama avisa y no se
+  ejecuta hasta que la cuenta de GitHub esté conectada.
 - **Ventana Pro ordenada**: primero el video del pase gratuito de 15 minutos y
   después la compra Pro de por vida, sin texto intermedio. Los textos ahora
-  indican claramente que la compra quita los anuncios de por vida.
+  indican claramente que la compra quita los anuncios de por vida. No muestra
+  contador interno y el botón Cancelar vuelve a ser de texto, como en PIC-k150.
 - **Contador Pro en el menú**: el pase muestra `⭐ Pro 15 min` en el extremo
   superior derecho, sin segundos ni puntos, y el título de la app ya no cambia.
 - **Corrección del pase Pro**: al vencer el contador de 15 minutos la app ya no
@@ -92,12 +111,27 @@ resolution, and a real embedded Git client based on JGit.
 - **Protected account**: once connected, the token, email, and user fields are
   locked. The token is shown with asterisks and can only be changed after
   signing out. The visible close control stays at the bottom of the screen.
-- **Git requires a session**: initializing the repository, cloning, committing,
-  pushing, pulling, and branch checkout stay disabled until the GitHub account
-  is connected with its token.
+- **Signing out keeps your data**: email, user, and the encrypted token remain
+  saved and editable; the stored token is reused if the field is left empty.
+- **GitHub log**: a **Clear** button styled like the main log's text button,
+  plus long-press copy of the log to the clipboard.
+- **Unambiguous ACP/SSH form**: password mode shows only the password field;
+  private-key mode shows only the key import and optional passphrase, each with
+  a short explanation. Host, user, remote folder, and command fields show short
+  examples; the empty selector says “No profiles”.
+- **Clear agent command**: the command field only appears for **Custom**;
+  Claude, Codex, Gemini, Antigravity, and OpenCode show the command that will
+  run automatically.
+- **Solid buttons**: GitHub and ACP/SSH use filled blue buttons with clear
+  edges; destructive actions (Disconnect, Sign out) use a solid red fill. The
+  **Disconnect** button only appears while the SSH session is connected.
+- **Git requires a session**: the buttons stay active, but initializing the
+  repository, cloning, committing, pushing, pulling, and branch checkout warn
+  and do not run until the GitHub account is connected with its token.
 - **Clearer Pro window**: the free 15-minute video pass comes first and the
   lifetime Pro purchase second, with no text between them. The copy now states
-  that the purchase removes ads for life.
+  that the purchase removes ads for life. It shows no internal counter and the
+  Cancel button is plain text again, matching PIC-k150.
 - **Pro counter in the menu**: the pass shows `⭐ Pro 15 min` at the top right,
   with no seconds or dots, and the app title no longer changes.
 - **Pro pass fix**: when the 15-minute counter expires the app no longer closes;

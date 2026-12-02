@@ -1,6 +1,8 @@
 package com.diamon.ptc.remote;
 
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -76,7 +78,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
         updateLocalProjectLabel();
 
         updateGitAvailability();
-        if (accountStore.hasToken()) {
+        if (accountStore.isSignedIn()) {
             refreshRepositories(false);
         }
     }
@@ -88,24 +90,34 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void populateAccountUi() {
-        boolean connected = accountStore.hasToken();
+        boolean connected = accountStore.isSignedIn();
+        boolean hasSavedToken = accountStore.hasToken();
         binding.editGithubEmail.setText(account.email);
         binding.editGithubName.setText(account.name);
         binding.editRepoUrl.setText(account.repoUrl);
 
-        String maskedToken = "";
         if (connected) {
             try {
-                maskedToken = maskToken(accountStore.loadToken());
+                binding.editGithubToken.setText(maskToken(accountStore.loadToken()));
             } catch (SecureStore.SecureStoreException error) {
+                binding.editGithubToken.setText("");
                 appendLog(getString(R.string.remote_error_secret_store_read));
             }
+        } else {
+            // El token guardado no se borra al cerrar sesión: el campo queda
+            // vacío y editable, y se reutiliza si el usuario no escribe otro.
+            binding.editGithubToken.setText("");
         }
-        binding.editGithubToken.setText(maskedToken);
+        binding.editGithubToken.setHint(hasSavedToken && !connected
+                ? R.string.github_hint_token_saved
+                : R.string.github_hint_token);
+
         setAccountFieldsLocked(connected);
         binding.textTokenNote.setText(connected
                 ? R.string.github_token_connected_note
-                : R.string.github_token_note);
+                : (hasSavedToken
+                        ? R.string.github_token_saved_edit_note
+                        : R.string.github_token_note));
 
         if (connected) {
             String userLabel = !account.login.isEmpty() ? "@" + account.login : account.name;
@@ -114,6 +126,8 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     ? getString(R.string.github_token_saved)
                     : getString(R.string.github_signed_in_as, userLabel + emailLabel);
             binding.textAccountStatus.setText(status);
+        } else if (hasSavedToken) {
+            binding.textAccountStatus.setText(R.string.github_signed_out_saved);
         } else if (!account.email.isEmpty()) {
             binding.textAccountStatus.setText(
                     getString(R.string.github_email_saved_need_token, account.email));
@@ -124,7 +138,8 @@ public final class GitHubClientActivity extends AppCompatActivity {
 
     /**
      * Con la cuenta conectada, el token, el correo y el usuario quedan
-     * bloqueados. Para cambiarlos hay que cerrar la sesión primero.
+     * bloqueados para evitar cambios accidentales. Al cerrar sesión se
+     * desbloquean y los datos guardados siguen visibles y editables.
      */
     private void setAccountFieldsLocked(boolean locked) {
         binding.editGithubEmail.setEnabled(!locked);
@@ -207,10 +222,24 @@ public final class GitHubClientActivity extends AppCompatActivity {
         binding.btnGitPush.setOnClickListener(view -> pushLocalRepo());
         binding.btnGitPull.setOnClickListener(view -> pullLocalRepo());
         binding.btnGitBranch.setOnClickListener(view -> showBranchDialog());
+
+        binding.btnClearLog.setOnClickListener(view -> binding.textGitLog.setText(""));
+        binding.textGitLog.setOnLongClickListener(view -> {
+            CharSequence log = binding.textGitLog.getText();
+            if (log != null && log.length() > 0) {
+                ClipboardManager clipboard =
+                        (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Git log", log));
+                    toast(getString(R.string.github_log_copied));
+                }
+            }
+            return true;
+        });
     }
 
     private void signIn() {
-        if (accountStore.hasToken()) {
+        if (accountStore.isSignedIn()) {
             // Los datos están bloqueados: primero hay que cerrar la sesión.
             toast(getString(R.string.github_sign_out_to_edit));
             return;
@@ -248,6 +277,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
             try {
                 GitHubApiClient.UserProfile user = GitHubApiClient.fetchUser(tokenToVerify);
                 accountStore.saveToken(tokenToVerify);
+                accountStore.setSignedIn(true);
                 account.login = user.login;
                 if (nameInput.isEmpty()) {
                     account.name = user.name;
@@ -283,8 +313,9 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void signOut() {
+        // Cierra la sesión pero conserva correo, usuario y token cifrado.
         accountStore.signOut();
-        account = new GitHubAccountStore.Account();
+        account = accountStore.load();
         populateAccountUi();
         updateRepoSpinner(new ArrayList<>());
         updateGitAvailability();
@@ -717,31 +748,32 @@ public final class GitHubClientActivity extends AppCompatActivity {
 
     private String readEffectiveToken() {
         // Con la sesión conectada el campo muestra asteriscos: el token real
-        // se lee siempre del almacén cifrado.
-        if (accountStore.hasToken()) {
-            try {
-                String stored = accountStore.loadToken();
-                return stored == null ? "" : stored;
-            } catch (SecureStore.SecureStoreException error) {
-                appendLog(getString(R.string.remote_error_secret_store_read));
-                toast(getString(R.string.remote_error_secret_store_read));
-                return "";
-            }
+        // se lee siempre del almacén cifrado. Sin sesión se usa lo que el
+        // usuario escriba o, si deja el campo vacío, el token guardado.
+        String typed = binding.editGithubToken.getText().toString().trim();
+        if (!accountStore.isSignedIn() && !typed.isEmpty()) {
+            return typed;
         }
-        return binding.editGithubToken.getText().toString().trim();
+        try {
+            String stored = accountStore.loadToken();
+            return stored == null ? "" : stored;
+        } catch (SecureStore.SecureStoreException error) {
+            appendLog(getString(R.string.remote_error_secret_store_read));
+            toast(getString(R.string.remote_error_secret_store_read));
+            return "";
+        }
     }
 
     /**
-     * Las operaciones Git solo se habilitan con una sesión de GitHub activa.
-     * Sin token no se puede iniciar el repositorio ni subir cambios.
+     * Los botones Git permanecen activos. Si no hay sesión de GitHub, la
+     * operación avisa que hay que conectar la cuenta antes de ejecutarse.
      */
     private void updateGitAvailability() {
         boolean supported = JGitEngine.isSupported();
-        boolean signedIn = accountStore.hasToken();
-        setGitButtonsEnabled(supported && signedIn);
+        setGitButtonsEnabled(supported);
         if (!supported) {
             binding.textGitStatus.setText(R.string.github_jgit_unsupported);
-        } else if (!signedIn) {
+        } else if (!accountStore.isSignedIn()) {
             binding.textGitStatus.setText(R.string.github_git_sign_in_required);
         } else {
             refreshGitStatus();
@@ -752,7 +784,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
         if (!JGitEngine.isSupported()) {
             return false;
         }
-        if (!accountStore.hasToken()) {
+        if (!accountStore.isSignedIn()) {
             toast(getString(R.string.github_git_sign_in_required));
             return false;
         }
