@@ -410,7 +410,6 @@
     <string name="github_token_saved_edit_note">Token saved on this device. Type a new one to replace it, or leave the field empty to reuse it.</string>
     <string name="github_signed_out_saved">Session closed. Your credentials are still saved; connect to sign in again.</string>
     <string name="github_log_clear">Clear</string>
-    <string name="github_log_copy_hint">Long-press the log to copy it to the clipboard.</string>
     <string name="github_log_copied">Log copied to clipboard</string>
     <string name="remote_no_profiles">No profiles</string>
     <string name="remote_help_host">Example: 192.168.1.50 or my-pc.tailnet.ts.net (port 22 by default)</string>

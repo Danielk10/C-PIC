@@ -417,7 +417,6 @@
     <string name="github_token_saved_edit_note">Token guardado en este dispositivo. Escribe uno nuevo para reemplazarlo o deja el campo vacío para reutilizarlo.</string>
     <string name="github_signed_out_saved">Sesión cerrada. Tus credenciales siguen guardadas; conéctate para volver a entrar.</string>
     <string name="github_log_clear">Limpiar</string>
-    <string name="github_log_copy_hint">Mantén pulsado el registro para copiarlo al portapapeles.</string>
     <string name="github_log_copied">Registro copiado al portapapeles</string>
     <string name="remote_no_profiles">Sin perfiles</string>
     <string name="remote_help_host">Ejemplo: 192.168.1.50 o mi-pc.tailnet.ts.net (puerto 22 por defecto)</string>
