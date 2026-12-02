@@ -293,32 +293,14 @@
                             android:text="@string/remote_help_agent_command" />
                     </LinearLayout>
 
-                    <LinearLayout
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_connect"
+                        style="@style/Widget.CPic.Button"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_save_profile"
-                            style="@style/Widget.CPic.Button"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:minHeight="48dp"
-                            android:text="@string/remote_save_profile"
-                            app:cornerRadius="10dp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_connect"
-                            style="@style/Widget.CPic.Button"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:layout_weight="1"
-                            android:minHeight="48dp"
-                            android:text="@string/remote_connect"
-                            app:cornerRadius="10dp" />
-                    </LinearLayout>
+                        android:minHeight="48dp"
+                        android:text="@string/remote_connect"
+                        app:cornerRadius="10dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_disconnect"

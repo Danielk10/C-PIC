@@ -244,18 +244,6 @@ public final class RemoteAgentActivity extends AppCompatActivity {
             binding.textKeyStatus.setText(R.string.remote_key_missing);
         });
 
-        binding.btnSaveProfile.setOnClickListener(view -> {
-            RemoteProfile saved = collectProfile();
-            if (saved == null) {
-                return;
-            }
-            persistSecrets(saved);
-            profileStore.save(saved);
-            draft = saved;
-            loadProfiles(saved.id);
-            toast(getString(R.string.remote_profile_saved));
-        });
-
         binding.btnPickKey.setOnClickListener(view ->
                 keyPicker.launch(new String[]{"*/*"}));
 

@@ -208,7 +208,6 @@
     <string name="remote_section_sync">SYNCHRONIZATION</string>
     <string name="remote_section_git">GIT</string>
     <string name="remote_new_profile">New profile</string>
-    <string name="remote_save_profile">Save</string>
     <string name="remote_hint_name">Profile name</string>
     <string name="remote_hint_host">Host or IP address</string>
     <string name="remote_hint_port">SSH port</string>
@@ -277,7 +276,6 @@
     <string name="remote_git_requires_api">Git requires Android 8 or newer</string>
     <string name="remote_agent_command_required">Configure an agent command</string>
     <string name="remote_copy_log">Copy log</string>
-    <string name="remote_profile_saved">Profile saved</string>
     <string name="remote_error_secret_store">Could not encrypt the credentials. Please try again.</string>
     <string name="remote_error_key_too_large">The key is too large</string>
     <string name="remote_error_key_format">The file does not look like a PEM/OpenSSH private key</string>

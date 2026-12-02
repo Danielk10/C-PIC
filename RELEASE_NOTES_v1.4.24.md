@@ -43,6 +43,9 @@ vivo, resolución de conflictos y un cliente Git real embebido con JGit.
 - **Comando del agente claro**: el campo de comando solo aparece al elegir
   **Personalizado**; con Claude, Codex, Gemini, Antigravity u OpenCode se
   muestra el comando que se ejecutará automáticamente.
+- **Una sola acción para conectar**: se quitó el botón Guardar; **Conectar**
+  guarda el perfil y las credenciales cifradas automáticamente antes de abrir
+  la sesión SSH.
 - **Botones sólidos**: GitHub y ACP/SSH usan botones azules con relleno bien
   definido; las acciones destructivas (Desconectar, Cerrar sesión) usan relleno
   rojo. El botón **Desconectar** solo aparece mientras la sesión SSH está
@@ -122,6 +125,9 @@ resolution, and a real embedded Git client based on JGit.
 - **Clear agent command**: the command field only appears for **Custom**;
   Claude, Codex, Gemini, Antigravity, and OpenCode show the command that will
   run automatically.
+- **One action to connect**: the Save button was removed; **Connect** saves the
+  profile and encrypted credentials automatically before opening the SSH
+  session.
 - **Solid buttons**: GitHub and ACP/SSH use filled blue buttons with clear
   edges; destructive actions (Disconnect, Sign out) use a solid red fill. The
   **Disconnect** button only appears while the SSH session is connected.

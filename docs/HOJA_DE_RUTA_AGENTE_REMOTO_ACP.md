@@ -361,6 +361,8 @@ dedicado al protocolo.
 - [x] El campo de comando del agente solo aparece al elegir **Personalizado**;
       con Claude, Codex, Gemini, Antigravity u OpenCode se muestra el comando
       que se ejecutará automáticamente.
+- [x] Se quitó el botón Guardar: **Conectar** guarda el perfil y las
+      credenciales cifradas automáticamente antes de abrir la sesión SSH.
 - [x] Ejemplos cortos bajo host, usuario, carpeta remota y comando del agente;
       el selector vacío muestra “Sin perfiles” y el botón queda como
       “Nuevo perfil”, sin repetir “Nuevo”.
