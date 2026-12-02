@@ -188,19 +188,11 @@
                         android:textSize="13sp"
                         android:textStyle="bold" />
 
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/github_label_repo"
-                        android:textColor="#90A4AE"
-                        android:textSize="12sp" />
-
                     <Spinner
                         android:id="@+id/spinner_github_repos"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
+                        android:layout_marginTop="8dp"
                         android:theme="@style/ThemeOverlay.AppCompat.Dark" />
 
                     <LinearLayout
