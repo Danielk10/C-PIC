@@ -331,14 +331,14 @@
     <string name="remote_open_editor_chat">View editor + chat</string>
 
     <!-- Pro: lifetime purchase and 15-minute pass -->
-    <string name="menu_pro">Pro</string>
+    <string name="menu_pro">⭐ Pro</string>
     <string name="menu_pro_price">Pro (%1$s)</string>
-    <string name="menu_pro_lifetime">Lifetime Pro</string>
+    <string name="menu_pro_lifetime">👑 Pro</string>
     <string name="pro_title">C PIC Compiler Pro</string>
     <string name="pro_subtitle">Unlock the ACP/SSH agent and remove all ads.</string>
     <string name="pro_feature_ads">No ads anywhere in the app</string>
     <string name="pro_feature_agent">Connect and send instructions to the ACP/SSH agent</string>
-    <string name="pro_feature_pass">15-minute Pro pass with one rewarded video</string>
+    <string name="pro_pass_alternative">Free alternative: activate 15 minutes by watching a rewarded video.</string>
     <string name="pro_feature_lifetime">One-time purchase: Pro forever</string>
     <string name="pro_btn_watch_rewarded">Watch video and activate 15 minutes</string>
     <string name="pro_btn_loading_rewarded">Loading video…</string>
@@ -348,8 +348,8 @@
     <string name="pro_pass_expired">Pro pass expired</string>
     <string name="pro_pass_activated">Pro pass activated for 15 minutes</string>
     <string name="pro_pass_minutes">%1$d min</string>
-    <string name="pro_toolbar_subtitle">PRO · %1$d min</string>
-    <string name="pro_toolbar_lifetime">PRO · lifetime</string>
+    <string name="pro_toolbar_subtitle">C PIC Compiler · %1$d min</string>
+    <string name="pro_toolbar_lifetime">C PIC Compiler Pro</string>
     <string name="pro_lifetime_active">Lifetime Pro active</string>
     <string name="pro_lifetime_message">Your lifetime Pro purchase is active. Ads are disabled and the ACP/SSH agent is unlocked.</string>
     <string name="pro_rewarded_unavailable">The rewarded video is not available right now. Please try again.</string>

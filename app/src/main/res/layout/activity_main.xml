@@ -752,21 +752,23 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_inline_send"
-                            android:layout_width="36dp"
-                            android:layout_height="30dp"
+                            android:layout_width="40dp"
+                            android:layout_height="32dp"
                             android:contentDescription="@string/remote_send"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
                             android:insetLeft="0dp"
                             android:insetRight="0dp"
-                            android:minHeight="30dp"
+                            android:minHeight="32dp"
                             android:minWidth="0dp"
                             android:paddingStart="6dp"
                             android:paddingEnd="6dp"
+                            app:backgroundTint="@color/primary"
                             app:icon="@drawable/ic_send"
                             app:iconGravity="textStart"
                             app:iconPadding="0dp"
-                            app:iconSize="18dp" />
+                            app:iconSize="18dp"
+                            app:iconTint="@color/background" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>

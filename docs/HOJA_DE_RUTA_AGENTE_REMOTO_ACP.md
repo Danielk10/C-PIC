@@ -4,7 +4,7 @@
 **Rama:** `feature/remote-agent-acp`
 **Versión objetivo:** 1.4.24 (versionCode 44)
 **Fecha:** diciembre de 2026
-**Estado:** implementación base y acceso Pro completados; validación en dispositivo y Play pendientes
+**Estado:** implementación base y acceso Pro completados; release instalada y verificada en dispositivo; validación de Keystore/compra y Play pendientes
 
 ---
 
@@ -117,7 +117,7 @@ La app debe:
 |---|---|
 | `BillingManager` | Compra `remove_ads` (Pro de por vida), precio formateado por Play y restauración. |
 | `ProPassManager` | Pase de 15 min: `SharedPreferences`, respaldo firmado y `pro_passes/{deviceId}` en Firestore. |
-| `ProAccessDialog` | Diálogo de pase con rewarded y compra de por vida; muestra el estado si ya es Pro. |
+| `ProAccessDialog` | Compra de por vida y alternativa gratuita con rewarded, separadas para no mezclar el pase temporal con los beneficios Pro; muestra el estado si ya es Pro. |
 | `RewardedAdManager` | Carga y muestra el anuncio recompensado de AdMob; sigue disponible con el pase activo para extenderlo. |
 
 ### 3.2. Capa nativa C++ (`app/src/main/cpp/agent/`)
@@ -359,13 +359,14 @@ dedicado al protocolo.
 - [x] Pase Pro de 15 min con rewarded de AdMob y respaldo firmado local + Firestore (`pro_passes/{deviceId}`).
 - [x] Pro de por vida con Play Billing (`remove_ads`), precio formateado y restauración.
 - [x] Anuncios ocultos con pase/compra; el rewarded sigue disponible para extender el pase.
-- [x] Conectar/Enviar bloqueados sin Pro; guía ACP/SSH gratuita desde el panel y el menú.
+- [x] Conectar/Enviar requieren Pro; el botón Enviar permanece siempre visible con su icono y avisa si no hay conexión.
+- [x] Botón Pro fijo en la barra superior (estilo PIC-k150) y contador en el título (`C PIC Compiler · 15 min`).
 - [x] Cadenas de recursos en inglés y español sincronizadas (345/345/345).
 - [x] `assembleRelease` verde, incluido `lintVitalRelease`, y APK firmado con
-      certificado de producción (`firma_c_pic_compiler.jks`) + `google-services.json` real
-      (verificado antes de Firestore/Pro).
-- [ ] Revalidar `assembleRelease`/`lintVitalRelease` y firma tras Firestore/Pro.
-- [ ] Validar en dispositivo el Keystore, el pase, el rewarded y la compra.
+      certificado de producción (`firma_c_pic_compiler.jks`) + `google-services.json` real.
+- [x] Release 1.4.24 (versionCode 44) instalada y abierta en TECNO BF7 (Android 12,
+      arm64-v8a); verificados barra Pro, contador en el título y botón Enviar.
+- [ ] Validar en dispositivo el Keystore, el pase completo, el rewarded y la compra.
 - [ ] Pipeline CI automatizado.
 - [ ] Pruebas en dispositivo: API 24, 26, 34, 35 y 37.
 - [ ] Prueba E2E contra un VPS real con cada adaptador.
@@ -478,9 +479,9 @@ Cobertura actual:
 
 1. En el host: crear `~/proyectos/app`, autenticar el agente e instalar
    `inotifywait` (opcional).
-2. En la app: abrir **Pro**, ver el rewarded para activar el pase de 15 min (o
-   comprar Pro de por vida) y comprobar que desaparecen los anuncios y se
-   habilitan Conectar/Enviar.
+2. En la app: abrir **Pro** en la barra superior, ver el rewarded para activar
+   el pase de 15 min (o comprar Pro de por vida) y comprobar que desaparecen los
+   anuncios y se habilitan Conectar/Enviar.
 3. Crear perfil, importar clave y aceptar la huella.
 4. Conectar y comprobar la transcripción “Sesión ACP lista”.
 5. Pedir al agente: “crea `hola.c` con un blink para PIC16F628A”.
@@ -546,7 +547,7 @@ Cobertura actual:
 | Mensajes dinámicos de estado | Algunos siguen en español | Internacionalizarlos en F6; las cadenas de recursos ya están en inglés/español. |
 | Sin dispositivo/emulador | Keystore, pase, rewarded y compra no validados en hardware | Probar en dispositivo o emulador con KVM. |
 | Firestore sin facturación | La base `(default)` no se puede crear; se usa la base nombrada `default` | Mantener `firebase.json`/reglas y probar la restauración del pase. |
-| Precio de Play pendiente | El menú usa `$5.00` como respaldo | Configurar el precio de `remove_ads` en Play Console. |
+| Precio de Play pendiente | El diálogo usa `$5.00` como respaldo; Play devolvió USD 2,99 en la prueba | Configurar el precio de `remove_ads` en Play Console. |
 | Rewarded sin inventario | El pase no se puede activar en ese momento | Mensaje claro y reintento; la compra de por vida sigue disponible. |
 
 ---
@@ -620,7 +621,7 @@ firestore.rules
    token de GitHub y un perfil SSH con Keystore, activar el pase con rewarded,
    completar la compra de por vida y usar Conectar/Enviar.
 2. Configurar el precio de `remove_ads` en Play Console y probar compra y
-   restauración; el menú usa `$5.00` como respaldo.
+   restauración; el diálogo usa `$5.00` como respaldo.
 3. Probar el flujo E2E con un VPS y los cinco adaptadores ACP.
 4. Revalidar `assembleRelease`, `lintVitalRelease`, R8 y el tamaño del APK tras
    Firestore/Pro.

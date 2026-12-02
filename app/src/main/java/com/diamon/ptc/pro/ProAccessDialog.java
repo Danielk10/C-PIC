@@ -127,7 +127,6 @@ public final class ProAccessDialog {
         String[] features = new String[]{
                 activity.getString(R.string.pro_feature_ads),
                 activity.getString(R.string.pro_feature_agent),
-                activity.getString(R.string.pro_feature_pass),
                 activity.getString(R.string.pro_feature_lifetime)
         };
         for (String feature : features) {
@@ -158,6 +157,50 @@ public final class ProAccessDialog {
         root.addView(spacer);
 
         AlertDialog dialog = new AlertDialog.Builder(activity).setView(scrollView).create();
+
+        Button buyButton = new Button(activity);
+        String price = billing == null ? null : billing.getFormattedPrice();
+        if (price == null || price.trim().isEmpty()) {
+            price = activity.getString(R.string.pro_buy_fallback_price);
+        }
+        buyButton.setText(activity.getString(R.string.pro_btn_buy_lifetime, price));
+        buyButton.setTextSize(14);
+        buyButton.setTypeface(null, Typeface.BOLD);
+        buyButton.setTextColor(0xFF1E1E2E);
+        GradientDrawable buyBackground = new GradientDrawable();
+        buyBackground.setColor(COLOR_ACCENT_GOLD);
+        buyBackground.setCornerRadius(dp(8, density));
+        buyButton.setBackground(buyBackground);
+        buyButton.setPadding(dp(12, density), dp(12, density), dp(12, density), dp(12, density));
+        buyButton.setOnClickListener(view -> {
+            if (billing == null) {
+                Toast.makeText(activity, R.string.pro_billing_unavailable, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (!billing.isProductAvailable()) {
+                billing.refreshProducts();
+                Toast.makeText(activity, R.string.pro_billing_unavailable, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (billing.launchPurchaseFlow(activity)) {
+                dialog.dismiss();
+            } else {
+                Toast.makeText(activity, R.string.pro_billing_unavailable, Toast.LENGTH_SHORT).show();
+            }
+        });
+        root.addView(buyButton);
+
+        View buttonSpacer = new View(activity);
+        buttonSpacer.setMinimumHeight(dp(14, density));
+        root.addView(buttonSpacer);
+
+        TextView passAlternative = new TextView(activity);
+        passAlternative.setText(R.string.pro_pass_alternative);
+        passAlternative.setTextSize(12);
+        passAlternative.setTextColor(COLOR_TEXT_SECONDARY);
+        passAlternative.setGravity(Gravity.CENTER);
+        passAlternative.setPadding(0, 0, 0, dp(8, density));
+        root.addView(passAlternative);
 
         Button rewardButton = new Button(activity);
         rewardButton.setText(R.string.pro_btn_watch_rewarded);
@@ -206,42 +249,6 @@ public final class ProAccessDialog {
             });
         });
         root.addView(rewardButton);
-
-        View buttonSpacer = new View(activity);
-        buttonSpacer.setMinimumHeight(dp(10, density));
-        root.addView(buttonSpacer);
-
-        Button buyButton = new Button(activity);
-        String price = billing == null ? null : billing.getFormattedPrice();
-        if (price == null || price.trim().isEmpty()) {
-            price = activity.getString(R.string.pro_buy_fallback_price);
-        }
-        buyButton.setText(activity.getString(R.string.pro_btn_buy_lifetime, price));
-        buyButton.setTextSize(14);
-        buyButton.setTypeface(null, Typeface.BOLD);
-        buyButton.setTextColor(0xFF1E1E2E);
-        GradientDrawable buyBackground = new GradientDrawable();
-        buyBackground.setColor(COLOR_ACCENT_GOLD);
-        buyBackground.setCornerRadius(dp(8, density));
-        buyButton.setBackground(buyBackground);
-        buyButton.setPadding(dp(12, density), dp(12, density), dp(12, density), dp(12, density));
-        buyButton.setOnClickListener(view -> {
-            if (billing == null) {
-                Toast.makeText(activity, R.string.pro_billing_unavailable, Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (!billing.isProductAvailable()) {
-                billing.refreshProducts();
-                Toast.makeText(activity, R.string.pro_billing_unavailable, Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (billing.launchPurchaseFlow(activity)) {
-                dialog.dismiss();
-            } else {
-                Toast.makeText(activity, R.string.pro_billing_unavailable, Toast.LENGTH_SHORT).show();
-            }
-        });
-        root.addView(buyButton);
 
         Button cancelButton = new Button(activity);
         cancelButton.setText(R.string.pro_cancel);

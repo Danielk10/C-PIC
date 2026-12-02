@@ -212,7 +212,6 @@ public class MainActivity extends AppCompatActivity {
     private static final long INTERSTITIAL_COOLDOWN_MS = 3 * 60 * 1000L;
     private boolean adsRequested = false;
     private BillingManager billingManager;
-    private String adsPrice = null;
     private ProPassManager proPassManager;
     private RewardedAdManager rewardedAdManager;
     private Runnable pendingProAction;
@@ -224,8 +223,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             if (proPassManager.hasActivePass()) {
-                binding.toolbar.setSubtitle(getString(
-                        R.string.pro_toolbar_subtitle, proPassManager.getRemainingMinutes()));
+                updateProTitle();
                 mainHandler.postDelayed(this, 1000L);
             } else {
                 refreshProUi();
@@ -335,7 +333,6 @@ public class MainActivity extends AppCompatActivity {
                     if (isFinishing() || isDestroyed()) {
                         return;
                     }
-                    adsPrice = formattedPrice;
                     refreshProUi();
                 });
             }
@@ -819,11 +816,7 @@ public class MainActivity extends AppCompatActivity {
             proItem.setTitle(R.string.menu_pro_lifetime);
             return;
         }
-        String price = adsPrice;
-        if (price == null || price.trim().isEmpty()) {
-            price = getString(R.string.pro_buy_fallback_price);
-        }
-        proItem.setTitle(getString(R.string.menu_pro_price, price));
+        proItem.setTitle(R.string.menu_pro);
     }
 
     @Override
@@ -3682,9 +3675,8 @@ public class MainActivity extends AppCompatActivity {
             binding.btnInlineAgentConnect.setText(
                     connected ? R.string.remote_disconnect : R.string.remote_connect);
         }
-        if (binding.btnInlineSend != null) {
-            binding.btnInlineSend.setEnabled(connected);
-        }
+        // El botón Enviar permanece siempre visible; si no hay conexión,
+        // sendInlineAgentPrompt() muestra el aviso correspondiente.
     }
 
     private void updateEditorRemoteBadge() {
@@ -3773,22 +3765,36 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    /** Actualiza el subtítulo del toolbar, el menú Pro y el contador. */
+    /** Actualiza el título del toolbar, el botón Pro y el contador. */
     private void refreshProUi() {
         if (binding == null) {
             return;
         }
         mainHandler.removeCallbacks(proPassTicker);
-        if (isProLifetime()) {
-            binding.toolbar.setSubtitle(R.string.pro_toolbar_lifetime);
-        } else if (proPassManager != null && proPassManager.hasActivePass()) {
-            binding.toolbar.setSubtitle(getString(
-                    R.string.pro_toolbar_subtitle, proPassManager.getRemainingMinutes()));
+        updateProTitle();
+        if (!isProLifetime() && proPassManager != null && proPassManager.hasActivePass()) {
             mainHandler.postDelayed(proPassTicker, 1000L);
-        } else {
-            binding.toolbar.setSubtitle(null);
         }
         invalidateOptionsMenu();
+    }
+
+    /** Muestra el estado Pro en el lugar del título de la app. */
+    private void updateProTitle() {
+        if (binding == null || binding.toolbar == null) {
+            return;
+        }
+        binding.toolbar.setSubtitle(null);
+        if (isProLifetime()) {
+            binding.toolbar.setTitle(R.string.pro_toolbar_lifetime);
+        } else if (proPassManager != null && proPassManager.hasActivePass()) {
+            String title = getString(
+                    R.string.pro_toolbar_subtitle, proPassManager.getRemainingMinutes());
+            if (!TextUtils.equals(binding.toolbar.getTitle(), title)) {
+                binding.toolbar.setTitle(title);
+            }
+        } else {
+            binding.toolbar.setTitle(R.string.app_name);
+        }
     }
 
     /** Oculta o restaura los anuncios cuando cambia el estado Pro. */
