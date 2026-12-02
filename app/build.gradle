@@ -129,6 +129,7 @@ dependencies {
     implementation libs.hsdp
     implementation platform(libs.firebase.bom)
     implementation libs.firebase.analytics
+    implementation libs.firebase.firestore
     // Add the dependencies for the Crashlytics NDK and Analytics libraries
     // When using the BoM, you don't specify versions in Firebase library dependencies
     implementation(libs.firebase.crashlytics.ndk)
@@ -138,6 +139,9 @@ dependencies {
     implementation libs.slf4j.nop
     coreLibraryDesugaring libs.desugar.jdk.libs
     testImplementation libs.junit
+    // Implementación real de org.json para las pruebas JVM que validan la API
+    // de GitHub sin depender del android.jar simulado.
+    testImplementation 'org.json:json:20240303'
     androidTestImplementation libs.ext.junit
     androidTestImplementation libs.espresso.core
 }

@@ -32,6 +32,8 @@ keystore.properties
 google-services.json
 pc-api-*.json
 *.json
+# La configuración de Firebase/Firestore no contiene secretos y debe versionarse.
+!firebase.json
 
 # Android Profiling
 *.hprof

@@ -87,7 +87,6 @@
     <string name="toast_logs_copied">Logs copied to clipboard.</string>
 
     <!-- In-App Purchase - Remove Ads -->
-    <string name="menu_remove_ads">Remove Ads</string>
     <string name="iap_purchase_success">Purchase successful! Ads have been removed.</string>
     <string name="iap_purchase_restored">Purchase restored. Ads have been removed.</string>
     <string name="iap_purchase_error">Error processing purchase. Please try again.</string>
@@ -202,9 +201,9 @@
     <string name="btn_load">Load</string>
 
     <!-- Remote agent (SSH + ACP + Git) -->
-    <string name="menu_remote_agent">Remote agent (SSH/ACP)</string>
-    <string name="remote_title">Remote agent</string>
-    <string name="remote_section_connection">CONNECTION</string>
+    <string name="menu_remote_agent">Remote agent ACP/SSH</string>
+    <string name="remote_title">ACP/SSH connection</string>
+    <string name="remote_section_connection">ACP/SSH CONNECTION</string>
     <string name="remote_section_activity">AGENT ACTIVITY</string>
     <string name="remote_section_sync">SYNCHRONIZATION</string>
     <string name="remote_section_git">GIT</string>
@@ -279,25 +278,21 @@
     <string name="remote_agent_command_required">Configure an agent command</string>
     <string name="remote_copy_log">Copy log</string>
     <string name="remote_profile_saved">Profile saved</string>
-    <string name="remote_error_secret_store">Could not encrypt the credentials</string>
+    <string name="remote_error_secret_store">Could not encrypt the credentials. Please try again.</string>
     <string name="remote_error_key_too_large">The key is too large</string>
     <string name="remote_error_key_format">The file does not look like a PEM/OpenSSH private key</string>
     <string name="remote_error_key_read">Could not read the key</string>
     <string name="remote_reconnect_agent">Connect agent</string>
     <string name="remote_open_github_client">Open standalone GitHub client</string>
-    <string name="remote_guide_title">STEP-BY-STEP GUIDE (WIFI / PC / VPS · SSH + ACP)</string>
-    <string name="remote_guide_show">Show guide</string>
-    <string name="remote_guide_hide">Hide guide</string>
-    <string name="remote_guide_body">HOW PC ↔ APP COMMUNICATION WORKS\n• The app connects over SSH (port 22) to your PC on the same local Wi-Fi network (using your PC local IP, e.g. 192.168.1.50), over Tailscale/ZeroTier, or to a VPS.\n• No router port forwarding is needed on local Wi-Fi, and no binaries are executed inside Android: the AI agent runs on your PC/VPS via ACP (JSON-RPC over SSH stdio) and project files sync via SFTP.\n\n1. ON YOUR PC OR VPS (SSH + AGENT)\n• Enable SSH server:\n  - Ubuntu/Debian: sudo apt install openssh-server &amp;&amp; sudo systemctl enable --now ssh\n  - Windows 10/11: Settings → System → Optional features → OpenSSH Server (start sshd service)\n  - macOS: System Settings → General → Sharing → Remote Login\n• Find your host IP:\n  - Same Wi-Fi: ip a (Linux/macOS) or ipconfig (Windows) → IPv4 (e.g. 192.168.x.x)\n  - VPS: use your server public IP or domain\n• Install and sign in to one ACP agent on the host:\n  - Claude Code: npm install -g @agentclientprotocol/claude-agent-acp (run claude to log in)\n  - Codex: npm install -g @agentclientprotocol/codex-acp (run codex to log in)\n  - Gemini CLI: npm install -g @google/gemini-cli (run gemini to log in)\n  - Antigravity CLI: install agy and run agy acp --login\n  - OpenCode: install opencode and run opencode auth login\n  - (Optional Linux) sudo apt install inotify-tools for instant sync\n\n2. IN THIS APP (PROJECT + SSH + ACP)\n• Create or name your C/ASM project in the main C-PIC editor.\n• Tap New here, fill Host/IP, Port (22), SSH user, Password or Private key, Remote folder (e.g. ~/proyectos/my_pic), and select your Agent.\n• Tap Connect and approve the SHA-256 host fingerprint on first connection. If the remote folder is empty, the app creates it on the PC and uploads your app project automatically before starting ACP.\n• Send instructions in the prompt box, approve tool permissions, and switch back to the editor: changes sync both ways.\n• Whenever you tap Compile or Assemble in C-PIC, the build log is sent automatically to cpic_build_output.txt in the remote folder so the agent can inspect errors.\n\n3. STANDALONE GITHUB (NO SSH NEEDED)\n• Open GitHub (Git) from the main menu or below to sign in with your Personal Access Token or email + token and use clone, init, commit, push, pull, and branches.</string>
 
     <!-- Standalone GitHub client -->
-    <string name="menu_github_client">GitHub (Git)</string>
-    <string name="github_title">GitHub Client</string>
+    <string name="menu_github_client">Git/GitHub</string>
+    <string name="github_title">Git/GitHub</string>
     <string name="github_section_account">GITHUB ACCOUNT</string>
     <string name="github_not_signed_in">Not signed in</string>
     <string name="github_hint_email">GitHub email (for account &amp; commits)</string>
     <string name="github_hint_token">GitHub Personal Access Token (ghp_…)</string>
-    <string name="github_token_note">GitHub requires a Personal Access Token (PAT) for Git &amp; API operations. Stored encrypted in Android Keystore.</string>
+    <string name="github_token_note">GitHub requires a Personal Access Token (PAT) for Git &amp; API operations. Stored encrypted in Android Keystore for C PIC Compiler.</string>
     <string name="github_sign_in">Sign in / Verify</string>
     <string name="github_get_token">Create GitHub token</string>
     <string name="github_sign_out">Sign out</string>
@@ -330,9 +325,67 @@
     <string name="github_branches_title">Current branch: %1$s</string>
     <string name="github_branch_apply">Switch</string>
     <string name="inline_agent_tab">AI AGENT</string>
-    <string name="inline_agent_config">SSH / Guide</string>
-    <string name="inline_agent_connect_first">Connect SSH in SSH / Guide first</string>
+    <string name="inline_agent_config">ACP/SSH</string>
+    <string name="inline_agent_connect_first">Connect the ACP/SSH agent first</string>
     <string name="editor_remote_linked_badge">🔗 %1$s (live)</string>
     <string name="remote_open_editor_chat">View editor + chat</string>
+
+    <!-- Pro: lifetime purchase and 15-minute pass -->
+    <string name="menu_pro">Pro</string>
+    <string name="menu_pro_price">Pro (%1$s)</string>
+    <string name="menu_pro_lifetime">Lifetime Pro</string>
+    <string name="pro_title">C PIC Compiler Pro</string>
+    <string name="pro_subtitle">Unlock the ACP/SSH agent and remove all ads.</string>
+    <string name="pro_feature_ads">No ads anywhere in the app</string>
+    <string name="pro_feature_agent">Connect and send instructions to the ACP/SSH agent</string>
+    <string name="pro_feature_pass">15-minute Pro pass with one rewarded video</string>
+    <string name="pro_feature_lifetime">One-time purchase: Pro forever</string>
+    <string name="pro_btn_watch_rewarded">Watch video and activate 15 minutes</string>
+    <string name="pro_btn_loading_rewarded">Loading video…</string>
+    <string name="pro_btn_buy_lifetime">Buy lifetime Pro · %1$s</string>
+    <string name="pro_buy_fallback_price">$5.00</string>
+    <string name="pro_pass_active">Pro pass active: %1$d min left</string>
+    <string name="pro_pass_expired">Pro pass expired</string>
+    <string name="pro_pass_activated">Pro pass activated for 15 minutes</string>
+    <string name="pro_pass_minutes">%1$d min</string>
+    <string name="pro_toolbar_subtitle">PRO · %1$d min</string>
+    <string name="pro_toolbar_lifetime">PRO · lifetime</string>
+    <string name="pro_lifetime_active">Lifetime Pro active</string>
+    <string name="pro_lifetime_message">Your lifetime Pro purchase is active. Ads are disabled and the ACP/SSH agent is unlocked.</string>
+    <string name="pro_rewarded_unavailable">The rewarded video is not available right now. Please try again.</string>
+    <string name="pro_billing_unavailable">The purchase is not available right now.</string>
+    <string name="pro_cancel">Cancel</string>
+    <string name="pro_close">Close</string>
+    <!-- AdMob rewarded: unidad "Pase Pro 15 Minutos"; recompensa "1 Pase Pro 15 Minutos" -->
+    <string name="ad_rewarded_id">ca-app-pub-5141499161332805/1666104641</string>
+
+    <!-- ACP/SSH connection settings and free guide -->
+    <string name="remote_settings_subtitle">Configure the host, credentials and agent. The conversation opens in the AGENT panel.</string>
+    <string name="remote_settings_chat_hint">The chat and instructions live in the AGENT tab of the main log panel. This window only manages the connection.</string>
+    <string name="remote_error_secret_store_read">Could not read the saved credentials. Please enter them again.</string>
+    <string name="guide_title">ACP/SSH connection guide</string>
+    <string name="guide_subtitle">Connect C PIC Compiler to Claude Code, Codex, Gemini, OpenCode or Antigravity on your PC, Mac or VPS.</string>
+    <string name="guide_intro_title">How it works</string>
+    <string name="guide_intro_body">The AI agent runs on your computer. C PIC Compiler opens an SSH session, syncs the project and talks to the agent over ACP. No downloaded binaries are executed inside Android.</string>
+    <string name="guide_step_os">1. Prepare the SSH server</string>
+    <string name="guide_step_os_body">Choose your operating system. The Linux, Windows and macOS sections are independent: use only the commands for your system.</string>
+    <string name="guide_linux">Linux (Ubuntu / Debian)</string>
+    <string name="guide_windows">Windows 10 / 11 (PowerShell as administrator)</string>
+    <string name="guide_macos">macOS</string>
+    <string name="guide_copy">Copy</string>
+    <string name="guide_copied">Command copied</string>
+    <string name="guide_step_agent">2. Install and sign in to an ACP agent</string>
+    <string name="guide_step_agent_body">Install only the agent you are going to use. It must be signed in on the remote computer.</string>
+    <string name="guide_agent_install">Install (choose the agent you will use)</string>
+    <string name="guide_agent_login">Sign in (run once)</string>
+    <string name="guide_agent_note">After installing, run the sign-in command for your agent once on the remote computer. C PIC Compiler configures the ACP command automatically.</string>
+    <string name="guide_step_connect">3. Connect from C PIC Compiler</string>
+    <string name="guide_step_connect_body">• Open the AGENT panel and tap Connect.\n• In the ACP/SSH window create a profile with Host/IP, port 22, user and password or private key.\n• Set the remote folder (for example ~/proyectos/my_pic) and choose the agent.\n• Tap Connect and accept the SHA-256 fingerprint the first time.</string>
+    <string name="guide_step_work">4. Work with the agent</string>
+    <string name="guide_step_work_body">• Write the instruction in the AGENT panel and tap Send.\n• Approve the permissions the agent requests.\n• When you compile or assemble, the log is sent to cpic_build_output.txt so the agent can inspect errors.\n• Changes sync both ways between the editor and the remote folder.</string>
+    <string name="guide_tip_title">Local network, Tailscale or VPS</string>
+    <string name="guide_tip_body">On the same Wi-Fi use the computer local IP (for example 192.168.1.50). Outside your home use Tailscale/ZeroTier or your VPS public IP. You do not need router port forwarding on the local network.</string>
+    <string name="guide_free_note">This guide is free. The ACP/SSH agent requires Pro.</string>
+    <string name="guide_close">Close</string>
 </resources>
 

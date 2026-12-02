@@ -2,9 +2,6 @@ package com.diamon.ptc.remote;
 
 import android.Manifest;
 import android.app.AlertDialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -21,8 +18,12 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
+import com.diamon.ptc.BillingManager;
 import com.diamon.ptc.R;
+import com.diamon.ptc.ads.RewardedAdManager;
 import com.diamon.ptc.databinding.ActivityRemoteAgentBinding;
+import com.diamon.ptc.pro.ProAccessDialog;
+import com.diamon.ptc.pro.ProPassManager;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -34,11 +35,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Pantalla del agente remoto.
+ * Ventana de configuración de la conexión ACP/SSH.
  *
- * <p>Permite configurar el host, importar la clave SSH (cifrada en Keystore),
- * conectar, conversar con el agente ACP, resolver conflictos de sincronización y
- * operar Git sobre el espejo local del proyecto.
+ * <p>Solo contiene los perfiles, las credenciales cifradas y el estado de la
+ * sesión. La conversación con el agente vive en la pestaña AGENTE del panel de
+ * log de la pantalla principal; Git y GitHub tienen su propia ventana
+ * independiente.</p>
  */
 public final class RemoteAgentActivity extends AppCompatActivity {
     private static final String TAG = "RemoteAgentActivity";
@@ -48,10 +50,12 @@ public final class RemoteAgentActivity extends AppCompatActivity {
     private ActivityRemoteAgentBinding binding;
     private RemoteProfileStore profileStore;
     private SecureStore secureStore;
+    private BillingManager billingManager;
+    private ProPassManager proPassManager;
+    private RewardedAdManager rewardedAdManager;
 
     private final List<RemoteProfile> profiles = new ArrayList<>();
     private RemoteProfile draft;
-    private boolean guideExpanded;
     private final AtomicBoolean trustDialogShown = new AtomicBoolean(false);
     private ActivityResultLauncher<String[]> keyPicker;
 
@@ -59,9 +63,10 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         @Override
         public void onConnectionState(SshTransport.State state, String message) {
             setStatus(message);
-            binding.btnConnect.setEnabled(state != SshTransport.State.CONNECTED);
-            binding.btnDisconnect.setEnabled(state == SshTransport.State.CONNECTED
-                    || state == SshTransport.State.CONNECTING);
+            boolean connected = state == SshTransport.State.CONNECTED;
+            boolean busy = connected || state == SshTransport.State.CONNECTING;
+            binding.btnConnect.setEnabled(!busy);
+            binding.btnDisconnect.setEnabled(busy);
         }
 
         @Override
@@ -70,14 +75,7 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         }
 
         @Override
-        public void onTranscript(RemoteAgentController.TranscriptEvent event) {
-            AgentDialogHelper.appendTranscriptEvent(
-                    binding.textTranscript, binding.scrollTranscript, event);
-        }
-
-        @Override
         public void onSyncStatus(String message) {
-            binding.textSyncStatus.setText(message);
             setStatus(message);
         }
 
@@ -93,15 +91,8 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         }
 
         @Override
-        public void onGitStatus(GitStatus status) {
-            binding.textGitStatus.setText(status.summary());
-        }
-
-        @Override
         public void onError(String message, Throwable error) {
             setStatus(message);
-            AgentDialogHelper.appendColoredLine(
-                    binding.textTranscript, binding.scrollTranscript, "⚠ " + message, 0xFFF07178);
             maybeAskHostTrust(message);
         }
     };
@@ -119,12 +110,28 @@ public final class RemoteAgentActivity extends AppCompatActivity {
 
         profileStore = new RemoteProfileStore(this);
         secureStore = new SecureStore(this);
+        proPassManager = new ProPassManager(this);
+        rewardedAdManager = new RewardedAdManager(this, getString(R.string.ad_rewarded_id));
+        billingManager = new BillingManager(this, new BillingManager.BillingListener() {
+            @Override
+            public void onAdsRemovedChanged(boolean adsRemoved) {
+                if (adsRemoved) {
+                    runOnUiThread(() -> Toast.makeText(RemoteAgentActivity.this,
+                            R.string.pro_lifetime_active, Toast.LENGTH_SHORT).show());
+                }
+            }
+
+            @Override
+            public void onPriceLoaded(String formattedPrice) {
+                // El diálogo Pro consulta el precio directamente.
+            }
+        });
+        billingManager.startConnection();
 
         setupSpinners();
         setupKeyPicker();
         setupListeners();
         loadProfiles(null);
-        renderTranscript();
     }
 
     @Override
@@ -136,13 +143,23 @@ public final class RemoteAgentActivity extends AppCompatActivity {
             binding.btnConnect.setEnabled(false);
             binding.btnDisconnect.setEnabled(true);
         }
-        renderTranscript();
     }
 
     @Override
     protected void onStop() {
         RemoteAgentRuntime.get().removeListener(runtimeListener);
         super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (billingManager != null) {
+            billingManager.destroy();
+        }
+        if (rewardedAdManager != null) {
+            rewardedAdManager.destroy();
+        }
+        super.onDestroy();
     }
 
     // ------------------------------------------------------------------
@@ -152,7 +169,8 @@ public final class RemoteAgentActivity extends AppCompatActivity {
     private void setupSpinners() {
         ArrayAdapter<String> authAdapter = new ArrayAdapter<>(this,
                 android.R.layout.simple_spinner_item,
-                new String[]{getString(R.string.remote_auth_key), getString(R.string.remote_auth_password)});
+                new String[]{getString(R.string.remote_auth_key),
+                        getString(R.string.remote_auth_password)});
         authAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         binding.spinnerAuth.setAdapter(authAdapter);
 
@@ -192,8 +210,6 @@ public final class RemoteAgentActivity extends AppCompatActivity {
     }
 
     private void setupListeners() {
-        binding.btnToggleGuide.setOnClickListener(view -> setGuideExpanded(!guideExpanded));
-
         binding.btnNewProfile.setOnClickListener(view -> {
             draft = new RemoteProfile();
             String appProject = RemoteAgentRuntime.get().activeAppProjectName();
@@ -224,108 +240,6 @@ public final class RemoteAgentActivity extends AppCompatActivity {
             RemoteAgentRuntime.get().disconnect(this);
             setStatus(getString(R.string.remote_status_disconnected));
         });
-
-        binding.btnSend.setOnClickListener(view -> sendPrompt());
-        binding.btnCancelPrompt.setOnClickListener(view ->
-                RemoteAgentRuntime.get().cancelPrompt());
-        binding.btnReconnectAgent.setOnClickListener(view -> {
-            if (ensureConnected()) {
-                RemoteAgentRuntime.get().reconnectAgent();
-            }
-        });
-        binding.btnOpenEditorChat.setOnClickListener(view -> {
-            RemoteAgentRuntime.get().requestInlineAgentPanel();
-            finish();
-        });
-
-        binding.btnSync.setOnClickListener(view -> {
-            if (ensureConnected()) {
-                RemoteAgentRuntime.get().syncNow();
-            }
-        });
-
-        binding.btnUpload.setOnClickListener(view -> {
-            if (!ensureConnected()) {
-                return;
-            }
-            new AlertDialog.Builder(this)
-                    .setTitle(R.string.remote_upload_project)
-                    .setMessage(R.string.remote_upload_confirm)
-                    .setPositiveButton(R.string.remote_upload_action, (dialog, which) ->
-                            RemoteAgentRuntime.get().uploadProject())
-                    .setNegativeButton(R.string.remote_cancel, null)
-                    .show();
-        });
-
-        binding.btnGitStatus.setOnClickListener(view -> {
-            if (ensureConnected()) {
-                RemoteAgentRuntime.get().gitStatus();
-            }
-        });
-        binding.btnGitInit.setOnClickListener(view -> {
-            if (ensureConnected()) {
-                RemoteAgentRuntime.get().gitInit();
-            }
-        });
-        binding.btnGitClone.setOnClickListener(view -> {
-            if (!ensureConnected()) {
-                return;
-            }
-            RemoteProfile profile = collectProfile();
-            if (profile == null) {
-                return;
-            }
-            if (profile.gitRemoteUrl == null || profile.gitRemoteUrl.trim().isEmpty()) {
-                toast(getString(R.string.remote_hint_git_url));
-                return;
-            }
-            persistSecrets(profile);
-            profileStore.save(profile);
-            new AlertDialog.Builder(this)
-                    .setTitle(R.string.remote_git_clone)
-                    .setMessage(R.string.remote_git_clone_confirm)
-                    .setPositiveButton(R.string.remote_git_clone, (dialog, which) ->
-                            RemoteAgentRuntime.get().gitClone(profile.gitRemoteUrl,
-                                    binding.editGitToken.getText().toString().trim()))
-                    .setNegativeButton(R.string.remote_cancel, null)
-                    .show();
-        });
-        binding.btnGitCommit.setOnClickListener(view -> {
-            if (!ensureConnected()) {
-                return;
-            }
-            RemoteProfile profile = collectProfile();
-            if (profile == null) {
-                return;
-            }
-            String message = binding.editCommitMessage.getText().toString().trim();
-            if (message.isEmpty()) {
-                toast(getString(R.string.remote_hint_commit_message));
-                return;
-            }
-            RemoteAgentRuntime.get().gitCommit(message, profile.gitUserName, profile.gitUserEmail);
-        });
-        binding.btnGitPush.setOnClickListener(view -> {
-            if (ensureConnected()) {
-                RemoteAgentRuntime.get().gitPush();
-            }
-        });
-        binding.btnGitPull.setOnClickListener(view -> {
-            if (ensureConnected()) {
-                RemoteAgentRuntime.get().gitPull();
-            }
-        });
-        binding.btnOpenGithub.setOnClickListener(view ->
-                startActivity(new Intent(this, GitHubClientActivity.class)));
-
-        binding.textTranscript.setOnLongClickListener(view -> {
-            copyTranscript();
-            return true;
-        });
-        binding.toolbar.setOnLongClickListener(view -> {
-            copyTranscript();
-            return true;
-        });
     }
 
     private void loadProfiles(String selectId) {
@@ -355,7 +269,6 @@ public final class RemoteAgentActivity extends AppCompatActivity {
             draft = profiles.get(selection);
             binding.spinnerProfile.setSelection(selection);
             populate(draft);
-            setGuideExpanded(false);
         } else {
             draft = new RemoteProfile();
             String appProject = RemoteAgentRuntime.get().activeAppProjectName();
@@ -363,16 +276,7 @@ public final class RemoteAgentActivity extends AppCompatActivity {
                 draft.remotePath = "~/proyectos/" + RemotePaths.sanitize(appProject);
             }
             populate(draft);
-            setGuideExpanded(true);
         }
-    }
-
-    private void setGuideExpanded(boolean expanded) {
-        guideExpanded = expanded;
-        binding.textRemoteGuide.setVisibility(expanded ? View.VISIBLE : View.GONE);
-        binding.btnToggleGuide.setText(expanded
-                ? R.string.remote_guide_hide
-                : R.string.remote_guide_show);
     }
 
     private void populate(RemoteProfile profile) {
@@ -385,15 +289,8 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         binding.editRemotePath.setText(profile.remotePath);
         binding.spinnerAgent.setSelection(agentIndex(profile.agentKind));
         binding.editAgentCommand.setText(profile.agentCommand);
-        binding.editGitUrl.setText(profile.gitRemoteUrl);
-        GitHubAccountStore.Account githubAccount = new GitHubAccountStore(this).load();
-        String gitName = !profile.gitUserName.isEmpty() ? profile.gitUserName : githubAccount.name;
-        String gitEmail = !profile.gitUserEmail.isEmpty() ? profile.gitUserEmail : githubAccount.email;
-        binding.editGitName.setText(gitName);
-        binding.editGitEmail.setText(gitEmail);
         binding.editPassword.setText("");
         binding.editPassphrase.setText("");
-        binding.editGitToken.setText("");
 
         boolean hasKey = false;
         try {
@@ -468,9 +365,6 @@ public final class RemoteAgentActivity extends AppCompatActivity {
                 : RemoteProfile.AuthMode.PRIVATE_KEY;
         profile.agentKind = agentFromIndex(binding.spinnerAgent.getSelectedItemPosition());
         profile.agentCommand = binding.editAgentCommand.getText().toString().trim();
-        profile.gitRemoteUrl = binding.editGitUrl.getText().toString().trim();
-        profile.gitUserName = binding.editGitName.getText().toString().trim();
-        profile.gitUserEmail = binding.editGitEmail.getText().toString().trim();
         try {
             profile.port = Integer.parseInt(binding.editPort.getText().toString().trim());
         } catch (NumberFormatException error) {
@@ -500,10 +394,6 @@ public final class RemoteAgentActivity extends AppCompatActivity {
             String passphrase = binding.editPassphrase.getText().toString();
             if (!passphrase.isEmpty()) {
                 secureStore.put(profile.secretKeyPassphrase(), passphrase);
-            }
-            String token = binding.editGitToken.getText().toString().trim();
-            if (!token.isEmpty()) {
-                secureStore.put(profile.secretGitToken(), token);
             }
         } catch (SecureStore.SecureStoreException error) {
             toast(getString(R.string.remote_error_secret_store));
@@ -541,6 +431,11 @@ public final class RemoteAgentActivity extends AppCompatActivity {
     }
 
     private void connect() {
+        if (!proPassManager.isProActive(billingManager)) {
+            ProAccessDialog.show(this, billingManager, proPassManager,
+                    rewardedAdManager, this::connect);
+            return;
+        }
         RemoteProfile profile = collectProfile();
         if (profile == null) {
             return;
@@ -572,26 +467,6 @@ public final class RemoteAgentActivity extends AppCompatActivity {
                 != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 421);
         }
-    }
-
-    private void sendPrompt() {
-        if (!ensureConnected()) {
-            return;
-        }
-        String text = binding.editPrompt.getText().toString().trim();
-        if (text.isEmpty()) {
-            return;
-        }
-        binding.editPrompt.setText("");
-        RemoteAgentRuntime.get().prompt(text);
-    }
-
-    private boolean ensureConnected() {
-        if (!RemoteAgentRuntime.get().isConnected()) {
-            toast(getString(R.string.remote_status_disconnected));
-            return false;
-        }
-        return true;
     }
 
     // ------------------------------------------------------------------
@@ -628,27 +503,8 @@ public final class RemoteAgentActivity extends AppCompatActivity {
     // UI helpers
     // ------------------------------------------------------------------
 
-    private void renderTranscript() {
-        AgentDialogHelper.renderTranscript(
-                binding.textTranscript,
-                binding.scrollTranscript,
-                RemoteAgentRuntime.get().transcript());
-    }
-
     private void setStatus(String status) {
         binding.textStatus.setText(status == null ? "" : status);
-    }
-
-    private void copyTranscript() {
-        CharSequence text = binding.textTranscript.getText();
-        if (text == null || text.length() == 0) {
-            return;
-        }
-        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        if (clipboard != null) {
-            clipboard.setPrimaryClip(ClipData.newPlainText("agente-remoto", text));
-            toast(getString(R.string.remote_copy_log));
-        }
     }
 
     private void toast(String message) {

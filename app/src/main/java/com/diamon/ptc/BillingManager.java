@@ -31,12 +31,14 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Gestiona la compra in-app "Quitar Anuncios" usando Google Play Billing Library 8.3.0.
+ * Gestiona la compra in-app "Pro de por vida" (producto {@code remove_ads})
+ * usando Google Play Billing Library 8.3.0.
  *
  * <p>Encapsula la conexión con BillingClient, la consulta de productos,
  * el flujo de compra, el reconocimiento (acknowledge) y la restauración
  * de compras previas. Guarda un flag local en SharedPreferences para
- * decidir rápidamente si mostrar anuncios o no.</p>
+ * decidir rápidamente si mostrar anuncios o no y si el agente ACP/SSH
+ * está desbloqueado de forma permanente.</p>
  */
 public class BillingManager implements PurchasesUpdatedListener {
 
@@ -459,6 +461,36 @@ public class BillingManager implements PurchasesUpdatedListener {
     public static boolean shouldShowAds(@NonNull Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         return !prefs.getBoolean(KEY_ADS_REMOVED, false);
+    }
+
+    /**
+     * Indica si el usuario compró Pro de por vida. Es el inverso de
+     * {@link #shouldShowAds(Context)} y no depende de que BillingClient esté
+     * conectado en este momento.
+     */
+    public static boolean isAdsRemoved(@NonNull Context context) {
+        return !shouldShowAds(context);
+    }
+
+    /** Versión de instancia de {@link #isAdsRemoved(Context)}. */
+    public boolean isAdsRemoved() {
+        return isAdsRemoved(context);
+    }
+
+    /**
+     * Precio formateado por Google Play para la compra Pro, o {@code null} si
+     * todavía no se han cargado los detalles del producto.
+     */
+    @Nullable
+    public String getFormattedPrice() {
+        ProductDetails.OneTimePurchaseOfferDetails offerDetails =
+                removeAdsDetails == null ? null : removeAdsDetails.getOneTimePurchaseOfferDetails();
+        return offerDetails == null ? null : offerDetails.getFormattedPrice();
+    }
+
+    /** Vuelve a consultar el producto para refrescar precio y disponibilidad. */
+    public void refreshProducts() {
+        queryProducts();
     }
 
     /**

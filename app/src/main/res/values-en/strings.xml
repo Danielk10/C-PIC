@@ -85,7 +85,6 @@
     <string name="toast_logs_copied">Logs copied to clipboard.</string>
 
     <!-- In-App Purchase - Remove Ads -->
-    <string name="menu_remove_ads">Remove Ads</string>
     <string name="iap_purchase_success">Purchase successful! Ads have been removed.</string>
     <string name="iap_purchase_restored">Purchase restored. Ads have been removed.</string>
     <string name="iap_purchase_error">Error processing purchase. Please try again.</string>

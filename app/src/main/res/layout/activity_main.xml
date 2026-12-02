@@ -752,31 +752,21 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_inline_send"
-                            android:layout_width="wrap_content"
-                            android:layout_height="28dp"
+                            android:layout_width="36dp"
+                            android:layout_height="30dp"
+                            android:contentDescription="@string/remote_send"
                             android:insetTop="0dp"
                             android:insetBottom="0dp"
-                            android:minHeight="28dp"
-                            android:minWidth="0dp"
-                            android:paddingStart="10dp"
-                            android:paddingEnd="10dp"
-                            android:text="@string/remote_send"
-                            android:textSize="10sp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_inline_cancel"
-                            style="@style/Widget.MaterialComponents.Button.TextButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="28dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minHeight="28dp"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:minHeight="30dp"
                             android:minWidth="0dp"
                             android:paddingStart="6dp"
                             android:paddingEnd="6dp"
-                            android:text="✕"
-                            android:textColor="#F07178"
-                            android:textSize="11sp" />
+                            app:icon="@drawable/ic_send"
+                            app:iconGravity="textStart"
+                            app:iconPadding="0dp"
+                            app:iconSize="18dp" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>

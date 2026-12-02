@@ -57,14 +57,16 @@ import androidx.documentfile.provider.DocumentFile;
 
 import com.diamon.ptc.databinding.ActivityMainBinding;
 import com.diamon.ptc.policy.PolicyActivity;
+import com.diamon.ptc.ads.RewardedAdManager;
+import com.diamon.ptc.pro.ProAccessDialog;
+import com.diamon.ptc.pro.ProPassManager;
 import com.diamon.ptc.remote.AcpClient;
 import com.diamon.ptc.remote.AgentDialogHelper;
 import com.diamon.ptc.remote.GitHubClientActivity;
 import com.diamon.ptc.remote.RemoteAgentActivity;
 import com.diamon.ptc.remote.RemoteAgentController;
 import com.diamon.ptc.remote.RemoteAgentRuntime;
-import com.diamon.ptc.remote.RemoteProfile;
-import com.diamon.ptc.remote.RemoteProfileStore;
+import com.diamon.ptc.remote.RemoteGuideDialog;
 import com.diamon.ptc.remote.RemoteSyncEngine;
 import com.diamon.ptc.remote.SshTransport;
 import com.diamon.utilidades.GestorPantalla;
@@ -211,6 +213,26 @@ public class MainActivity extends AppCompatActivity {
     private boolean adsRequested = false;
     private BillingManager billingManager;
     private String adsPrice = null;
+    private ProPassManager proPassManager;
+    private RewardedAdManager rewardedAdManager;
+    private Runnable pendingProAction;
+    private Boolean lastProActive;
+    private final Runnable proPassTicker = new Runnable() {
+        @Override
+        public void run() {
+            if (binding == null || proPassManager == null) {
+                return;
+            }
+            if (proPassManager.hasActivePass()) {
+                binding.toolbar.setSubtitle(getString(
+                        R.string.pro_toolbar_subtitle, proPassManager.getRemainingMinutes()));
+                mainHandler.postDelayed(this, 1000L);
+            } else {
+                refreshProUi();
+                syncAdsWithProState();
+            }
+        }
+    };
 
     // Multi-port architecture support
     private static final String KEY_SELECTED_ARCH = "selected_arch";
@@ -290,7 +312,7 @@ public class MainActivity extends AppCompatActivity {
             log(getString(currentModeIsC ? R.string.log_mode_c_active : R.string.log_mode_asm_active));
         }
 
-        // Initialize BillingManager for in-app purchases
+        // Initialize BillingManager for the lifetime Pro purchase
         billingManager = new BillingManager(this, new BillingManager.BillingListener() {
             @Override
             public void onAdsRemovedChanged(boolean adsRemoved) {
@@ -299,15 +321,11 @@ public class MainActivity extends AppCompatActivity {
                         return;
                     }
                     if (adsRemoved) {
-                        // Ocultar banner, nativo y detener intersticiales
-                        binding.bannerContainer.setVisibility(View.GONE);
-                        mBannerLoaded = false;
-                        destroyNativeAd();
-                        mInterstitialAd = null;
-                        Toast.makeText(MainActivity.this, getString(R.string.iap_purchase_success), Toast.LENGTH_LONG).show();
+                        onProUnlocked();
+                        Toast.makeText(MainActivity.this,
+                                getString(R.string.pro_lifetime_active), Toast.LENGTH_LONG).show();
                     }
-                    // Actualizar menú para ocultar/mostrar el ítem de compra
-                    invalidateOptionsMenu();
+                    refreshProUi();
                 });
             }
 
@@ -318,7 +336,7 @@ public class MainActivity extends AppCompatActivity {
                         return;
                     }
                     adsPrice = formattedPrice;
-                    invalidateOptionsMenu();
+                    refreshProUi();
                 });
             }
 
@@ -328,22 +346,25 @@ public class MainActivity extends AppCompatActivity {
                     if (isFinishing() || isDestroyed()) {
                         return;
                     }
-                    binding.bannerContainer.setVisibility(View.GONE);
-                    mBannerLoaded = false;
-                    destroyNativeAd();
-                    mInterstitialAd = null;
-                    Toast.makeText(MainActivity.this, getString(R.string.iap_purchase_restored), Toast.LENGTH_SHORT).show();
-                    invalidateOptionsMenu();
+                    onProUnlocked();
+                    Toast.makeText(MainActivity.this,
+                            getString(R.string.iap_purchase_restored), Toast.LENGTH_SHORT).show();
                 });
             }
         });
         billingManager.startConnection();
 
+        proPassManager = new ProPassManager(this);
+        proPassManager.setListener(this::onProPassStateChanged);
+        rewardedAdManager = new RewardedAdManager(this, getString(R.string.ad_rewarded_id));
+
+        refreshProUi();
+        syncAdsWithProState();
+
         // El consentimiento UMP se pide en onResourcesReady(), después de
         // extraer los recursos y ocultar el overlay de carga inicial.
-        if (!BillingManager.shouldShowAds(this)) {
-            binding.bannerContainer.setVisibility(View.GONE);
-            destroyNativeAd();
+        if (isProLifetime()) {
+            hideAdsForPro();
         }
     }
 
@@ -358,9 +379,8 @@ public class MainActivity extends AppCompatActivity {
         }
         consentRequested = true;
 
-        if (!BillingManager.shouldShowAds(this)) {
-            binding.bannerContainer.setVisibility(View.GONE);
-            destroyNativeAd();
+        if (isProLifetime()) {
+            hideAdsForPro();
             return;
         }
 
@@ -368,14 +388,14 @@ public class MainActivity extends AppCompatActivity {
             if (isFinishing() || isDestroyed()) {
                 return;
             }
-            invalidateOptionsMenu();
+            refreshProUi();
             applyConsentState(canRequestAds);
         });
     }
 
     /** Inicializa o retira los anuncios según la decisión de privacidad. */
     private void applyConsentState(boolean canRequestAds) {
-        if (!BillingManager.shouldShowAds(this) || !canRequestAds) {
+        if (isProActive() || !canRequestAds) {
             adsRequested = false;
             if (binding != null) {
                 if (mBannerAdView != null) {
@@ -417,7 +437,7 @@ public class MainActivity extends AppCompatActivity {
         if (binding == null || isFinishing() || isDestroyed()) {
             return;
         }
-        if (!BillingManager.shouldShowAds(this) || !ConsentManager.canRequestAds()) {
+        if (isProActive() || !ConsentManager.canRequestAds()) {
             binding.bannerContainer.setVisibility(View.GONE);
             return;
         }
@@ -430,6 +450,18 @@ public class MainActivity extends AppCompatActivity {
                 @Override
                 public void onAdLoaded() {
                     super.onAdLoaded();
+                    if (isProActive()) {
+                        // El pase o la compra se activaron mientras cargaba:
+                        // no mostrar el banner.
+                        mBannerLoaded = false;
+                        if (binding != null) {
+                            binding.bannerContainer.setVisibility(View.GONE);
+                        }
+                        if (mBannerAdView != null) {
+                            mBannerAdView.setVisibility(View.GONE);
+                        }
+                        return;
+                    }
                     mBannerLoaded = true;
                     if (binding != null && !isFinishing() && !isDestroyed()) {
                         binding.bannerContainer.setVisibility(View.VISIBLE);
@@ -482,7 +514,7 @@ public class MainActivity extends AppCompatActivity {
         if (binding == null || isFinishing() || isDestroyed()) {
             return;
         }
-        if (!BillingManager.shouldShowAds(this) || !ConsentManager.canRequestAds()) {
+        if (isProActive() || !ConsentManager.canRequestAds()) {
             return;
         }
 
@@ -494,7 +526,7 @@ public class MainActivity extends AppCompatActivity {
         AdLoader adLoader = new AdLoader.Builder(this, getString(R.string.ad_native_id))
                 .forNativeAd(nativeAd -> {
                     if (isFinishing() || isDestroyed()
-                            || !BillingManager.shouldShowAds(this)
+                            || isProActive()
                             || !ConsentManager.canRequestAds()) {
                         // Los anuncios se desactivaron mientras cargaba (compra
                         // "Quitar anuncios"): descartar y mantener la tarjeta
@@ -774,15 +806,24 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public boolean onCreateOptionsMenu(android.view.Menu menu) {
         getMenuInflater().inflate(R.menu.main_menu, menu);
-        // Ocultar "Quitar Anuncios" si ya se compró
-        MenuItem removeAdsItem = menu.findItem(R.id.action_remove_ads);
-        if (removeAdsItem != null) {
-            removeAdsItem.setVisible(BillingManager.shouldShowAds(this));
-            if (adsPrice != null) {
-                removeAdsItem.setTitle(getString(R.string.menu_remove_ads) + " (" + adsPrice + ")");
-            }
-        }
+        updateProMenuItem(menu);
         return true;
+    }
+
+    private void updateProMenuItem(android.view.Menu menu) {
+        MenuItem proItem = menu.findItem(R.id.action_pro);
+        if (proItem == null) {
+            return;
+        }
+        if (isProLifetime()) {
+            proItem.setTitle(R.string.menu_pro_lifetime);
+            return;
+        }
+        String price = adsPrice;
+        if (price == null || price.trim().isEmpty()) {
+            price = getString(R.string.pro_buy_fallback_price);
+        }
+        proItem.setTitle(getString(R.string.menu_pro_price, price));
     }
 
     @Override
@@ -813,7 +854,7 @@ public class MainActivity extends AppCompatActivity {
             showOptionalToolsDialog();
             return true;
         } else if (id == R.id.action_remote_agent) {
-            startActivity(new Intent(this, RemoteAgentActivity.class));
+            RemoteGuideDialog.show(this);
             return true;
         } else if (id == R.id.action_github_client) {
             startActivity(new Intent(this, GitHubClientActivity.class));
@@ -821,8 +862,8 @@ public class MainActivity extends AppCompatActivity {
         } else if (id == R.id.action_change_export_folder) {
             launchFolderPicker(true);
             return true;
-        } else if (id == R.id.action_remove_ads) {
-            handleRemoveAdsPurchase();
+        } else if (id == R.id.action_pro) {
+            showProDialog();
             return true;
         } else if (id == R.id.action_policy) {
             startActivity(new Intent(this, PolicyActivity.class));
@@ -924,16 +965,13 @@ public class MainActivity extends AppCompatActivity {
         }
         if (binding.btnInlineAgentConfig != null) {
             binding.btnInlineAgentConfig.setOnClickListener(
-                    v -> startActivity(new Intent(this, RemoteAgentActivity.class)));
+                    v -> RemoteGuideDialog.show(this));
         }
         if (binding.btnInlineAgentConnect != null) {
             binding.btnInlineAgentConnect.setOnClickListener(v -> handleInlineAgentConnectClick());
         }
         if (binding.btnInlineSend != null) {
             binding.btnInlineSend.setOnClickListener(v -> sendInlineAgentPrompt());
-        }
-        if (binding.btnInlineCancel != null) {
-            binding.btnInlineCancel.setOnClickListener(v -> RemoteAgentRuntime.get().cancelPrompt());
         }
         binding.btnAssemble.setOnClickListener(v -> assembleCode());
         binding.btnViewHex.setOnClickListener(v -> viewGeneratedFile(".hex"));
@@ -1746,7 +1784,7 @@ public class MainActivity extends AppCompatActivity {
      */
     private void loadInterstitialAd() {
         // No cargar intersticiales si los anuncios fueron eliminados
-        if (!BillingManager.shouldShowAds(this)) return;
+        if (isProActive()) return;
         if (!ConsentManager.canRequestAds()) return;
         if (mInterstitialLoading || isInterstitialFresh()) return;
 
@@ -1779,7 +1817,7 @@ public class MainActivity extends AppCompatActivity {
 
     /** Hay un intersticial listo y ya pasó el tiempo mínimo entre anuncios. */
     private boolean canShowInterstitialNow() {
-        return BillingManager.shouldShowAds(this)
+        return !isProActive()
                 && ConsentManager.canRequestAds()
                 && isInterstitialFresh()
                 && System.currentTimeMillis() - mLastInterstitialShownAt >= INTERSTITIAL_COOLDOWN_MS;
@@ -1818,7 +1856,7 @@ public class MainActivity extends AppCompatActivity {
         if (binding == null || isFinishing() || isDestroyed()) {
             return;
         }
-        if (!BillingManager.shouldShowAds(this) || !ConsentManager.canRequestAds()) {
+        if (isProActive() || !ConsentManager.canRequestAds()) {
             binding.bannerContainer.setVisibility(View.GONE);
             return;
         }
@@ -3668,26 +3706,22 @@ public class MainActivity extends AppCompatActivity {
             updateEditorRemoteBadge();
             return;
         }
-        RemoteProfileStore store = new RemoteProfileStore(this);
-        List<RemoteProfile> profiles = store.list();
-        if (profiles.isEmpty()) {
-            startActivity(new Intent(this, RemoteAgentActivity.class));
+        if (!isProActive()) {
+            requestProThen(this::openAgentSettings);
             return;
         }
-        String activeId = store.getActiveId();
-        RemoteProfile target = store.find(activeId);
-        if (target == null) {
-            target = profiles.get(0);
-        }
-        if (!target.isComplete()) {
-            startActivity(new Intent(this, RemoteAgentActivity.class));
-            return;
-        }
-        RemoteAgentRuntime.get().connect(this, target);
-        updateInlineAgentStatus(getString(R.string.remote_notification_connecting));
+        openAgentSettings();
+    }
+
+    private void openAgentSettings() {
+        startActivity(new Intent(this, RemoteAgentActivity.class));
     }
 
     private void sendInlineAgentPrompt() {
+        if (!isProActive()) {
+            requestProThen(this::sendInlineAgentPrompt);
+            return;
+        }
         if (!RemoteAgentRuntime.get().isConnected()) {
             Toast.makeText(this, getString(R.string.inline_agent_connect_first), Toast.LENGTH_SHORT).show();
             return;
@@ -3716,34 +3750,117 @@ public class MainActivity extends AppCompatActivity {
 
     public native String stringFromJNI();
 
-    /**
-     * Maneja el clic en el ítem de menú "Quitar Anuncios".
-     * Verifica el estado del billing y lanza el flujo de compra.
-     */
-    private void handleRemoveAdsPurchase() {
-        if (!BillingManager.shouldShowAds(this)) {
-            Toast.makeText(this, getString(R.string.iap_already_purchased), Toast.LENGTH_SHORT).show();
+    // ═══════════════════════════════════════════════════════════════════
+    //  Pro: compra de por vida y pase de 15 minutos
+    // ═══════════════════════════════════════════════════════════════════
+
+    private boolean isProLifetime() {
+        return BillingManager.isAdsRemoved(this);
+    }
+
+    private boolean isProActive() {
+        return isProLifetime() || ProPassManager.hasActivePass(this);
+    }
+
+    private void onProPassStateChanged() {
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) {
+                return;
+            }
+            refreshProUi();
+            syncAdsWithProState();
+        });
+    }
+
+    /** Actualiza el subtítulo del toolbar, el menú Pro y el contador. */
+    private void refreshProUi() {
+        if (binding == null) {
             return;
         }
+        mainHandler.removeCallbacks(proPassTicker);
+        if (isProLifetime()) {
+            binding.toolbar.setSubtitle(R.string.pro_toolbar_lifetime);
+        } else if (proPassManager != null && proPassManager.hasActivePass()) {
+            binding.toolbar.setSubtitle(getString(
+                    R.string.pro_toolbar_subtitle, proPassManager.getRemainingMinutes()));
+            mainHandler.postDelayed(proPassTicker, 1000L);
+        } else {
+            binding.toolbar.setSubtitle(null);
+        }
+        invalidateOptionsMenu();
+    }
 
-        if (billingManager == null || !billingManager.isServiceConnected()) {
-            Toast.makeText(this, getString(R.string.iap_billing_unavailable), Toast.LENGTH_SHORT).show();
+    /** Oculta o restaura los anuncios cuando cambia el estado Pro. */
+    private void syncAdsWithProState() {
+        boolean active = isProActive();
+        if (lastProActive == null) {
+            lastProActive = active;
+            if (active) {
+                hideAdsForPro();
+            }
             return;
         }
-
-        if (!billingManager.isPlayInstallAvailable()) {
-            Toast.makeText(this, getString(R.string.iap_not_play_install), Toast.LENGTH_LONG).show();
+        if (active == lastProActive) {
             return;
         }
-
-        if (!billingManager.isProductAvailable()) {
-            Toast.makeText(this, getString(R.string.iap_product_unavailable), Toast.LENGTH_SHORT).show();
+        lastProActive = active;
+        if (active) {
+            hideAdsForPro();
             return;
         }
+        adsRequested = false;
+        if (ConsentManager.canRequestAds()) {
+            applyConsentState(true);
+        }
+    }
 
-        boolean launched = billingManager.launchPurchaseFlow(this);
-        if (!launched) {
-            Toast.makeText(this, getString(R.string.iap_purchase_error), Toast.LENGTH_SHORT).show();
+    private void hideAdsForPro() {
+        if (binding == null) {
+            return;
+        }
+        binding.bannerContainer.setVisibility(View.GONE);
+        mBannerLoaded = false;
+        if (mBannerAdView != null) {
+            mBannerAdView.pause();
+            mBannerAdView.setVisibility(View.GONE);
+        }
+        destroyNativeAd();
+        mInterstitialAd = null;
+        mInterstitialLoadedAt = 0;
+    }
+
+    private void showProDialog() {
+        pendingProAction = null;
+        showProDialogInternal();
+    }
+
+    private void showProDialogInternal() {
+        if (isProLifetime()) {
+            ProAccessDialog.showLifetimeStatus(this);
+            return;
+        }
+        ProAccessDialog.show(this, billingManager, proPassManager,
+                rewardedAdManager, this::onProUnlocked);
+    }
+
+    /** Ejecuta una acción reservada a Pro, pidiendo el pase o la compra si hace falta. */
+    private void requestProThen(Runnable action) {
+        if (isProActive()) {
+            action.run();
+            return;
+        }
+        pendingProAction = action;
+        showProDialogInternal();
+    }
+
+    private void onProUnlocked() {
+        lastProActive = true;
+        hideAdsForPro();
+        refreshProUi();
+        Runnable action = pendingProAction;
+        pendingProAction = null;
+        if (action != null) {
+            action.run();
         }
     }
 
@@ -3757,6 +3874,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         RemoteAgentRuntime.get().unbindEditor();
+        mainHandler.removeCallbacks(proPassTicker);
         if (mBannerAdView != null) {
             mBannerAdView.pause();
         }
@@ -3769,6 +3887,8 @@ public class MainActivity extends AppCompatActivity {
         if (mBannerAdView != null) {
             mBannerAdView.resume();
         }
+        refreshProUi();
+        syncAdsWithProState();
         RemoteAgentRuntime.get().flushPendingProjectSync();
         if (binding != null) {
             RemoteAgentRuntime.get().bindEditor(binding.editAsm, getCurrentState().activeFile);
@@ -3791,6 +3911,7 @@ public class MainActivity extends AppCompatActivity {
 
         mainHandler.removeCallbacksAndMessages(null);
         logHandler.removeCallbacksAndMessages(null);
+        mainHandler.removeCallbacks(proPassTicker);
 
         if (isFinishing()) {
             executor.shutdownNow();
@@ -3803,6 +3924,9 @@ public class MainActivity extends AppCompatActivity {
 
         if (billingManager != null) {
             billingManager.destroy();
+        }
+        if (rewardedAdManager != null) {
+            rewardedAdManager.destroy();
         }
         destroyNativeAd();
         if (mBannerAdView != null) {

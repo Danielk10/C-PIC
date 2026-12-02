@@ -47,10 +47,13 @@ La app debe:
 
 ```text
 ┌──────────────────────────── Android ────────────────────────────┐
-│  RemoteAgentActivity                                            │
-│    ├─ perfiles cifrados        RemoteProfileStore + SecureStore │
+│  MainActivity (panel AGENTE)                                    │
+│    ├─ chat / instrucciones     RemoteAgentRuntime               │
 │    ├─ editor en vivo           EditorBridge ← MainActivity      │
-│    ├─ Git (JGit)               JGitEngine sobre el espejo local │
+│    └─ log de compilación       cpic_build_output.txt            │
+│                                                                  │
+│  RemoteAgentActivity (ventana ACP/SSH)                          │
+│    ├─ perfiles cifrados        RemoteProfileStore + SecureStore │
 │    └─ estado / permisos        RemoteAgentRuntime               │
 │                                                                  │
 │  RemoteAgentService (foreground, dataSync)                      │
@@ -95,7 +98,7 @@ La app debe:
 | `RemoteAgentController` | Orquesta SSH, ACP, sincronización y Git en un solo hilo de red (plus `localIo` para escrituras locales sin bloqueo). |
 | `RemoteAgentRuntime` | Singleton de estado, transcripción, `ProjectBridge` bidireccional con `MainActivity`, log de compilación (`cpic_build_output.txt`) y enlace con el editor. |
 | `RemoteAgentService` | Foreground Service, notificación, acciones Sincronizar/Desconectar. |
-| `RemoteAgentActivity` | Pantalla de perfiles, conexión SSH, reconexión de agente ACP, chat, conflictos y Git. |
+| `RemoteAgentActivity` | Ventana de configuración: perfiles, credenciales cifradas, estado y conexión SSH/ACP. El chat vive en la pestaña AGENTE de `MainActivity`. |
 | `GitHubAccountStore` | Sesión del cliente GitHub independiente (`cpic_github_account` + token cifrado `github-standalone-token` en `SecureStore`). |
 | `GitHubApiClient` | Cliente REST ligero (`api.github.com`) para verificar token, obtener usuario/correo, listar y crear repositorios. |
 | `GitHubClientActivity` | Pantalla GitHub/Git independiente de SSH para operar sobre el proyecto local de C-PIC. |
@@ -166,11 +169,11 @@ Además:
 - Operaciones: `clone`, `status`, `stageAll`, `commit`, `push`, `pull`,
   `branches`, `currentBranch`, `checkout`, `setRemoteUrl`, `recentCommits`.
 - **Cliente GitHub independiente (`GitHubClientActivity`):** accesible desde el
-  menú principal (**GitHub (Git)**) y desde `RemoteAgentActivity` sin requerir
-  conexión SSH. Permite iniciar sesión con token personal (PAT) o correo + token,
-  consultar/crear repositorios con `GitHubApiClient` y operar `init`, `clone`,
-  `commit`, `push`, `pull` y cambio de ramas directamente sobre el proyecto de
-  C-PIC en `filesDir/github-projects/<proyecto>/`.
+  menú principal (**Git/GitHub**) sin requerir conexión SSH. Permite iniciar
+  sesión con token personal (PAT) o correo + token, consultar/crear repositorios
+  con `GitHubApiClient` y operar `init`, `clone`, `commit`, `push`, `pull` y
+  cambio de ramas directamente sobre el proyecto de C-PIC en
+  `filesDir/github-projects/<proyecto>/`.
 - El token de GitHub se usa solo para autenticación API/HTTPS y se guarda cifrado.
 - Para SSH se reutiliza la clave del perfil y la misma política de huellas.
 - El clonado vacía el espejo local (con confirmación en la UI), porque JGit no

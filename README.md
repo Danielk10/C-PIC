@@ -64,24 +64,6 @@ Impulsada por **SDCC 4.5.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU P
 
 ---
 
-## 🤖 C-PIC IA (en diseño — no disponible todavía)
-
-**C-PIC IA** será el **agente de inteligencia artificial integrado dentro de C-PIC**, no una aplicación aparte. Estará enfocado en **C y ASM para microcontroladores** compilados con **SDCC 4.5.0** y **GPUTILS 1.5.2**.
-
-- Usará los **recursos existentes de la app**: editor, proyectos, plantillas, `PortRegistry`, `PortConfig`, headers SDCC/GPUTILS, `SdccExecutor`/`GpUtilsExecutor`, exportación SAF, tema e idiomas.
-- Podrá **leer, editar con diff, compilar y verificar** el proyecto del usuario; no recompila C-PIC ni el APK.
-- El usuario podrá elegir la **dificultad**: **Rápido, Equilibrado, Avanzado o Máximo**, usando modelo + `thinking` + `reasoning_effort` de DeepSeek; el consumo se descuenta de la cuota.
-- El botón **IA** estará en la barra de la terminal, junto a los botones de minimizar/restaurar. C-PIC IA será una **pestaña de esa misma ventana** con su propia terminal; la salida de compilación, emulador y herramientas aparecerá en el Log y en la pestaña de C-PIC IA a la vez.
-- Las conversaciones se podrán **guardar, seleccionar y borrar** desde la consola del agente (como una terminal nativa). El núcleo del agente (bucle, consola y sesiones) estará escrito en **C++ NDK**.
-- Al pulsar el botón IA: **Términos de Uso** (con consentimiento de datos a la IA) → si acepta → **los 3 planes** (Básico, Medio y Full) → compra con Play Billing → **se habilita el uso**.
-- Los tokens son **mensuales y se reparten en 4 semanas**; el sobrante del mes **se acumula al mes siguiente si renueva**, y si cancela, caduca al expirar la suscripción.
-- Tendrá **tres planes** (Básico, Medio y Full) mediante **Google Play Billing**, con cuota de tokens.
-- La clave de DeepSeek **no estará en la app**: vivirá en Secret Manager y se usará mediante un proxy server-side (Cloud Functions/Cloud Run).
-- **Requerirá consentimiento explícito y revocable** antes de enviar mensajes o archivos a la API de IA. Sin consentimiento, el editor y el compilador seguirán funcionando offline.
-- La guía completa de arquitectura, consentimiento, seguridad, planes y hoja de ruta está en **[GUIA_CPIC_IA.md](GUIA_CPIC_IA.md)**.
-
----
-
 ## 🔗 Agente Remoto (SSH + ACP)
 
 La app puede controlar un agente de programación que se ejecuta en un PC o VPS
@@ -231,7 +213,7 @@ C-PIC/
 ├── build_gputils_custom.sh                        # Compila GPUTILS y lo instala en el staging $HOME/fake_root
 ├── build_picsim_termux.sh                         # Compila PICsim nativo en Termux
 ├── upload_play_store.py                           # Script de subida automática a Google Play
-├── GUIA_CPIC_IA.md                     # Guía de C-PIC IA, el agente integrado
+├── docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md           # Hoja de ruta del agente remoto ACP/SSH
 ├── RELEASE_NOTES_v1.4.14.md                       # Notas del lanzamiento v1.4.14 (Vigente)
 ├── NOMBRES_BINARIOS_VS_ANTIGUOS.md                # Correspondencia de binarios lib*.so vs originales
 ├── REPORTE_LIMPIEZA_ASSETS.md                     # Auditoría de limpieza y ahorro en assets
@@ -252,7 +234,7 @@ C-PIC/
 6. **[REPORTE_ANALISIS_DEPENDENCIAS.md](REPORTE_ANALISIS_DEPENDENCIAS.md)**: Análisis de dependencias `DT_NEEDED` y alineación estricta de páginas a 16 KB.
 7. **[build_picsim_custom.sh](build_picsim_custom.sh)**: Compila e integra PICsim (emulador PIC) para arm64-v8a o armeabi-v7a con el NDK (`ANDROID_ABI=...`).
 8. **[build_picsim_termux.sh](build_picsim_termux.sh)**: Compila PICsim de forma nativa en Termux (clang) y lo integra en `jniLibs`.
-9. **[GUIA_CPIC_IA.md](GUIA_CPIC_IA.md)**: **C-PIC IA**, el agente integrado de C-PIC (en diseño): C/ASM, consentimiento, planes, cuotas, Firebase y DeepSeek.
+9. **[docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md](docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md)**: hoja de ruta del agente remoto ACP/SSH, sincronización app-PC y cliente Git/GitHub independiente.
 
 ---
 

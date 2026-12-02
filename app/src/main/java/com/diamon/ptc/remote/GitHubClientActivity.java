@@ -36,7 +36,7 @@ import java.util.concurrent.Executors;
 public final class GitHubClientActivity extends AppCompatActivity {
 
     private static final String GITHUB_TOKEN_CREATE_URL =
-            "https://github.com/settings/tokens/new?scopes=repo,user:email&description=C-PIC";
+            "https://github.com/settings/tokens/new?scopes=repo,user:email&description=C%20PIC%20Compiler";
 
     private ActivityGithubClientBinding binding;
     private GitHubAccountStore accountStore;
@@ -174,7 +174,9 @@ public final class GitHubClientActivity extends AppCompatActivity {
             try {
                 effectiveToken = accountStore.loadToken();
             } catch (SecureStore.SecureStoreException error) {
-                effectiveToken = "";
+                appendLog(getString(R.string.remote_error_secret_store_read));
+                toast(getString(R.string.remote_error_secret_store_read));
+                return;
             }
         }
 
@@ -598,6 +600,8 @@ public final class GitHubClientActivity extends AppCompatActivity {
         try {
             return accountStore.loadToken();
         } catch (SecureStore.SecureStoreException error) {
+            appendLog(getString(R.string.remote_error_secret_store_read));
+            toast(getString(R.string.remote_error_secret_store_read));
             return "";
         }
     }

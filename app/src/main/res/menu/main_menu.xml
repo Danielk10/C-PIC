@@ -30,8 +30,8 @@
         android:title="@string/menu_change_export_folder"
         app:showAsAction="never" />
     <item
-        android:id="@+id/action_remove_ads"
-        android:title="@string/menu_remove_ads"
+        android:id="@+id/action_pro"
+        android:title="@string/menu_pro"
         app:showAsAction="never" />
     <item
         android:id="@+id/action_policy"

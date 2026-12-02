@@ -1,0 +1,359 @@
+package com.diamon.ptc.remote;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+
+import com.diamon.ptc.R;
+
+/**
+ * Guía visual y copiable para conectar C PIC Compiler con un agente ACP/SSH.
+ *
+ * <p>La guía es gratuita y se abre desde el botón ACP/SSH del panel AGENTE y
+ * desde el menú principal. Linux, Windows y macOS tienen secciones
+ * independientes, cada una con su propio color y comandos copiables.</p>
+ */
+public final class RemoteGuideDialog {
+
+    private static final int COLOR_BG = 0xFF0D1117;
+    private static final int COLOR_CARD = 0xFF161B22;
+    private static final int COLOR_CARD_STROKE = 0xFF30363D;
+    private static final int COLOR_COMMAND_BG = 0xFF0A0E14;
+    private static final int COLOR_TEXT = 0xFFE6EDF3;
+    private static final int COLOR_MUTED = 0xFF9DA7B3;
+    private static final int COLOR_ACCENT = 0xFF58A6FF;
+    private static final int COLOR_LINUX = 0xFF7EE787;
+    private static final int COLOR_WINDOWS = 0xFF58A6FF;
+    private static final int COLOR_MACOS = 0xFFFFB86C;
+    private static final int COLOR_TIP = 0xFFD2A8FF;
+
+    private static final String[] LINUX_COMMANDS = {
+            "sudo apt update",
+            "sudo apt install -y openssh-server",
+            "sudo systemctl enable --now ssh",
+            "hostname -I"
+    };
+
+    private static final String[] WINDOWS_COMMANDS = {
+            "Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0",
+            "Start-Service sshd",
+            "Set-Service -Name sshd -StartupType Automatic",
+            "ipconfig"
+    };
+
+    private static final String[] MACOS_COMMANDS = {
+            "sudo systemsetup -setremotelogin on",
+            "sudo systemsetup -getremotelogin",
+            "ipconfig getifaddr en0"
+    };
+
+    private static final String[] AGENT_INSTALL_COMMANDS = {
+            "npm install -g @agentclientprotocol/claude-agent-acp",
+            "npm install -g @agentclientprotocol/codex-acp",
+            "npm install -g @google/gemini-cli",
+            "curl -fsSL https://opencode.ai/install | bash",
+            "curl -fsSL https://antigravity.google/cli/install.sh | bash"
+    };
+
+    private static final String[] AGENT_LOGIN_COMMANDS = {
+            "claude",
+            "codex",
+            "gemini",
+            "opencode auth login",
+            "agy acp --login"
+    };
+
+    private RemoteGuideDialog() {
+    }
+
+    public static void show(@NonNull Activity activity) {
+        if (activity.isFinishing() || activity.isDestroyed()) {
+            return;
+        }
+
+        float density = activity.getResources().getDisplayMetrics().density;
+        ScrollView scrollView = new ScrollView(activity);
+        scrollView.setFillViewport(true);
+
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18, density), dp(16, density), dp(18, density), dp(12, density));
+        root.setBackgroundColor(COLOR_BG);
+
+        LinearLayout header = new LinearLayout(activity);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(activity);
+        title.setText(R.string.guide_title);
+        title.setTextSize(20);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setTextColor(COLOR_ACCENT);
+        title.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        header.addView(title);
+
+        TextView closeTop = new TextView(activity);
+        closeTop.setText(R.string.guide_close);
+        closeTop.setTextSize(13);
+        closeTop.setTextColor(COLOR_MUTED);
+        closeTop.setPadding(dp(8, density), dp(6, density), 0, dp(6, density));
+        header.addView(closeTop);
+        root.addView(header);
+
+        TextView subtitle = new TextView(activity);
+        subtitle.setText(R.string.guide_subtitle);
+        subtitle.setTextSize(13);
+        subtitle.setTextColor(COLOR_MUTED);
+        subtitle.setPadding(0, dp(4, density), 0, dp(14, density));
+        root.addView(subtitle);
+
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_intro_title),
+                activity.getString(R.string.guide_intro_body), COLOR_ACCENT);
+
+        addSectionTitle(activity, root, density, activity.getString(R.string.guide_step_os));
+        addBody(activity, root, density, activity.getString(R.string.guide_step_os_body));
+        addOsCard(activity, root, density, activity.getString(R.string.guide_linux),
+                COLOR_LINUX, LINUX_COMMANDS);
+        addOsCard(activity, root, density, activity.getString(R.string.guide_windows),
+                COLOR_WINDOWS, WINDOWS_COMMANDS);
+        addOsCard(activity, root, density, activity.getString(R.string.guide_macos),
+                COLOR_MACOS, MACOS_COMMANDS);
+
+        addSectionTitle(activity, root, density, activity.getString(R.string.guide_step_agent));
+        addBody(activity, root, density, activity.getString(R.string.guide_step_agent_body));
+        addCommandCard(activity, root, density, activity.getString(R.string.guide_agent_install),
+                AGENT_INSTALL_COMMANDS, COLOR_ACCENT);
+        addCommandCard(activity, root, density, activity.getString(R.string.guide_agent_login),
+                AGENT_LOGIN_COMMANDS, COLOR_LINUX);
+        addBody(activity, root, density, activity.getString(R.string.guide_agent_note));
+
+        addSectionTitle(activity, root, density, activity.getString(R.string.guide_step_connect));
+        addInfoCard(activity, root, density, null,
+                activity.getString(R.string.guide_step_connect_body), COLOR_LINUX);
+
+        addSectionTitle(activity, root, density, activity.getString(R.string.guide_step_work));
+        addInfoCard(activity, root, density, null,
+                activity.getString(R.string.guide_step_work_body), COLOR_WINDOWS);
+
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_tip_title),
+                activity.getString(R.string.guide_tip_body), COLOR_TIP);
+
+        TextView freeNote = new TextView(activity);
+        freeNote.setText(R.string.guide_free_note);
+        freeNote.setTextSize(12);
+        freeNote.setTextColor(COLOR_MUTED);
+        freeNote.setGravity(Gravity.CENTER);
+        freeNote.setPadding(0, dp(10, density), 0, dp(6, density));
+        root.addView(freeNote);
+
+        TextView closeBottom = new TextView(activity);
+        closeBottom.setText(R.string.guide_close);
+        closeBottom.setTextSize(14);
+        closeBottom.setTypeface(null, Typeface.BOLD);
+        closeBottom.setTextColor(COLOR_ACCENT);
+        closeBottom.setGravity(Gravity.CENTER);
+        closeBottom.setPadding(0, dp(10, density), 0, dp(10, density));
+        root.addView(closeBottom);
+
+        scrollView.addView(root);
+
+        AlertDialog dialog = new AlertDialog.Builder(activity).setView(scrollView).create();
+        closeTop.setOnClickListener(view -> dialog.dismiss());
+        closeBottom.setOnClickListener(view -> dialog.dismiss());
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            int width = (int) (activity.getResources().getDisplayMetrics().widthPixels * 0.95f);
+            dialog.getWindow().setLayout(width, LinearLayout.LayoutParams.WRAP_CONTENT);
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Bloques visuales
+    // ──────────────────────────────────────────────────────────────
+
+    private static void addSectionTitle(Activity activity, LinearLayout root,
+                                        float density, String text) {
+        TextView view = new TextView(activity);
+        view.setText(text);
+        view.setTextSize(15);
+        view.setTypeface(null, Typeface.BOLD);
+        view.setTextColor(COLOR_TEXT);
+        view.setPadding(0, dp(18, density), 0, dp(6, density));
+        root.addView(view);
+    }
+
+    private static void addBody(Activity activity, LinearLayout root,
+                                float density, String text) {
+        TextView view = new TextView(activity);
+        view.setText(text);
+        view.setTextSize(12);
+        view.setTextColor(COLOR_MUTED);
+        view.setLineSpacing(dp(2, density), 1f);
+        view.setPadding(0, 0, 0, dp(8, density));
+        root.addView(view);
+    }
+
+    private static void addInfoCard(Activity activity, LinearLayout root, float density,
+                                    String title, String body, int accentColor) {
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14, density), dp(12, density), dp(14, density), dp(12, density));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(COLOR_CARD);
+        background.setCornerRadius(dp(10, density));
+        background.setStroke(dp(1, density), COLOR_CARD_STROKE);
+        card.setBackground(background);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(6, density);
+        card.setLayoutParams(params);
+
+        if (title != null && !title.isEmpty()) {
+            TextView titleView = new TextView(activity);
+            titleView.setText(title);
+            titleView.setTextSize(13);
+            titleView.setTypeface(null, Typeface.BOLD);
+            titleView.setTextColor(accentColor);
+            titleView.setPadding(0, 0, 0, dp(4, density));
+            card.addView(titleView);
+        }
+
+        TextView bodyView = new TextView(activity);
+        bodyView.setText(body);
+        bodyView.setTextSize(12);
+        bodyView.setTextColor(COLOR_TEXT);
+        bodyView.setLineSpacing(dp(2, density), 1f);
+        card.addView(bodyView);
+        root.addView(card);
+    }
+
+    private static void addOsCard(Activity activity, LinearLayout root, float density,
+                                  String osName, int accentColor, String[] commands) {
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14, density), dp(10, density), dp(14, density), dp(10, density));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(COLOR_CARD);
+        background.setCornerRadius(dp(10, density));
+        background.setStroke(dp(2, density), accentColor);
+        card.setBackground(background);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(8, density);
+        card.setLayoutParams(params);
+
+        TextView title = new TextView(activity);
+        title.setText(osName);
+        title.setTextSize(13);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setTextColor(accentColor);
+        title.setPadding(0, 0, 0, dp(6, density));
+        card.addView(title);
+
+        for (String command : commands) {
+            card.addView(commandRow(activity, density, command, accentColor));
+        }
+        root.addView(card);
+    }
+
+    private static void addCommandCard(Activity activity, LinearLayout root, float density,
+                                       String title, String[] commands, int accentColor) {
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14, density), dp(10, density), dp(14, density), dp(10, density));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(COLOR_CARD);
+        background.setCornerRadius(dp(10, density));
+        background.setStroke(dp(1, density), COLOR_CARD_STROKE);
+        card.setBackground(background);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(8, density);
+        card.setLayoutParams(params);
+
+        if (title != null && !title.isEmpty()) {
+            TextView titleView = new TextView(activity);
+            titleView.setText(title);
+            titleView.setTextSize(12);
+            titleView.setTypeface(null, Typeface.BOLD);
+            titleView.setTextColor(accentColor);
+            titleView.setPadding(0, 0, 0, dp(6, density));
+            card.addView(titleView);
+        }
+
+        for (String command : commands) {
+            card.addView(commandRow(activity, density, command, accentColor));
+        }
+        root.addView(card);
+    }
+
+    private static View commandRow(Activity activity, float density,
+                                   String command, int accentColor) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10, density), dp(7, density), dp(8, density), dp(7, density));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(COLOR_COMMAND_BG);
+        background.setCornerRadius(dp(6, density));
+        background.setStroke(dp(1, density), COLOR_CARD_STROKE);
+        row.setBackground(background);
+        LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rowParams.bottomMargin = dp(5, density);
+        row.setLayoutParams(rowParams);
+
+        TextView commandView = new TextView(activity);
+        commandView.setText(command);
+        commandView.setTextSize(11);
+        commandView.setTypeface(Typeface.MONOSPACE);
+        commandView.setTextColor(accentColor);
+        commandView.setTextIsSelectable(true);
+        commandView.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(commandView);
+
+        TextView copy = new TextView(activity);
+        copy.setText(R.string.guide_copy);
+        copy.setTextSize(11);
+        copy.setTypeface(null, Typeface.BOLD);
+        copy.setTextColor(COLOR_ACCENT);
+        copy.setPadding(dp(8, density), dp(4, density), dp(2, density), dp(4, density));
+        row.addView(copy);
+
+        View.OnClickListener listener = view -> copyCommand(activity, command);
+        row.setOnClickListener(listener);
+        commandView.setOnClickListener(listener);
+        copy.setOnClickListener(listener);
+        return row;
+    }
+
+    private static void copyCommand(Activity activity, String command) {
+        ClipboardManager clipboard =
+                (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard != null) {
+            clipboard.setPrimaryClip(ClipData.newPlainText("comando-acp-ssh", command));
+            Toast.makeText(activity, R.string.guide_copied, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static int dp(int value, float density) {
+        return Math.round(value * density);
+    }
+}

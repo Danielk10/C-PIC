@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cada dispositivo solo necesita leer y escribir su propio pase.
+    // No se permite listar la colección ni borrar documentos desde la app.
+    match /pro_passes/{deviceId} {
+      allow get: if true;
+      allow create, update: if request.resource.data.deviceId == deviceId
+          && request.resource.data.app == 'c_pic';
+      allow list, delete: if false;
+    }
+  }
+}

@@ -23,9 +23,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 /**
  * Punto único de acceso al agente remoto dentro del proceso.
  *
- * <p>La {@link RemoteAgentActivity} pide conexión, prompts y operaciones Git; el
- * {@link RemoteAgentService} mantiene el proceso en primer plano; y
- * {@code MainActivity} engancha su editor y proyecto para reflejar los cambios en vivo.
+ * <p>La {@link RemoteAgentActivity} configura y abre la conexión; el panel
+ * AGENTE de {@code MainActivity} envía instrucciones y muestra la
+ * transcripción. El {@link RemoteAgentService} mantiene el proceso en primer
+ * plano y {@code MainActivity} engancha su editor y proyecto para reflejar los
+ * cambios en vivo.</p>
  */
 public final class RemoteAgentRuntime {
 
