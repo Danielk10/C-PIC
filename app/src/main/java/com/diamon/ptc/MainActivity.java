@@ -828,6 +828,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public boolean onPrepareOptionsMenu(android.view.Menu menu) {
+        updateProMenuItem(menu);
         MenuItem privacyItem = menu.findItem(R.id.action_privacy_options);
         if (privacyItem != null) {
             privacyItem.setVisible(ConsentManager.isPrivacyOptionsRequired());
