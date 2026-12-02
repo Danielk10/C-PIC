@@ -163,6 +163,10 @@ public final class RemoteGuideDialog {
         closeBottom.setTextColor(COLOR_ACCENT);
         closeBottom.setMinHeight(dp(48, density));
         closeBottom.setCornerRadius(dp(10, density));
+        closeBottom.setStrokeWidth(Math.max(1, dp(1, density)));
+        closeBottom.setStrokeColor(android.content.res.ColorStateList.valueOf(COLOR_ACCENT));
+        closeBottom.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(COLOR_CARD));
         LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);

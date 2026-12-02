@@ -252,6 +252,10 @@ public final class ProAccessDialog {
         cancelButton.setTextColor(COLOR_TEXT_SECONDARY);
         cancelButton.setMinHeight(dp(48, density));
         cancelButton.setCornerRadius(dp(10, density));
+        cancelButton.setStrokeWidth(Math.max(1, dp(1, density)));
+        cancelButton.setStrokeColor(android.content.res.ColorStateList.valueOf(COLOR_CARD_STROKE));
+        cancelButton.setBackgroundTintList(
+                android.content.res.ColorStateList.valueOf(COLOR_CARD));
         LinearLayout.LayoutParams cancelParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
