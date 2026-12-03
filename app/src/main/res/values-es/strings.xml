@@ -387,7 +387,6 @@
     <string name="guide_step_work_body">• Escribe la instrucción en el panel AGENTE y pulsa Enviar.\n• Aprueba los permisos que solicite el agente.\n• Al compilar o ensamblar, el log se envía a cpic_build_output.txt para que el agente vea los errores.\n• Los cambios se sincronizan en ambos sentidos entre el editor y la carpeta remota.</string>
     <string name="guide_tip_title">Red local, Tailscale o VPS</string>
     <string name="guide_tip_body">En la misma Wi-Fi usa la IP local del equipo (por ejemplo 192.168.1.50). Fuera de casa usa Tailscale/ZeroTier o la IP pública de tu VPS. No necesitas abrir puertos en el router para la red local.</string>
-    <string name="guide_free_note">Esta guía es gratuita. El agente CLI remoto requiere Pro.</string>
     <string name="guide_close">Cerrar</string>
     <string name="github_hint_name">Tu nombre o usuario de GitHub</string>
     <string name="github_label_email">Correo</string>

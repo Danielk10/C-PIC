@@ -188,14 +188,6 @@ public final class RemoteGuideDialog {
                 activity.getString(R.string.guide_tip_title),
                 activity.getString(R.string.guide_tip_body), COLOR_TIP);
 
-        TextView freeNote = new TextView(activity);
-        freeNote.setText(R.string.guide_free_note);
-        freeNote.setTextSize(12);
-        freeNote.setTextColor(COLOR_MUTED);
-        freeNote.setGravity(Gravity.CENTER);
-        freeNote.setPadding(0, dp(10, density), 0, dp(6, density));
-        root.addView(freeNote);
-
         com.google.android.material.button.MaterialButton closeBottom =
                 new com.google.android.material.button.MaterialButton(activity);
         closeBottom.setText(R.string.guide_close);

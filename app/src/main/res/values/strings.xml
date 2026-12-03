@@ -387,7 +387,6 @@
     <string name="guide_step_work_body">• Write the instruction in the AGENT panel and tap Send.\n• Approve the permissions the agent requests.\n• When you compile or assemble, the log is sent to cpic_build_output.txt so the agent can inspect errors.\n• Changes sync both ways between the editor and the remote folder.</string>
     <string name="guide_tip_title">Local network, Tailscale or VPS</string>
     <string name="guide_tip_body">On the same Wi-Fi use the computer local IP (for example 192.168.1.50). Outside your home use Tailscale/ZeroTier or your VPS public IP. You do not need router port forwarding on the local network.</string>
-    <string name="guide_free_note">This guide is free. The remote CLI agent requires Pro.</string>
     <string name="guide_close">Close</string>
     <string name="github_hint_name">Your name or GitHub user</string>
     <string name="github_label_email">Email</string>
