@@ -106,7 +106,7 @@ La app debe:
 | `RemoteAgentRuntime` | Singleton de estado, transcripción, `ProjectBridge` bidireccional con `MainActivity`, log de compilación (`cpic_build_output.txt`) y enlace con el editor. |
 | `RemoteAgentService` | Foreground Service, notificación, acciones Sincronizar/Desconectar. |
 | `RemoteAgentActivity` | Ventana de configuración: perfiles, credenciales cifradas, estado y conexión SSH/ACP. El chat vive en la pestaña AGENTE de `MainActivity`. |
-| `RemoteGuideDialog` | Guía gratuita ACP/SSH con secciones Linux, Windows y macOS y comandos copiables. |
+| `RemoteGuideDialog` | Guía gratuita ACP/SSH con secciones Linux, Windows y macOS, tarjetas por agente CLI y sección de clave SSH con importación al móvil. |
 | `GitHubAccountStore` | Sesión de Git y GitHub (`cpic_github_account` + token cifrado `github-standalone-token` en `SecureStore`). |
 | `GitHubApiClient` | Cliente REST ligero (`api.github.com`) para verificar token, obtener usuario/correo, listar y crear repositorios. |
 | `GitHubClientActivity` | Pantalla GitHub/Git independiente de SSH para operar sobre el proyecto local de C-PIC. |
@@ -193,6 +193,20 @@ Además:
   `filesDir/github-projects/<proyecto>/`.
 - El token de GitHub se usa solo para autenticación API/HTTPS y se guarda cifrado.
 - La URL de creación del token usa la descripción **C PIC Compiler** y los permisos `repo` + `user:email`.
+- La guía ACP/SSH usa nombres de CLI (Claude Code CLI, Codex CLI, Gemini CLI,
+  OpenCode y Antigravity CLI), muestra una tarjeta con instalación e inicio de
+  sesión por agente y añade los pasos para generar la clave SSH, copiar la
+  clave pública, probarla e importar la privada en el móvil.
+- Al crear un repositorio se clona de inmediato en el proyecto local. El
+  `.gitignore` generado es propio de C y ensamblador (objetos, mapas, listados,
+  hexadecimales y binarios), sin reglas de Java ni Android.
+- La ventana de ramas muestra un selector con las ramas locales, un campo de
+  nombre y el botón **Crear rama** al lado; la rama nueva queda seleccionada y
+  el botón principal solo cambia de rama.
+- El token guardado sigue visible enmascarado tras cerrar sesión y se reutiliza
+  al reconectar; un texto nuevo sin asteriscos lo reemplaza.
+- Los commits usan el nombre y correo de la cuenta de GitHub como autor y
+  committer, nunca `root`.
 - `SecureStore` usa el alias `cpic_remote_secrets_v2`, IV manual, `setRandomizedEncryptionRequired(false)`, AES-128 de respaldo y reintento tras invalidar la clave; corrige el error “Could not encrypt the credentials”.
 - La ventana **Git/GitHub** está separada de la configuración ACP/SSH; esta última solo gestiona perfiles y conexión.
 - Para SSH se reutiliza la clave del perfil y la misma política de huellas.
@@ -342,19 +356,31 @@ dedicado al protocolo.
 - [x] Token HTTPS cifrado en `SecureStore`.
 - [x] SSH Git con la misma clave y política de huellas.
 - [x] Confirmación antes de reemplazar el espejo al clonar.
-- [x] Creación de repositorios con README automático, plantilla `.gitignore`
-      y licencia elegida (MIT, Apache 2.0, GPL 3.0) mediante la API de GitHub.
+- [x] Creación de repositorios con README automático, `.gitignore` propio de
+      C/ASM y licencia elegida (MIT, Apache 2.0, GPL 3.0) mediante la API de
+      GitHub. El repositorio se clona automáticamente al crearlo.
+- [x] Ventana de ramas con selector de ramas locales, campo de nombre y botón
+      **Crear rama** al lado; la rama creada aparece seleccionada y el botón
+      principal solo cambia de rama.
+- [x] Commits con el nombre y correo de la cuenta como autor y committer, sin
+      `root` como verificador.
 - [x] Ventana Git/GitHub revisada: etiquetas claras, botones Material visibles
       y token/correo/usuario bloqueados al conectar. El token se muestra con
-      asteriscos y solo se puede cambiar después de cerrar la sesión. El cierre
-      visible queda en el botón inferior, sin flecha redundante en la barra.
+      asteriscos también tras cerrar sesión y solo se reemplaza al escribir uno
+      nuevo. El cierre visible queda en el botón inferior, sin flecha redundante
+      en la barra.
 - [x] Al cerrar sesión de GitHub se conservan el correo, el usuario y el token
-      cifrado; los campos quedan editables y se puede reconectar sin volver a
-      escribirlos. Los botones Git permanecen activos y avisan si falta la sesión.
+      cifrado; el token sigue visible enmascarado, los campos quedan editables y
+      se puede reconectar sin volver a escribirlo. Los botones Git permanecen
+      activos y avisan si falta la sesión.
 - [x] Registro de GitHub con botón **Limpiar** y copia al portapapeles al
       mantener pulsado el texto.
 - [x] Guía ACP/SSH con un solo cierre visible al final; se quitó el “Cerrar”
       duplicado de la cabecera superior.
+- [x] Guía ACP/SSH con tarjetas por agente CLI (Claude Code CLI, Codex CLI,
+      Gemini CLI, OpenCode y Antigravity CLI), comandos de instalación e inicio
+      de sesión y sección de clave SSH para generar, copiar, probar e importar
+      la clave privada en el móvil.
 - [x] Ventana ACP/SSH sin ambigüedad: con contraseña solo aparece la casilla de
       contraseña; con clave privada solo aparecen la importación de la clave y
       la frase opcional, con una ayuda breve para cada modo.

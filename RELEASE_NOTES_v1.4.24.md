@@ -1,6 +1,6 @@
 # C PIC Compiler v1.4.24 (versionCode 44) — Agente remoto SSH + ACP + Git
 
-Fecha / Date: 1 de diciembre de 2026 / December 1, 2026
+Fecha / Date: 3 de diciembre de 2026 / December 3, 2026
 
 ## Español
 
@@ -16,8 +16,12 @@ vivo, resolución de conflictos y un cliente Git real embebido con JGit.
 - **Agentes CLI por ACP v1**: Claude Code CLI (`claude-agent-acp`), Codex CLI
   (`codex-acp`), Gemini CLI (`gemini --acp`), **Antigravity CLI** (`agy acp`),
   **OpenCode** (`opencode acp`) y comando personalizado.
-- **Guía ACP/SSH**: el botón Cerrar queda solo al final de la guía; se quitó el
-  cierre duplicado de la cabecera superior.
+- **Guía ACP/SSH**: el botón Cerrar queda solo al final de la guía y se quitó
+  el cierre duplicado de la cabecera. Incluye una tarjeta por agente CLI
+  (Claude Code CLI, Codex CLI, Gemini CLI, OpenCode y Antigravity CLI) con los
+  comandos de instalación e inicio de sesión, y una sección de clave SSH para
+  generarla, copiar la clave pública, probarla e importar la clave privada en
+  el móvil con passphrase opcional.
 - **Editor y proyecto en vivo**: al conectar SSH se crea la carpeta elegida en
   la PC y se sube el proyecto de la app si el destino está vacío; las ediciones
   del editor y los archivos creados por el agente se sincronizan en ambos
@@ -25,14 +29,21 @@ vivo, resolución de conflictos y un cliente Git real embebido con JGit.
 - **Ventana Git y GitHub**: pantalla propia, sin necesidad de SSH, para iniciar
   sesión con token personal, listar/crear repositorios y ejecutar `init`,
   `clone`, `commit`, `push`, `pull` y cambio de ramas con JGit sobre el proyecto
-  de la app. Al crear un repositorio se añaden README, `.gitignore` y licencia
-  (MIT, Apache 2.0 o GPL 3.0).
+  de la app. Al crear un repositorio se clona automáticamente en el proyecto
+  local, se añade el README, la licencia elegida y un `.gitignore` propio para
+  C y ensamblador (sin reglas de Java ni Android).
+- **Ramas claras**: la ventana de ramas muestra un selector con las ramas
+  locales, un campo para el nombre y el botón **Crear rama** al lado. Al crearla
+  aparece seleccionada en el selector; el botón principal solo cambia de rama.
+- **Commits con identidad del usuario**: el autor y el committer se guardan con
+  el nombre y correo de la cuenta de GitHub, nunca con `root`.
 - **Cuenta protegida**: al conectar, el token, el correo y el usuario quedan
-  bloqueados. El token se muestra con asteriscos y solo se puede cambiar tras
-  cerrar la sesión. El cierre visible queda en el botón inferior de la ventana.
+  bloqueados. El token se muestra siempre enmascarado con asteriscos, también
+  después de cerrar sesión, y solo se reemplaza si el usuario escribe uno nuevo.
+  El cierre visible queda en el botón inferior de la ventana.
 - **Cerrar sesión conserva los datos**: el correo, el usuario y el token cifrado
-  siguen guardados y editables; al reconectar se reutiliza el token si el campo
-  se deja vacío.
+  siguen guardados; el token enmascarado permanece visible y se reutiliza al
+  reconectar sin volver a escribirlo.
 - **Registro de GitHub**: botón **Limpiar** con el mismo estilo de texto que el
   log principal y copia del registro al portapapeles manteniendo pulsado el
   texto.
@@ -103,21 +114,34 @@ resolution, and a real embedded Git client based on JGit.
 - **CLI agents over ACP v1**: Claude Code CLI (`claude-agent-acp`), Codex CLI
   (`codex-acp`), Gemini CLI (`gemini --acp`), **Antigravity CLI** (`agy acp`),
   **OpenCode** (`opencode acp`), and a custom command.
-- **ACP/SSH guide**: the Close button now appears only at the end of the guide;
-  the duplicate header close was removed.
+- **ACP/SSH guide**: the Close button now appears only at the end of the guide,
+  and the duplicate header close was removed. It includes one card per CLI
+  agent (Claude Code CLI, Codex CLI, Gemini CLI, OpenCode, and Antigravity CLI)
+  with install and sign-in commands, plus an SSH key section to generate it,
+  copy the public key, test it, and import the private key on the phone with an
+  optional passphrase.
 - **Live editor and project sync**: connecting over SSH creates the chosen PC
   folder and uploads the app project when empty; editor changes and files
   created by the agent sync both ways.
 - **Git and GitHub screen**: a dedicated screen, no SSH session required, to
   sign in with a personal token, browse/create repositories, and run `init`,
   `clone`, `commit`, `push`, `pull`, and branch checkout with JGit on the app
-  project. New repositories include a README, `.gitignore`, and a license
-  (MIT, Apache 2.0, or GPL 3.0).
+  project. Creating a repository now clones it automatically into the local
+  project and adds the README, chosen license, and a C/ASM `.gitignore` without
+  Java or Android rules.
+- **Clear branch handling**: the branch window shows a spinner with local
+  branches, a name field, and the **Create branch** button beside it. A new
+  branch is selected in the spinner after creation; the main button only
+  switches branches.
+- **Commits use your identity**: both author and committer are set to the
+  GitHub account name and email, never `root`.
 - **Protected account**: once connected, the token, email, and user fields are
-  locked. The token is shown with asterisks and can only be changed after
-  signing out. The visible close control stays at the bottom of the screen.
+  locked. The token is always shown masked with asterisks, including after
+  signing out, and is only replaced when the user types a new one. The visible
+  close control stays at the bottom of the screen.
 - **Signing out keeps your data**: email, user, and the encrypted token remain
-  saved and editable; the stored token is reused if the field is left empty.
+  saved; the masked token stays visible and is reused when reconnecting without
+  typing it again.
 - **GitHub log**: a **Clear** button styled like the main log's text button,
   plus long-press copy of the log to the clipboard.
 - **Unambiguous ACP/SSH form**: password mode shows only the password field;

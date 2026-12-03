@@ -59,20 +59,41 @@ public final class RemoteGuideDialog {
             "ipconfig getifaddr en0"
     };
 
-    private static final String[] AGENT_INSTALL_COMMANDS = {
+    private static final String[] CLAUDE_COMMANDS = {
             "npm install -g @agentclientprotocol/claude-agent-acp",
-            "npm install -g @agentclientprotocol/codex-acp",
-            "npm install -g @google/gemini-cli",
-            "curl -fsSL https://opencode.ai/install | bash",
-            "curl -fsSL https://antigravity.google/cli/install.sh | bash"
+            "claude"
     };
 
-    private static final String[] AGENT_LOGIN_COMMANDS = {
-            "claude",
-            "codex",
-            "gemini",
-            "opencode auth login",
+    private static final String[] CODEX_COMMANDS = {
+            "npm install -g @agentclientprotocol/codex-acp",
+            "codex"
+    };
+
+    private static final String[] GEMINI_COMMANDS = {
+            "npm install -g @google/gemini-cli",
+            "gemini"
+    };
+
+    private static final String[] ANTIGRAVITY_COMMANDS = {
+            "curl -fsSL https://antigravity.google/cli/install.sh | bash",
             "agy acp --login"
+    };
+
+    private static final String[] OPENCODE_COMMANDS = {
+            "curl -fsSL https://opencode.ai/install | bash",
+            "opencode auth login"
+    };
+
+    private static final String[] SSH_KEY_GENERATE_COMMANDS = {
+            "ssh-keygen -t ed25519 -C \"c-pic\""
+    };
+
+    private static final String[] SSH_KEY_COPY_COMMANDS = {
+            "ssh-copy-id usuario@host"
+    };
+
+    private static final String[] SSH_KEY_TEST_COMMANDS = {
+            "ssh -i ~/.ssh/id_ed25519 usuario@host"
     };
 
     private RemoteGuideDialog() {
@@ -128,11 +149,32 @@ public final class RemoteGuideDialog {
 
         addSectionTitle(activity, root, density, activity.getString(R.string.guide_step_agent));
         addBody(activity, root, density, activity.getString(R.string.guide_step_agent_body));
-        addCommandCard(activity, root, density, activity.getString(R.string.guide_agent_install),
-                AGENT_INSTALL_COMMANDS, COLOR_ACCENT);
-        addCommandCard(activity, root, density, activity.getString(R.string.guide_agent_login),
-                AGENT_LOGIN_COMMANDS, COLOR_LINUX);
+        addCommandCard(activity, root, density,
+                activity.getString(R.string.remote_agent_claude), CLAUDE_COMMANDS, COLOR_ACCENT);
+        addCommandCard(activity, root, density,
+                activity.getString(R.string.remote_agent_codex), CODEX_COMMANDS, COLOR_ACCENT);
+        addCommandCard(activity, root, density,
+                activity.getString(R.string.remote_agent_gemini), GEMINI_COMMANDS, COLOR_ACCENT);
+        addCommandCard(activity, root, density,
+                activity.getString(R.string.remote_agent_opencode), OPENCODE_COMMANDS, COLOR_ACCENT);
+        addCommandCard(activity, root, density,
+                activity.getString(R.string.remote_agent_antigravity), ANTIGRAVITY_COMMANDS, COLOR_ACCENT);
         addBody(activity, root, density, activity.getString(R.string.guide_agent_note));
+
+        addSectionTitle(activity, root, density, activity.getString(R.string.guide_step_key));
+        addBody(activity, root, density, activity.getString(R.string.guide_step_key_body));
+        addCommandCard(activity, root, density,
+                activity.getString(R.string.guide_key_generate), SSH_KEY_GENERATE_COMMANDS, COLOR_ACCENT);
+        addCommandCard(activity, root, density,
+                activity.getString(R.string.guide_key_copy), SSH_KEY_COPY_COMMANDS, COLOR_LINUX);
+        addCommandCard(activity, root, density,
+                activity.getString(R.string.guide_key_test), SSH_KEY_TEST_COMMANDS, COLOR_MACOS);
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_key_windows_title),
+                activity.getString(R.string.guide_key_windows_body), COLOR_WINDOWS);
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_key_import_title),
+                activity.getString(R.string.guide_key_import_body), COLOR_TIP);
 
         addSectionTitle(activity, root, density, activity.getString(R.string.guide_step_connect));
         addInfoCard(activity, root, density, null,

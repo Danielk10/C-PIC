@@ -21,6 +21,7 @@ import org.eclipse.jgit.api.errors.JGitInternalException;
 import org.eclipse.jgit.api.errors.NoHeadException;
 import org.eclipse.jgit.errors.TransportException;
 import org.eclipse.jgit.lib.BranchTrackingStatus;
+import org.eclipse.jgit.lib.PersonIdent;
 import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.revwalk.RevCommit;
@@ -182,12 +183,17 @@ public final class JGitEngine implements GitEngine {
             if (git.status().call().isClean()) {
                 return new Result(false, "No hay cambios para confirmar", null);
             }
+            String cleanName = authorName == null || authorName.trim().isEmpty()
+                    ? "C-PIC"
+                    : authorName.trim();
+            String cleanEmail = authorEmail == null || authorEmail.trim().isEmpty()
+                    ? "cpic@localhost"
+                    : authorEmail.trim();
+            PersonIdent identity = new PersonIdent(cleanName, cleanEmail);
             git.commit()
                     .setMessage(message.trim())
-                    .setAuthor(authorName == null || authorName.isEmpty() ? "C-PIC" : authorName,
-                            authorEmail == null || authorEmail.isEmpty()
-                                    ? "cpic@localhost"
-                                    : authorEmail)
+                    .setAuthor(identity)
+                    .setCommitter(identity)
                     .call();
             return new Result(true, "Commit creado", null);
         } catch (IOException | GitAPIException error) {

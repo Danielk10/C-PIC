@@ -1,5 +1,7 @@
 package com.diamon.ptc.remote;
 
+import android.util.Base64;
+
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -125,8 +127,8 @@ public final class GitHubApiClient {
      * {@code .gitignore} y licencia. GitHub genera esos archivos en el primer
      * commit cuando {@code auto_init} está activo.
      *
-     * @param gitignoreTemplate plantilla de GitHub, por ejemplo {@code Android},
-     *                          {@code C} o {@code Java}; {@code null} para omitirla.
+     * @param gitignoreTemplate plantilla de GitHub, por ejemplo {@code C};
+     *                          {@code null} para omitirla.
      * @param licenseTemplate   clave de licencia de GitHub, por ejemplo
      *                          {@code mit}, {@code apache-2.0} o {@code gpl-3.0}.
      */
@@ -164,6 +166,33 @@ public final class GitHubApiClient {
 
     private static boolean isBlank(String value) {
         return value == null || value.trim().isEmpty();
+    }
+
+    /**
+     * Crea o actualiza un archivo de texto en el repositorio mediante la API
+     * de contenidos. Se usa para añadir un {@code .gitignore} propio de C/ASM
+     * cuando GitHub no ofrece una plantilla combinada.
+     */
+    public static void createFile(String token, String fullName, String path,
+                                  String content, String branch, String message)
+            throws ApiException {
+        String cleanToken = requireToken(token);
+        if (isBlank(fullName) || isBlank(path)) {
+            throw new ApiException(-1, "Faltan datos del archivo");
+        }
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("message", isBlank(message) ? "Add " + path : message.trim());
+            payload.put("content", Base64.encodeToString(
+                    content.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP));
+            if (!isBlank(branch)) {
+                payload.put("branch", branch.trim());
+            }
+            request("PUT", "/repos/" + fullName.trim() + "/contents/" + path.trim(),
+                    cleanToken, payload.toString());
+        } catch (JSONException error) {
+            throw new ApiException("No se pudo preparar el archivo", error);
+        }
     }
 
     private static String fetchPrimaryEmail(String token) {
