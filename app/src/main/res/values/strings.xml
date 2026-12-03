@@ -239,6 +239,7 @@
     <string name="remote_send">Send</string>
     <string name="remote_cancel">Cancel</string>
     <string name="remote_hint_prompt">Instruction for the agent…</string>
+    <string name="github_git_help">Init Git creates the local repository from the app project. Clone brings a GitHub repository.</string>
     <string name="remote_git_idle">Git: no repository</string>
     <string name="remote_hint_git_url">Repository URL</string>
     <string name="remote_hint_git_token">GitHub token</string>
@@ -246,7 +247,7 @@
     <string name="remote_hint_git_email">Commit author email</string>
     <string name="remote_hint_commit_message">Commit message</string>
     <string name="remote_git_status">Status</string>
-    <string name="remote_git_init">Init</string>
+    <string name="remote_git_init">Init Git</string>
     <string name="remote_git_clone">Clone</string>
     <string name="remote_git_clone_confirm">Cloning replaces the app\'s local copy of the project with the repository content. Continue?</string>
     <string name="remote_git_commit">Commit</string>

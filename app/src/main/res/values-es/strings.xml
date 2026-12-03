@@ -239,6 +239,7 @@
     <string name="remote_send">Enviar</string>
     <string name="remote_cancel">Cancelar</string>
     <string name="remote_hint_prompt">Instrucción para el agente…</string>
+    <string name="github_git_help">Iniciar Git crea el repositorio local con el proyecto de la app. Clonar trae un repositorio de GitHub.</string>
     <string name="remote_git_idle">Git: sin repositorio</string>
     <string name="remote_hint_git_url">URL del repositorio</string>
     <string name="remote_hint_git_token">Token de GitHub</string>
@@ -246,7 +247,7 @@
     <string name="remote_hint_git_email">Correo del autor de commits</string>
     <string name="remote_hint_commit_message">Mensaje del commit</string>
     <string name="remote_git_status">Estado</string>
-    <string name="remote_git_init">Iniciar</string>
+    <string name="remote_git_init">Iniciar Git</string>
     <string name="remote_git_clone">Clonar</string>
     <string name="remote_git_clone_confirm">Clonar reemplaza la copia local de la app con el contenido del repositorio. ¿Deseas continuar?</string>
     <string name="remote_git_commit">Commit</string>
