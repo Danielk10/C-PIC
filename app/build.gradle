@@ -89,6 +89,7 @@ android {
     buildFeatures {
         resValues true
         viewBinding = true
+        buildConfig = true
     }
 
     packaging {

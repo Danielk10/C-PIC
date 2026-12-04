@@ -299,6 +299,7 @@
     <string name="remote_error_key_too_large">The key is too large</string>
     <string name="remote_error_key_format">The file does not look like a PEM/OpenSSH private key</string>
     <string name="remote_error_key_read">Could not read the key</string>
+    <string name="remote_error_service_start">Could not start the remote agent service</string>
     <string name="remote_reconnect_agent">Connect agent</string>
     <string name="remote_open_github_client">Open Git and GitHub</string>
 

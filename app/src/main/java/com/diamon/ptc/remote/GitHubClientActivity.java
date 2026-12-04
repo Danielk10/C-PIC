@@ -6,8 +6,10 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Looper;
 import android.text.InputType;
 import android.text.TextUtils;
+import android.util.Log;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
@@ -31,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Ventana Git y GitHub del proyecto.
@@ -42,6 +45,8 @@ import java.util.concurrent.Executors;
  * proyecto local de C-PIC. No necesita una sesión SSH activa.
  */
 public final class GitHubClientActivity extends AppCompatActivity {
+
+    private static final String TAG = "GitHubClientActivity";
 
     private static final String GITHUB_TOKEN_CREATE_URL =
             "https://github.com/settings/tokens/new?scopes=repo,user:email&description=C%20PIC%20Compiler";
@@ -112,7 +117,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
 
         accountStore = new GitHubAccountStore(this);
         secureStore = new SecureStore(this);
-        gitEngine = new JGitEngine(this, null, secureStore, new HostKeyStore(this));
+        gitEngine = new JGitEngine(null, secureStore, new HostKeyStore(this));
 
         account = accountStore.load();
         populateAccountUi();
@@ -130,6 +135,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
     protected void onDestroy() {
         worker.shutdownNow();
         super.onDestroy();
+        binding = null;
     }
 
     private void populateAccountUi() {
@@ -318,7 +324,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
 
         final String tokenToVerify = effectiveToken.trim();
         appendLog(getString(R.string.github_verifying_account));
-        worker.execute(() -> {
+        submitWorker(() -> {
             try {
                 GitHubApiClient.UserProfile user = GitHubApiClient.fetchUser(tokenToVerify);
                 accountStore.saveToken(tokenToVerify);
@@ -332,7 +338,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
                 }
                 accountStore.save(account);
                 List<GitHubApiClient.RepoInfo> repos = GitHubApiClient.listRepositories(tokenToVerify);
-                runOnUiThread(() -> {
+                runOnUi(() -> {
                     populateAccountUi();
                     updateRepoSpinner(repos);
                     updateGitAvailability();
@@ -341,9 +347,9 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     toast(getString(R.string.github_profile_connected));
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> {
-                    appendLog("⚠ " + error.getMessage());
-                    toast(error.getMessage());
+                runOnUi(() -> {
+                    appendLog("⚠ " + describe(error));
+                    toast(describe(error));
                 });
             }
         });
@@ -353,7 +359,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(GITHUB_TOKEN_CREATE_URL)));
         } catch (Exception error) {
-            toast(error.getMessage());
+            toast(describe(error));
         }
     }
 
@@ -381,15 +387,15 @@ public final class GitHubClientActivity extends AppCompatActivity {
             }
             return;
         }
-        worker.execute(() -> {
+        submitWorker(() -> {
             try {
                 List<GitHubApiClient.RepoInfo> repos = GitHubApiClient.listRepositories(token);
-                runOnUiThread(() -> {
+                runOnUi(() -> {
                     updateRepoSpinner(repos);
                     appendLog(getString(R.string.github_repos_loaded, repos.size()));
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> appendLog("⚠ " + error.getMessage()));
+                runOnUi(() -> appendLog("⚠ " + describe(error)));
             }
         });
     }
@@ -488,7 +494,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     String gitignore = gitignoreKeys[gitignoreSpinner.getSelectedItemPosition()];
                     boolean localGitignore = "C-ASM".equals(gitignore);
                     String projectName = RemoteAgentRuntime.get().activeAppProjectName();
-                    worker.execute(() -> {
+                    submitWorker(() -> {
                         try {
                             GitHubApiClient.RepoInfo created = GitHubApiClient.createRepository(
                                     token, name, desc, isPrivate, autoInit, null, license);
@@ -515,7 +521,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
                                     "Initial commit: " + projectName,
                                     identity[0], identity[1]);
                             if (!commit.success) {
-                                runOnUiThread(() -> appendLog(commit.message));
+                                runOnUi(() -> appendLog(commit.message));
                             }
                             GitEngine.Result push = gitEngine.push(dir);
                             if (!push.success) {
@@ -531,7 +537,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
                                 // refrescar después sin repetir la operación.
                             }
                             final List<GitHubApiClient.RepoInfo> finalRepos = repos;
-                            runOnUiThread(() -> {
+                            runOnUi(() -> {
                                 if (finalRepos != null) {
                                     updateRepoSpinner(finalRepos);
                                 }
@@ -546,9 +552,9 @@ public final class GitHubClientActivity extends AppCompatActivity {
                                         ProjectStore.listSourceFiles(dir).size()));
                             });
                         } catch (Exception error) {
-                            runOnUiThread(() -> {
-                                appendLog("⚠ " + error.getMessage());
-                                toast(error.getMessage());
+                            runOnUi(() -> {
+                                appendLog("⚠ " + describe(error));
+                                toast(describe(error));
                             });
                         }
                     });
@@ -633,12 +639,12 @@ public final class GitHubClientActivity extends AppCompatActivity {
             return;
         }
         File dir = activeGitDirectory();
-        worker.execute(() -> {
+        submitWorker(() -> {
             try {
                 GitStatus status = gitEngine.status(dir);
-                runOnUiThread(() -> binding.textGitStatus.setText(status.summary()));
+                runOnUi(() -> binding.textGitStatus.setText(status.summary()));
             } catch (Exception error) {
-                runOnUiThread(() -> appendLog("⚠ " + error.getMessage()));
+                runOnUi(() -> appendLog("⚠ " + describe(error)));
             }
         });
     }
@@ -665,7 +671,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
         File dir = activeGitDirectory();
         account.repoUrl = url;
         accountStore.save(account);
-        worker.execute(() -> {
+        submitWorker(() -> {
             try {
                 deleteRecursively(dir);
                 if (!dir.exists() && !dir.mkdirs()) {
@@ -674,14 +680,14 @@ public final class GitHubClientActivity extends AppCompatActivity {
                 GitEngine.Result result = gitEngine.cloneRepository(url, dir, token);
                 int imported = RemoteAgentRuntime.get().importDirectoryToAppProject(dir);
                 GitStatus status = gitEngine.status(dir);
-                runOnUiThread(() -> {
+                runOnUi(() -> {
                     binding.textGitStatus.setText(status.summary());
                     appendLog(result.message + " (" + imported + " archivos en editor)");
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> {
-                    appendLog("⚠ " + error.getMessage());
-                    toast(error.getMessage());
+                runOnUi(() -> {
+                    appendLog("⚠ " + describe(error));
+                    toast(describe(error));
                 });
             }
         });
@@ -717,30 +723,30 @@ public final class GitHubClientActivity extends AppCompatActivity {
         final String commitEmail = authorEmail;
 
         File dir = activeGitDirectory();
-        worker.execute(() -> {
+        String url = binding.editRepoUrl.getText().toString().trim();
+        submitWorker(() -> {
             try {
                 if (!gitEngine.isRepository(dir)) {
                     gitEngine.init(dir);
                 }
                 RemoteAgentRuntime.get().exportAppProjectToDirectory(dir);
-                String url = binding.editRepoUrl.getText().toString().trim();
                 if (!url.isEmpty()) {
                     gitEngine.setRemoteUrl(dir, "origin", url);
                 }
                 GitEngine.Result staged = gitEngine.stageAll(dir);
                 if (!staged.success) {
-                    runOnUiThread(() -> appendLog(staged.message));
+                    runOnUi(() -> appendLog(staged.message));
                     return;
                 }
                 GitEngine.Result commit = gitEngine.commit(dir, message, commitName, commitEmail);
                 GitStatus status = gitEngine.status(dir);
-                runOnUiThread(() -> {
+                runOnUi(() -> {
                     binding.editCommitMessage.setText("");
                     binding.textGitStatus.setText(status.summary());
                     appendLog(commit.message);
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> appendLog("⚠ " + error.getMessage()));
+                runOnUi(() -> appendLog("⚠ " + describe(error)));
             }
         });
     }
@@ -751,7 +757,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
         }
         File dir = activeGitDirectory();
         String url = binding.editRepoUrl.getText().toString().trim();
-        worker.execute(() -> {
+        submitWorker(() -> {
             try {
                 if (!gitEngine.isRepository(dir)) {
                     throw new GitEngine.GitException(getString(R.string.github_init_first), null);
@@ -761,14 +767,14 @@ public final class GitHubClientActivity extends AppCompatActivity {
                 }
                 GitEngine.Result result = gitEngine.push(dir);
                 GitStatus status = gitEngine.status(dir);
-                runOnUiThread(() -> {
+                runOnUi(() -> {
                     binding.textGitStatus.setText(status.summary());
                     appendLog(result.message);
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> {
-                    appendLog("⚠ " + error.getMessage());
-                    toast(error.getMessage());
+                runOnUi(() -> {
+                    appendLog("⚠ " + describe(error));
+                    toast(describe(error));
                 });
             }
         });
@@ -780,7 +786,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
         }
         File dir = activeGitDirectory();
         String url = binding.editRepoUrl.getText().toString().trim();
-        worker.execute(() -> {
+        submitWorker(() -> {
             try {
                 if (!gitEngine.isRepository(dir)) {
                     throw new GitEngine.GitException(getString(R.string.github_init_first), null);
@@ -791,7 +797,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
                 GitEngine.Result result = gitEngine.pull(dir);
                 int imported = RemoteAgentRuntime.get().importDirectoryToAppProject(dir);
                 GitStatus status = gitEngine.status(dir);
-                runOnUiThread(() -> {
+                runOnUi(() -> {
                     binding.textGitStatus.setText(status.summary());
                     appendLog(result.message + " (" + imported + " archivos sincronizados)");
                     if (result.conflicts != null && !result.conflicts.isEmpty()) {
@@ -799,9 +805,9 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     }
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> {
-                    appendLog("⚠ " + error.getMessage());
-                    toast(error.getMessage());
+                runOnUi(() -> {
+                    appendLog("⚠ " + describe(error));
+                    toast(describe(error));
                 });
             }
         });
@@ -812,15 +818,15 @@ public final class GitHubClientActivity extends AppCompatActivity {
             return;
         }
         File dir = activeGitDirectory();
-        worker.execute(() -> {
+        submitWorker(() -> {
             try {
                 if (!gitEngine.isRepository(dir)) {
-                    runOnUiThread(() -> toast(getString(R.string.github_init_first)));
+                    runOnUi(() -> toast(getString(R.string.github_init_first)));
                     return;
                 }
                 List<String> branches = gitEngine.branches(dir);
                 String current = gitEngine.currentBranch(dir);
-                runOnUiThread(() -> {
+                runOnUi(() -> {
                     int density = (int) getResources().getDisplayMetrics().density;
                     int pad = 16 * density;
 
@@ -886,14 +892,14 @@ public final class GitHubClientActivity extends AppCompatActivity {
                             return;
                         }
                         createButton.setEnabled(false);
-                        worker.execute(() -> {
+                        submitWorker(() -> {
                             try {
                                 GitEngine.Result result = gitEngine.checkout(dir, target, true);
                                 int imported =
                                         RemoteAgentRuntime.get().importDirectoryToAppProject(dir);
                                 List<String> updated = gitEngine.branches(dir);
                                 GitStatus status = gitEngine.status(dir);
-                                runOnUiThread(() -> {
+                                runOnUi(() -> {
                                     updateBranchSpinner(branchSpinner, updated, target);
                                     binding.textGitStatus.setText(status.summary());
                                     appendLog(result.message + " (" + imported + " archivos)");
@@ -901,9 +907,9 @@ public final class GitHubClientActivity extends AppCompatActivity {
                                     createButton.setEnabled(true);
                                 });
                             } catch (Exception error) {
-                                runOnUiThread(() -> {
-                                    appendLog("⚠ " + error.getMessage());
-                                    toast(error.getMessage());
+                                runOnUi(() -> {
+                                    appendLog("⚠ " + describe(error));
+                                    toast(describe(error));
                                     createButton.setEnabled(true);
                                 });
                             }
@@ -913,7 +919,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     dialog.show();
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> appendLog("⚠ " + error.getMessage()));
+                runOnUi(() -> appendLog("⚠ " + describe(error)));
             }
         });
     }
@@ -930,17 +936,17 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void checkoutBranch(File dir, String branch, boolean create) {
-        worker.execute(() -> {
+        submitWorker(() -> {
             try {
                 GitEngine.Result result = gitEngine.checkout(dir, branch, create);
                 int imported = RemoteAgentRuntime.get().importDirectoryToAppProject(dir);
                 GitStatus status = gitEngine.status(dir);
-                runOnUiThread(() -> {
+                runOnUi(() -> {
                     binding.textGitStatus.setText(status.summary());
                     appendLog(result.message + " (" + imported + " archivos)");
                 });
             } catch (Exception error) {
-                runOnUiThread(() -> appendLog("⚠ " + error.getMessage()));
+                runOnUi(() -> appendLog("⚠ " + describe(error)));
             }
         });
     }
@@ -1001,17 +1007,81 @@ public final class GitHubClientActivity extends AppCompatActivity {
         binding.btnGitBranch.setEnabled(enabled);
     }
 
+    private void submitWorker(Runnable task) {
+        if (task == null || isFinishing() || isDestroyed()) {
+            return;
+        }
+        try {
+            worker.execute(task);
+        } catch (RejectedExecutionException error) {
+            Log.d(TAG, "Trabajo Git ignorado: la actividad ya se cerró");
+        }
+    }
+
+    /**
+     * Publica en el hilo principal solo si la actividad sigue viva. Un cierre
+     * mientras una consulta a GitHub está en vuelo ya no provoca un crash al
+     * tocar vistas destruidas.
+     */
+    private void runOnUi(Runnable action) {
+        if (action == null || isFinishing() || isDestroyed()) {
+            return;
+        }
+        Runnable guarded = () -> {
+            if (isFinishing() || isDestroyed() || binding == null) {
+                return;
+            }
+            try {
+                action.run();
+            } catch (RuntimeException error) {
+                Log.w(TAG, "Fallo actualizando la UI de GitHub", error);
+            }
+        };
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            guarded.run();
+        } else {
+            runOnUiThread(guarded);
+        }
+    }
+
+    private static String describe(Throwable error) {
+        if (error == null) {
+            return "error desconocido";
+        }
+        String message = error.getMessage();
+        return message == null || message.trim().isEmpty()
+                ? error.getClass().getSimpleName()
+                : message;
+    }
+
     private void appendLog(String line) {
         if (line == null || line.isEmpty()) {
             return;
+        }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            runOnUi(() -> appendLog(line));
+            return;
+        }
+        if (binding == null) {
+            return;
+        }
+        CharSequence current = binding.textGitLog.getText();
+        if (current != null && current.length() > 20_000) {
+            binding.textGitLog.setText(current.subSequence(current.length() - 20_000,
+                    current.length()));
         }
         binding.textGitLog.append("· " + line + "\n");
     }
 
     private void toast(String message) {
-        if (message != null && !message.isEmpty()) {
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+        if (message == null || message.isEmpty() || isFinishing() || isDestroyed()) {
+            return;
         }
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            runOnUi(() -> toast(message));
+            return;
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
     private static void deleteRecursively(File file) {

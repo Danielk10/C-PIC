@@ -46,7 +46,11 @@ public class RemoteManifestTest {
         assertNull(RemoteManifest.parse("ruta|no-numerico|20|hash"));
         assertNull(RemoteManifest.parse("ruta|1|no-numerico|hash"));
         assertNull(RemoteManifest.parse("|1|2|hash"));
-        assertNull(RemoteManifest.parse("ruta|1|2|"));
+        // Un hash vacío es válido: representa un archivo que el host aún no
+        // pudo hashear y debe conservarse en el manifiesto para no borrarlo.
+        RemoteManifest.Entry pending = RemoteManifest.parse("ruta|1|2|");
+        assertTrue(pending != null);
+        assertEquals("", pending.sha256);
     }
 
     @Test
@@ -127,5 +131,9 @@ public class RemoteManifestTest {
         assertFalse(base.sameContent(new RemoteManifest.Entry("a.c", 11, 1, "aaa")));
         assertFalse(base.sameContent(new RemoteManifest.Entry("a.c", 10, 1, "bbb")));
         assertFalse(base.sameContent(null));
+        // Sin hash no se puede afirmar que el contenido sea el mismo.
+        assertFalse(base.sameContent(new RemoteManifest.Entry("a.c", 10, 1, "")));
+        assertFalse(new RemoteManifest.Entry("a.c", 10, 1, "")
+                .sameContent(new RemoteManifest.Entry("a.c", 10, 1, "")));
     }
 }

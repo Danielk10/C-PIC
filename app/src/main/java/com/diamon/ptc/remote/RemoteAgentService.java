@@ -27,7 +27,6 @@ import com.diamon.ptc.R;
  * descargados dentro del proceso Android.
  */
 public final class RemoteAgentService extends Service {
-    private static final String TAG = "RemoteAgentService";
     private static final String CHANNEL_ID = "remote_agent";
     private static final int NOTIFICATION_ID = 0x43504943; // "CPIC"
 
@@ -92,12 +91,17 @@ public final class RemoteAgentService extends Service {
                 handleConnect(intent.getStringExtra(EXTRA_PROFILE_ID));
                 break;
             case ACTION_DISCONNECT:
+                // El servicio pudo arrancar solo para desconectar; hay que
+                // entrar en primer plano antes de poder detenerlo.
+                goForeground(getString(R.string.remote_notification_title));
                 handleDisconnect();
                 break;
             case ACTION_SYNC:
+                goForeground(getString(R.string.remote_notification_title));
                 RemoteAgentRuntime.get().syncNow();
                 break;
             default:
+                goForeground(getString(R.string.remote_notification_title));
                 break;
         }
         return START_NOT_STICKY;
@@ -109,19 +113,28 @@ public final class RemoteAgentService extends Service {
         RemoteProfile profile = profileId == null ? null : new RemoteProfileStore(this).find(profileId);
         if (profile == null) {
             updateNotification(getString(R.string.remote_error_profile_missing));
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
             stopSelf();
             return;
         }
 
         if (controller != null) {
             controller.shutdown();
+            controller = null;
         }
-        controller = new RemoteAgentController(
-                this,
-                profile,
-                new SecureStore(this),
-                new HostKeyStore(this),
-                RemoteAgentRuntime.get().createControllerListener());
+        try {
+            controller = new RemoteAgentController(
+                    this,
+                    profile,
+                    new SecureStore(this),
+                    new HostKeyStore(this),
+                    RemoteAgentRuntime.get().createControllerListener());
+        } catch (RuntimeException error) {
+            updateNotification(getString(R.string.remote_error_profile_missing));
+            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
+            stopSelf();
+            return;
+        }
         RemoteAgentRuntime.get().bindController(controller);
     }
 

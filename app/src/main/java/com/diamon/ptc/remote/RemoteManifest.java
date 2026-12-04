@@ -33,7 +33,9 @@ public final class RemoteManifest {
         }
 
         public boolean sameContent(Entry other) {
-            return other != null && size == other.size && sha256.equals(other.sha256);
+            return other != null && size == other.size
+                    && sha256 != null && !sha256.isEmpty()
+                    && sha256.equals(other.sha256);
         }
     }
 
@@ -62,7 +64,7 @@ public final class RemoteManifest {
             long size = Long.parseLong(line.substring(sizeSeparator + 1, mtimeSeparator));
             long mtime = Long.parseLong(line.substring(mtimeSeparator + 1, hashSeparator));
             String hash = line.substring(hashSeparator + 1);
-            if (path.isEmpty() || hash.isEmpty()) {
+            if (path.isEmpty()) {
                 return null;
             }
             return new Entry(path, size, mtime, hash);

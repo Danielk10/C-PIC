@@ -516,8 +516,14 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         }
 
         requestNotificationPermission();
-        RemoteAgentRuntime.get().connect(this, profile);
-        setStatus(getString(R.string.remote_notification_connecting));
+        try {
+            RemoteAgentRuntime.get().connect(this, profile);
+            setStatus(getString(R.string.remote_notification_connecting));
+        } catch (RuntimeException error) {
+            Log.e(TAG, "No se pudo iniciar el servicio de agente remoto", error);
+            toast(getString(R.string.remote_error_service_start));
+            setStatus(getString(R.string.remote_status_disconnected));
+        }
     }
 
     private void requestNotificationPermission() {
@@ -535,6 +541,9 @@ public final class RemoteAgentActivity extends AppCompatActivity {
     // ------------------------------------------------------------------
 
     private void maybeAskHostTrust(String message) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
         if (message == null || !message.toLowerCase(java.util.Locale.US).contains("host desconocido")
                 && !message.toLowerCase(java.util.Locale.US).contains("host key")) {
             return;
@@ -565,10 +574,16 @@ public final class RemoteAgentActivity extends AppCompatActivity {
     // ------------------------------------------------------------------
 
     private void setStatus(String status) {
+        if (binding == null || isFinishing() || isDestroyed()) {
+            return;
+        }
         binding.textStatus.setText(status == null ? "" : status);
     }
 
     private void toast(String message) {
+        if (message == null || message.isEmpty() || isFinishing() || isDestroyed()) {
+            return;
+        }
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 }

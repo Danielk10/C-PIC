@@ -1,6 +1,5 @@
 package com.diamon.ptc.remote;
 
-import android.content.Context;
 import android.util.Log;
 
 import com.jcraft.jsch.ChannelExec;
@@ -83,7 +82,6 @@ public final class SshTransport implements Closeable {
         T run(ChannelSftp sftp) throws SftpException, IOException;
     }
 
-    private final Context context;
     private final RemoteProfile profile;
     private final SecureStore secureStore;
     private final HostKeyStore hostKeyStore;
@@ -94,12 +92,10 @@ public final class SshTransport implements Closeable {
     private volatile HostKeyRepositoryAdapter hostKeyRepository;
     private volatile String resolvedRemotePath;
 
-    public SshTransport(Context context,
-                        RemoteProfile profile,
+    public SshTransport(RemoteProfile profile,
                         SecureStore secureStore,
                         HostKeyStore hostKeyStore,
                         Listener listener) {
-        this.context = context.getApplicationContext();
         this.profile = profile;
         this.secureStore = secureStore;
         this.hostKeyStore = hostKeyStore;
@@ -111,6 +107,7 @@ public final class SshTransport implements Closeable {
             return;
         }
         notifyState(State.CONNECTING, "Conectando a " + profile.host + ":" + profile.port);
+        Session newSession = null;
         try {
             JSch jsch = new JSch();
             HostKeyRepositoryAdapter repository =
@@ -131,7 +128,7 @@ public final class SshTransport implements Closeable {
                         privateKey.getBytes(StandardCharsets.UTF_8), null, passphraseBytes);
             }
 
-            Session newSession = jsch.getSession(profile.user, profile.host, profile.port);
+            newSession = jsch.getSession(profile.user, profile.host, profile.port);
             newSession.setConfig("StrictHostKeyChecking", "yes");
             newSession.setConfig("PreferredAuthentications",
                     profile.authMode == RemoteProfile.AuthMode.PRIVATE_KEY
@@ -141,6 +138,7 @@ public final class SshTransport implements Closeable {
             newSession.setServerAliveCountMax(3);
             // Sin timeout de socket: el canal ACP puede estar minutos sin
             // tráfico mientras el agente piensa o ejecuta una compilación.
+            // Los comandos remotos llevan un vigilante de timeout propio.
             newSession.setTimeout(0);
 
             if (profile.authMode == RemoteProfile.AuthMode.PASSWORD) {
@@ -157,9 +155,11 @@ public final class SshTransport implements Closeable {
             ensureRemoteProject();
             notifyState(State.CONNECTED, "Conectado a " + profile.host);
         } catch (SshException error) {
-            notifyState(State.ERROR, error.getMessage());
+            cleanupFailedSession(newSession);
+            notifyState(State.ERROR, safeMessage(error));
             throw error;
         } catch (JSchException error) {
+            cleanupFailedSession(newSession);
             String message = error.getMessage() == null ? "Error SSH" : error.getMessage();
             HostKeyRepositoryAdapter repository = hostKeyRepository;
             HostKeyStore.Decision decision = repository == null ? null : repository.lastDecision();
@@ -180,8 +180,31 @@ public final class SshTransport implements Closeable {
             notifyState(State.ERROR, message);
             throw new SshException(message, error);
         } catch (Exception error) {
-            notifyState(State.ERROR, "No se pudo conectar: " + error.getMessage());
-            throw new SshException("No se pudo conectar: " + error.getMessage(), error);
+            cleanupFailedSession(newSession);
+            String message = error.getMessage() == null
+                    ? "Error desconocido"
+                    : error.getMessage();
+            notifyState(State.ERROR, "No se pudo conectar: " + message);
+            throw new SshException("No se pudo conectar: " + message, error);
+        }
+    }
+
+    /**
+     * Cierra una sesión que no llegó a quedar operativa. Sin esto, un fallo en
+     * {@code ensureRemoteProject()} dejaba el socket SSH abierto y el siguiente
+     * intento se encontraba con dos sesiones vivas.
+     */
+    private void cleanupFailedSession(Session failed) {
+        session = null;
+        resolvedRemotePath = null;
+        if (failed != null) {
+            try {
+                if (failed.isConnected()) {
+                    failed.disconnect();
+                }
+            } catch (RuntimeException error) {
+                Log.w(TAG, "Error cerrando la sesión SSH fallida", error);
+            }
         }
     }
 
@@ -215,15 +238,26 @@ public final class SshTransport implements Closeable {
 
             InputStream stdout = channel.getInputStream();
             channel.connect(timeoutMs);
-            String output = readFully(stdout);
-            int exitCode = waitForExit(channel, timeoutMs);
-            String error = new String(errorBuffer.toByteArray(), StandardCharsets.UTF_8);
-            return new CommandResult(exitCode, output, error);
+            Thread watchdog = watchChannel(channel, timeoutMs, "comando remoto");
+            try {
+                String output = readFully(stdout);
+                int exitCode = waitForExit(channel, timeoutMs);
+                String error = new String(errorBuffer.toByteArray(), StandardCharsets.UTF_8);
+                return new CommandResult(exitCode, output, error);
+            } finally {
+                watchdog.interrupt();
+            }
         } catch (JSchException | IOException error) {
-            throw new SshException("Fallo al ejecutar el comando remoto", error);
+            throw new SshException("Fallo al ejecutar el comando remoto: " + safeMessage(error), error);
+        } catch (RuntimeException error) {
+            throw new SshException("Fallo inesperado al ejecutar el comando remoto", error);
         } finally {
             if (channel != null) {
-                channel.disconnect();
+                try {
+                    channel.disconnect();
+                } catch (RuntimeException error) {
+                    Log.w(TAG, "Error cerrando el canal de comando", error);
+                }
             }
         }
     }
@@ -237,10 +271,16 @@ public final class SshTransport implements Closeable {
             channel.setFilenameEncoding("UTF-8");
             return task.run(channel);
         } catch (JSchException | SftpException | IOException error) {
-            throw new SshException("Fallo en la operación SFTP", error);
+            throw new SshException("Fallo en la operación SFTP: " + safeMessage(error), error);
+        } catch (RuntimeException error) {
+            throw new SshException("Fallo inesperado en la operación SFTP", error);
         } finally {
             if (channel != null) {
-                channel.disconnect();
+                try {
+                    channel.disconnect();
+                } catch (RuntimeException error) {
+                    Log.w(TAG, "Error cerrando el canal SFTP", error);
+                }
             }
         }
     }
@@ -257,7 +297,7 @@ public final class SshTransport implements Closeable {
             channel.setPty(false);
             channel.setInputStream(null);
             return new ShellChannel(channel);
-        } catch (JSchException error) {
+        } catch (JSchException | RuntimeException error) {
             throw new SshException("No se pudo abrir el canal del agente", error);
         }
     }
@@ -272,7 +312,7 @@ public final class SshTransport implements Closeable {
         }
     }
 
-    public void disconnect() {
+    public synchronized void disconnect() {
         Session current = session;
         session = null;
         resolvedRemotePath = null;
@@ -384,6 +424,9 @@ public final class SshTransport implements Closeable {
     }
 
     public static String quote(String value) {
+        if (value == null) {
+            return "''";
+        }
         return "'" + value.replace("'", "'\\''") + "'";
     }
 
@@ -425,10 +468,52 @@ public final class SshTransport implements Closeable {
         return channel.getExitStatus();
     }
 
+    /**
+     * JSch no expone un timeout de lectura por canal en esta versión. Este
+     * vigilante cierra el canal si el comando remoto deja de responder, para
+     * que el hilo de red no quede bloqueado para siempre.
+     */
+    private static Thread watchChannel(com.jcraft.jsch.Channel channel, int timeoutMs,
+                                       String description) {
+        Thread watchdog = new Thread(() -> {
+            try {
+                Thread.sleep(Math.max(1, timeoutMs));
+            } catch (InterruptedException interrupted) {
+                return;
+            }
+            if (!channel.isClosed() && channel.isConnected()) {
+                Log.w(TAG, description + " excedió " + timeoutMs + " ms; se cierra el canal");
+                try {
+                    channel.disconnect();
+                } catch (RuntimeException error) {
+                    Log.w(TAG, "Error cerrando el canal vencido", error);
+                }
+            }
+        }, "ssh-watchdog");
+        watchdog.setDaemon(true);
+        watchdog.start();
+        return watchdog;
+    }
+
     private void notifyState(State state, String message) {
-        if (listener != null) {
-            listener.onStateChanged(state, message);
+        if (listener == null) {
+            return;
         }
+        try {
+            listener.onStateChanged(state, message);
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Listener SSH falló al notificar el estado", error);
+        }
+    }
+
+    private static String safeMessage(Throwable error) {
+        if (error == null) {
+            return "Error desconocido";
+        }
+        String message = error.getMessage();
+        return message == null || message.trim().isEmpty()
+                ? error.getClass().getSimpleName()
+                : message;
     }
 
     /** Canal de shell con streams expuestos para el protocolo ACP. */
@@ -476,12 +561,20 @@ public final class SshTransport implements Closeable {
         }
 
         public int exitStatus() {
-            return channel.getExitStatus();
+            try {
+                return channel.getExitStatus();
+            } catch (RuntimeException error) {
+                return -1;
+            }
         }
 
         @Override
         public void close() {
-            channel.disconnect();
+            try {
+                channel.disconnect();
+            } catch (RuntimeException error) {
+                Log.w(TAG, "Error cerrando el canal del agente", error);
+            }
         }
     }
 }

@@ -1,6 +1,5 @@
 package com.diamon.ptc.remote;
 
-import android.content.Context;
 import android.os.Build;
 import android.util.Log;
 
@@ -29,11 +28,14 @@ import org.eclipse.jgit.transport.CredentialsProvider;
 import org.eclipse.jgit.transport.PushResult;
 import org.eclipse.jgit.transport.RefSpec;
 import org.eclipse.jgit.transport.RemoteRefUpdate;
+import org.eclipse.jgit.transport.RemoteSession;
 import org.eclipse.jgit.transport.SshSessionFactory;
+import org.eclipse.jgit.transport.Transport;
 import org.eclipse.jgit.transport.URIish;
 import org.eclipse.jgit.transport.UsernamePasswordCredentialsProvider;
-import org.eclipse.jgit.transport.RemoteSession;
 import org.eclipse.jgit.util.FS;
+import org.eclipse.jgit.api.TransportCommand;
+import org.eclipse.jgit.api.TransportConfigCallback;
 
 import java.io.File;
 import java.io.IOException;
@@ -62,10 +64,9 @@ public final class JGitEngine implements GitEngine {
     private final HostKeyStore hostKeyStore;
     private final java.util.concurrent.atomic.AtomicReference<String> pendingTrust =
             new java.util.concurrent.atomic.AtomicReference<>();
-    private volatile HostKeyRepositoryAdapter hostKeyRepository;
     private volatile SshSessionFactory sshSessionFactory;
 
-    public JGitEngine(Context context, RemoteProfile profile, SecureStore secureStore,
+    public JGitEngine(RemoteProfile profile, SecureStore secureStore,
                       HostKeyStore hostKeyStore) {
         this.profile = profile;
         this.secureStore = secureStore;
@@ -75,11 +76,6 @@ public final class JGitEngine implements GitEngine {
     /** Permite confiar en la huella mostrada al usuario para el próximo intento. */
     public void trustFingerprint(String fingerprint) {
         pendingTrust.set(fingerprint);
-    }
-
-    public HostKeyStore.Decision lastHostKeyDecision() {
-        HostKeyRepositoryAdapter repository = hostKeyRepository;
-        return repository == null ? null : repository.lastDecision();
     }
 
     public static boolean isSupported() {
@@ -111,6 +107,9 @@ public final class JGitEngine implements GitEngine {
             Log.i(TAG, "Repositorio inicializado en " + git.getRepository().getDirectory());
         } catch (GitAPIException error) {
             throw new GitException("No se pudo inicializar el repositorio", error);
+        } catch (RuntimeException error) {
+            throw new GitException("No se pudo inicializar el repositorio: "
+                    + safeMessage(error), error);
         }
     }
 
@@ -121,17 +120,18 @@ public final class JGitEngine implements GitEngine {
             throw new GitException("Falta la URL del repositorio", null);
         }
         try {
-            configureSshIfNeeded(url);
-            Git.cloneRepository()
+            org.eclipse.jgit.api.CloneCommand command = Git.cloneRepository()
                     .setURI(url.trim())
                     .setDirectory(directory)
                     .setCloneAllBranches(true)
-                    .setCredentialsProvider(credentialsFor(url, token))
-                    .call()
-                    .close();
+                    .setCredentialsProvider(credentialsFor(url, token));
+            configureSsh(command, url);
+            command.call().close();
             return new Result(true, "Repositorio clonado en " + directory.getName(), null);
         } catch (GitAPIException | JGitInternalException error) {
-            throw new GitException("No se pudo clonar: " + error.getMessage(), error);
+            throw new GitException("No se pudo clonar: " + safeMessage(error), error);
+        } catch (RuntimeException error) {
+            throw new GitException("No se pudo clonar: " + safeMessage(error), error);
         }
     }
 
@@ -164,7 +164,11 @@ public final class JGitEngine implements GitEngine {
             return new GitStatus(branch, ahead, behind, staged, modified, untracked, missing,
                     conflicting);
         } catch (IOException | GitAPIException error) {
-            throw new GitException("No se pudo leer el estado de Git: " + error.getMessage(), error);
+            throw new GitException("No se pudo leer el estado de Git: "
+                    + safeMessage(error), error);
+        } catch (RuntimeException error) {
+            throw new GitException("No se pudo leer el estado de Git: "
+                    + safeMessage(error), error);
         }
     }
 
@@ -177,7 +181,11 @@ public final class JGitEngine implements GitEngine {
             git.add().addFilepattern(".").setUpdate(true).call();
             return new Result(true, "Cambios preparados", null);
         } catch (IOException | GitAPIException error) {
-            throw new GitException("No se pudo preparar los cambios: " + error.getMessage(), error);
+            throw new GitException("No se pudo preparar los cambios: "
+                    + safeMessage(error), error);
+        } catch (RuntimeException error) {
+            throw new GitException("No se pudo preparar los cambios: "
+                    + safeMessage(error), error);
         }
     }
 
@@ -206,7 +214,11 @@ public final class JGitEngine implements GitEngine {
                     .call();
             return new Result(true, "Commit creado", null);
         } catch (IOException | GitAPIException error) {
-            throw new GitException("No se pudo crear el commit: " + error.getMessage(), error);
+            throw new GitException("No se pudo crear el commit: "
+                    + safeMessage(error), error);
+        } catch (RuntimeException error) {
+            throw new GitException("No se pudo crear el commit: "
+                    + safeMessage(error), error);
         }
     }
 
@@ -214,11 +226,12 @@ public final class JGitEngine implements GitEngine {
     public Result pull(File directory) throws GitException {
         requireSupport();
         try (Git git = Git.open(directory)) {
-            configureSshIfNeeded(remoteUrl(git));
-            PullResult result = git.pull()
+            String url = remoteUrl(git);
+            org.eclipse.jgit.api.PullCommand command = git.pull()
                     .setRemote(DEFAULT_REMOTE)
-                    .setCredentialsProvider(credentialsFor(remoteUrl(git), null))
-                    .call();
+                    .setCredentialsProvider(credentialsFor(url, null));
+            configureSsh(command, url);
+            PullResult result = command.call();
             MergeResult merge = result.getMergeResult();
             String detail = merge != null ? merge.getMergeStatus().toString() : "rebase";
             if (result.isSuccessful()) {
@@ -232,7 +245,9 @@ public final class JGitEngine implements GitEngine {
             throw new GitException("El pull choca con cambios locales", error,
                     error.getConflictingPaths());
         } catch (IOException | GitAPIException error) {
-            throw new GitException("No se pudo hacer pull: " + error.getMessage(), error);
+            throw new GitException("No se pudo hacer pull: " + safeMessage(error), error);
+        } catch (RuntimeException error) {
+            throw new GitException("No se pudo hacer pull: " + safeMessage(error), error);
         }
     }
 
@@ -240,10 +255,10 @@ public final class JGitEngine implements GitEngine {
     public Result push(File directory) throws GitException {
         requireSupport();
         try (Git git = Git.open(directory)) {
-            configureSshIfNeeded(remoteUrl(git));
+            String url = remoteUrl(git);
             PushCommand command = git.push()
                     .setRemote(DEFAULT_REMOTE)
-                    .setCredentialsProvider(credentialsFor(remoteUrl(git), null));
+                    .setCredentialsProvider(credentialsFor(url, null));
             String branch = git.getRepository().getBranch();
             if (branch != null && !branch.isEmpty()) {
                 command.setRefSpecs(new RefSpec("refs/heads/" + branch + ":refs/heads/" + branch));
@@ -251,13 +266,15 @@ public final class JGitEngine implements GitEngine {
 
             List<String> rejected = new ArrayList<>();
             boolean anyOk = false;
-            for (PushResult result : command.call()) {
+            configureSsh(command, url);
+            Iterable<PushResult> results = command.call();
+            for (PushResult result : results) {
                 for (RemoteRefUpdate update : result.getRemoteUpdates()) {
                     RemoteRefUpdate.Status status = update.getStatus();
                     if (status == RemoteRefUpdate.Status.OK
                             || status == RemoteRefUpdate.Status.UP_TO_DATE) {
                         anyOk = true;
-                    } else if (status != RemoteRefUpdate.Status.OK) {
+                    } else {
                         rejected.add(update.getRemoteName() + " → " + status);
                     }
                 }
@@ -267,7 +284,9 @@ public final class JGitEngine implements GitEngine {
             }
             return new Result(true, anyOk ? "Push completado" : "Nada que subir", null);
         } catch (IOException | GitAPIException error) {
-            throw new GitException("No se pudo hacer push: " + error.getMessage(), error);
+            throw new GitException("No se pudo hacer push: " + safeMessage(error), error);
+        } catch (RuntimeException error) {
+            throw new GitException("No se pudo hacer push: " + safeMessage(error), error);
         }
     }
 
@@ -312,7 +331,11 @@ public final class JGitEngine implements GitEngine {
             throw new GitException("Hay cambios locales que impiden cambiar de rama", error,
                     error.getConflictingPaths());
         } catch (IOException | GitAPIException error) {
-            throw new GitException("No se pudo cambiar de rama: " + error.getMessage(), error);
+            throw new GitException("No se pudo cambiar de rama: "
+                    + safeMessage(error), error);
+        } catch (RuntimeException error) {
+            throw new GitException("No se pudo cambiar de rama: "
+                    + safeMessage(error), error);
         }
     }
 
@@ -331,7 +354,11 @@ public final class JGitEngine implements GitEngine {
             config.setString("remote", name, "fetch", "+refs/heads/*:refs/remotes/" + name + "/*");
             config.save();
         } catch (IOException error) {
-            throw new GitException("No se pudo guardar el remoto Git: " + error.getMessage(), error);
+            throw new GitException("No se pudo guardar el remoto Git: "
+                    + safeMessage(error), error);
+        } catch (RuntimeException error) {
+            throw new GitException("No se pudo guardar el remoto Git: "
+                    + safeMessage(error), error);
         }
     }
 
@@ -375,16 +402,33 @@ public final class JGitEngine implements GitEngine {
         return new UsernamePasswordCredentialsProvider("x-access-token", token);
     }
 
-    private void configureSshIfNeeded(String url) {
+    /**
+     * Asocia la fábrica SSH al comando concreto mediante el callback de
+     * transporte de JGit. Así no se toca la fábrica global del proceso y dos
+     * operaciones Git (la ventana de GitHub y una sesión remota, por ejemplo)
+     * no compiten por la misma configuración estática.
+     */
+    private void configureSsh(TransportCommand<?, ?> command, String url) {
         if (!isSshUrl(url)) {
             return;
         }
+        final SshSessionFactory factory = sshSessionFactory();
+        TransportConfigCallback callback = (Transport transport) -> {
+            if (transport instanceof org.eclipse.jgit.transport.SshTransport) {
+                ((org.eclipse.jgit.transport.SshTransport) transport)
+                        .setSshSessionFactory(factory);
+            }
+        };
+        command.setTransportConfigCallback(callback);
+    }
+
+    private synchronized SshSessionFactory sshSessionFactory() {
         SshSessionFactory factory = sshSessionFactory;
         if (factory == null) {
             factory = createSshSessionFactory();
             sshSessionFactory = factory;
         }
-        SshSessionFactory.setInstance(factory);
+        return factory;
     }
 
     private SshSessionFactory createSshSessionFactory() {
@@ -432,6 +476,16 @@ public final class JGitEngine implements GitEngine {
         }
     }
 
+    private static String safeMessage(Throwable error) {
+        if (error == null) {
+            return "error desconocido";
+        }
+        String message = error.getMessage();
+        return message == null || message.trim().isEmpty()
+                ? error.getClass().getSimpleName()
+                : message;
+    }
+
     /** Fábrica SSH de JGit apoyada en JSch (la misma librería del transporte). */
     private final class JschSessionFactory extends SshSessionFactory {
         private final JSch jsch;
@@ -444,13 +498,12 @@ public final class JGitEngine implements GitEngine {
         public RemoteSession getSession(URIish uri,
                                         CredentialsProvider credentialsProvider,
                                         FS fs,
-                                        int timeoutMs) throws TransportException {
+                                        int timeoutSeconds) throws TransportException {
+            HostKeyRepositoryAdapter repository = null;
             try {
                 String host = uri.getHost();
                 int port = uri.getPort() > 0 ? uri.getPort() : 22;
-                HostKeyRepositoryAdapter repository =
-                        new HostKeyRepositoryAdapter(hostKeyStore, port, pendingTrust);
-                hostKeyRepository = repository;
+                repository = new HostKeyRepositoryAdapter(hostKeyStore, port, pendingTrust);
 
                 String user = uri.getUser();
                 if ((user == null || user.isEmpty()) && profile != null) {
@@ -459,11 +512,12 @@ public final class JGitEngine implements GitEngine {
                 if (user == null || user.isEmpty()) {
                     user = "git";
                 }
+                int timeoutMs = timeoutSeconds > 0 ? timeoutSeconds * 1000 : 30_000;
                 Session session = jsch.getSession(user, host, port);
                 session.setHostKeyRepository(repository);
                 session.setConfig("StrictHostKeyChecking", "yes");
                 session.setServerAliveInterval(30000);
-                session.setTimeout(timeoutMs);
+                session.setTimeout(timeoutSeconds > 0 ? timeoutMs : 0);
                 if (profile != null && profile.authMode == RemoteProfile.AuthMode.PASSWORD) {
                     session.setConfig("PreferredAuthentications",
                             "password,keyboard-interactive");
@@ -477,9 +531,9 @@ public final class JGitEngine implements GitEngine {
                 session.connect(timeoutMs);
                 return new JschRemoteSession(session);
             } catch (JSchException error) {
-                HostKeyStore.Decision decision = hostKeyRepository == null
+                HostKeyStore.Decision decision = repository == null
                         ? null
-                        : hostKeyRepository.lastDecision();
+                        : repository.lastDecision();
                 if (decision != null && decision.status == HostKeyStore.STATUS_UNKNOWN) {
                     throw new TransportException(uri,
                             "Host desconocido: " + decision.fingerprint, error);
@@ -489,10 +543,13 @@ public final class JGitEngine implements GitEngine {
                             "La clave del host cambió. Huella actual: " + decision.fingerprint,
                             error);
                 }
-                throw new TransportException(uri, "SSH: " + error.getMessage(), error);
+                throw new TransportException(uri, "SSH: " + safeMessage(error), error);
             } catch (SecureStore.SecureStoreException error) {
                 throw new TransportException(uri,
                         "No se pudo leer la contraseña SSH para Git", error);
+            } catch (RuntimeException error) {
+                throw new TransportException(uri,
+                        "Fallo inesperado al preparar la sesión SSH de Git", error);
             }
         }
 
@@ -511,41 +568,56 @@ public final class JGitEngine implements GitEngine {
         }
 
         @Override
-        public Process exec(String command, int timeout) throws IOException {
+        public Process exec(String command, int timeoutSeconds) throws IOException {
+            ChannelExec channel = null;
             try {
-                ChannelExec channel = (ChannelExec) session.openChannel("exec");
+                channel = (ChannelExec) session.openChannel("exec");
                 channel.setCommand(command);
                 channel.setInputStream(null);
-                InputStream stdout = channel.getInputStream();
-                channel.connect(timeout > 0 ? timeout : 30_000);
-                return new JschProcess(channel, stdout);
-            } catch (JSchException error) {
+                int timeoutMs = timeoutSeconds > 0 ? timeoutSeconds * 1000 : 30_000;
+                channel.connect(timeoutMs);
+                return new JschProcess(channel, timeoutSeconds);
+            } catch (JSchException | RuntimeException error) {
+                if (channel != null) {
+                    try {
+                        channel.disconnect();
+                    } catch (RuntimeException ignored) {
+                        // El canal nunca llegó a abrirse.
+                    }
+                }
                 throw new IOException("No se pudo ejecutar " + command, error);
             }
         }
 
         @Override
         public void disconnect() {
-            session.disconnect();
+            try {
+                session.disconnect();
+            } catch (RuntimeException error) {
+                Log.w(TAG, "Error cerrando la sesión SSH de Git", error);
+            }
         }
     }
 
     private static final class JschProcess extends Process {
         private final ChannelExec channel;
         private final InputStream stdout;
+        private final InputStream stderr;
+        private final OutputStream stdin;
+        private final long deadline;
 
-        JschProcess(ChannelExec channel, InputStream stdout) {
+        JschProcess(ChannelExec channel, int timeoutSeconds) throws IOException {
             this.channel = channel;
-            this.stdout = stdout;
+            this.stdout = channel.getInputStream();
+            this.stderr = channel.getErrStream();
+            this.stdin = channel.getOutputStream();
+            long windowMs = (timeoutSeconds > 0 ? timeoutSeconds : 600) * 1000L;
+            this.deadline = System.currentTimeMillis() + Math.max(30_000L, windowMs);
         }
 
         @Override
         public OutputStream getOutputStream() {
-            try {
-                return channel.getOutputStream();
-            } catch (IOException error) {
-                return null;
-            }
+            return stdin;
         }
 
         @Override
@@ -555,21 +627,23 @@ public final class JGitEngine implements GitEngine {
 
         @Override
         public InputStream getErrorStream() {
-            try {
-                return channel.getErrStream();
-            } catch (Exception error) {
-                return null;
-            }
+            return stderr;
         }
 
         @Override
         public int waitFor() {
             while (!channel.isClosed()) {
+                if (System.currentTimeMillis() > deadline) {
+                    Log.w(TAG, "git remoto sin terminar; se cierra el canal");
+                    destroy();
+                    return -1;
+                }
                 try {
                     Thread.sleep(20);
                 } catch (InterruptedException error) {
                     Thread.currentThread().interrupt();
-                    break;
+                    destroy();
+                    return -1;
                 }
             }
             return channel.getExitStatus();
@@ -585,7 +659,11 @@ public final class JGitEngine implements GitEngine {
 
         @Override
         public void destroy() {
-            channel.disconnect();
+            try {
+                channel.disconnect();
+            } catch (RuntimeException error) {
+                Log.w(TAG, "Error cerrando el canal de Git", error);
+            }
         }
     }
 }

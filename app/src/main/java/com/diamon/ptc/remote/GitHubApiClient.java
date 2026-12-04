@@ -1,6 +1,7 @@
 package com.diamon.ptc.remote;
 
 import android.util.Base64;
+import android.util.Log;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -10,11 +11,16 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.UnsupportedEncodingException;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Cliente ligero para la API REST de GitHub ({@code https://api.github.com}).
@@ -26,9 +32,11 @@ import java.util.List;
  */
 public final class GitHubApiClient {
 
+    private static final String TAG = "GitHubApiClient";
     private static final String API_BASE = "https://api.github.com";
     private static final int TIMEOUT_MS = 15_000;
     private static final int MAX_BODY_BYTES = 2 * 1024 * 1024;
+    private static final int GET_ATTEMPTS = 3;
 
     public static final class ApiException extends Exception {
         public final int statusCode;
@@ -184,11 +192,12 @@ public final class GitHubApiClient {
             JSONObject payload = new JSONObject();
             payload.put("message", isBlank(message) ? "Add " + path : message.trim());
             payload.put("content", Base64.encodeToString(
-                    content.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP));
+                    (content == null ? "" : content).getBytes(StandardCharsets.UTF_8),
+                    Base64.NO_WRAP));
             if (!isBlank(branch)) {
                 payload.put("branch", branch.trim());
             }
-            request("PUT", "/repos/" + fullName.trim() + "/contents/" + path.trim(),
+            request("PUT", "/repos/" + fullName.trim() + "/contents/" + encodePath(path),
                     cleanToken, payload.toString());
         } catch (JSONException error) {
             throw new ApiException("No se pudo preparar el archivo", error);
@@ -238,7 +247,42 @@ public final class GitHubApiClient {
         return token.trim();
     }
 
+    /**
+     * Reintenta solo lecturas idempotentes. Un POST/PUT no se repite para no
+     * crear dos repositorios o dos commits si la respuesta se pierde.
+     */
     private static String request(String method, String path, String token, String jsonBody)
+            throws ApiException {
+        int attempts = "GET".equals(method) ? GET_ATTEMPTS : 1;
+        ApiException lastError = null;
+        for (int attempt = 1; attempt <= attempts; attempt++) {
+            try {
+                return requestOnce(method, path, token, jsonBody);
+            } catch (ApiException error) {
+                lastError = error;
+                if (attempt >= attempts || !isRetryable(error.statusCode)) {
+                    throw error;
+                }
+                Log.d(TAG, "Reintentando " + method + " " + path + " tras HTTP "
+                        + error.statusCode);
+            }
+            try {
+                Thread.sleep(500L * attempt);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new ApiException("Consulta a GitHub interrumpida", interrupted);
+            }
+        }
+        throw (lastError == null
+                ? new ApiException(-1, "Error desconocido de GitHub")
+                : lastError);
+    }
+
+    private static boolean isRetryable(int statusCode) {
+        return statusCode == -1 || statusCode == 502 || statusCode == 503 || statusCode == 504;
+    }
+
+    private static String requestOnce(String method, String path, String token, String jsonBody)
             throws ApiException {
         HttpURLConnection connection = null;
         try {
@@ -263,26 +307,84 @@ public final class GitHubApiClient {
             }
 
             int code = connection.getResponseCode();
-            InputStream stream = code >= 200 && code < 300
+            InputStream raw = code >= 200 && code < 300
                     ? connection.getInputStream()
                     : connection.getErrorStream();
-            String response = stream == null ? "" : readFully(stream);
+            String response = "";
+            if (raw != null) {
+                try (InputStream stream = raw) {
+                    response = readFully(stream);
+                }
+            }
 
             if (code >= 200 && code < 300) {
                 return response;
             }
             String message = extractGitHubMessage(response);
+            if (message.isEmpty()) {
+                message = rateLimitMessage(connection, code);
+            }
             throw new ApiException(code,
                     message.isEmpty() ? "HTTP " + code : "HTTP " + code + ": " + message);
         } catch (ApiException error) {
             throw error;
         } catch (IOException error) {
-            throw new ApiException("Error de red con GitHub: " + error.getMessage(), error);
+            throw new ApiException("Error de red con GitHub: " + safeMessage(error), error);
         } finally {
             if (connection != null) {
                 connection.disconnect();
             }
         }
+    }
+
+    private static String rateLimitMessage(HttpURLConnection connection, int code) {
+        String remaining = connection.getHeaderField("X-RateLimit-Remaining");
+        if ((code != 403 && code != 429) || !"0".equals(remaining)) {
+            return "";
+        }
+        String reset = connection.getHeaderField("X-RateLimit-Reset");
+        String detail = "";
+        if (reset != null) {
+            try {
+                long epochSeconds = Long.parseLong(reset.trim());
+                detail = " (se restablece a las "
+                        + new SimpleDateFormat("HH:mm", Locale.getDefault())
+                        .format(new Date(epochSeconds * 1000L)) + ")";
+            } catch (NumberFormatException ignored) {
+                // Cabecera no estándar: se omite la hora.
+            }
+        }
+        return "Límite de la API de GitHub alcanzado" + detail;
+    }
+
+    /** Codifica cada segmento sin romper las barras separadoras. */
+    private static String encodePath(String path) {
+        String[] segments = path.trim().split("/");
+        StringBuilder encoded = new StringBuilder();
+        for (String segment : segments) {
+            if (segment.isEmpty()) {
+                continue;
+            }
+            if (encoded.length() > 0) {
+                encoded.append('/');
+            }
+            try {
+                encoded.append(URLEncoder.encode(segment, "UTF-8").replace("+", "%20"));
+            } catch (UnsupportedEncodingException impossible) {
+                encoded.append(segment);
+            }
+        }
+        return encoded.toString();
+    }
+
+    private static String safeMessage(Throwable error) {
+        if (error == null) {
+            return "error desconocido";
+        }
+        String message = error.getMessage();
+        return message == null || message.trim().isEmpty()
+                ? error.getClass().getSimpleName()
+                : message;
     }
 
     private static String extractGitHubMessage(String response) {

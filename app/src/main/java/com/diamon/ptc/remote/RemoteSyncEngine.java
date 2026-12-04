@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -27,7 +28,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <p>Estrategia:
  * <ol>
- *   <li>Se pide un listado ligero ({@code find -printf}) con tamaño y mtime.</li>
+ *   <li>Se pide un listado ligero con tamaño y mtime ({@code find -printf} y,
+ *       si el host no lo soporta, un recorrido portable con {@code wc}/{@code date}).</li>
  *   <li>Solo los archivos nuevos o con metadatos distintos se hashean en el
  *       host con {@code sha256sum}/{@code shasum}.</li>
  *   <li>El hash evita descargar cuando el agente guardó sin cambiar nada.</li>
@@ -44,6 +46,7 @@ public final class RemoteSyncEngine {
     private static final String TAG = "RemoteSyncEngine";
     private static final int HASH_BATCH_SIZE = 80;
     private static final long WATCH_DEBOUNCE_MS = 350;
+    private static final long ERROR_NOTIFY_INTERVAL_MS = 30_000L;
 
     public enum ConflictKind {
         REMOTE_MODIFIED,
@@ -69,6 +72,7 @@ public final class RemoteSyncEngine {
         public final List<String> uploaded = new ArrayList<>();
         public final List<String> deleted = new ArrayList<>();
         public final List<Conflict> conflicts = new ArrayList<>();
+        public final List<String> failed = new ArrayList<>();
         public int scannedFiles;
         public boolean success = true;
         public String message = "";
@@ -93,14 +97,11 @@ public final class RemoteSyncEngine {
     private final RemoteWorkspace workspace;
     private final Listener listener;
     private final List<String> excludes;
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "remote-sync");
-        thread.setDaemon(true);
-        return thread;
-    });
     private final AtomicBoolean syncQueued = new AtomicBoolean(false);
     private final Object syncLock = new Object();
+    private final Object lifecycleLock = new Object();
 
+    private volatile ScheduledExecutorService scheduler;
     private volatile boolean started;
     private volatile boolean paused;
     private volatile long lastSyncAt;
@@ -108,7 +109,10 @@ public final class RemoteSyncEngine {
     private volatile String hashCommand;
     private volatile Map<String, RemoteManifest.Entry> lastManifest = Collections.emptyMap();
     private volatile SyncReport lastReport;
-    private Thread watcherThread;
+    private volatile Thread watcherThread;
+    private volatile SshTransport.ShellChannel watcherShell;
+    private volatile String lastErrorNotified;
+    private volatile long lastErrorNotifiedAt;
 
     public RemoteSyncEngine(RemoteProfile profile,
                             SshTransport transport,
@@ -121,38 +125,73 @@ public final class RemoteSyncEngine {
         this.excludes = RemotePaths.defaultExcludes();
     }
 
-    public synchronized void start() {
-        if (started) {
-            return;
+    public void start() {
+        ScheduledExecutorService executor;
+        synchronized (lifecycleLock) {
+            if (started) {
+                return;
+            }
+            executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
+                Thread thread = new Thread(runnable, "remote-sync");
+                thread.setDaemon(true);
+                return thread;
+            });
+            scheduler = executor;
+            started = true;
         }
-        started = true;
         long interval = Math.max(500, profile.pollIntervalMs);
-        scheduler.scheduleWithFixedDelay(this::syncSafely, 100, interval, TimeUnit.MILLISECONDS);
+        try {
+            executor.scheduleWithFixedDelay(this::syncSafely, 100, interval,
+                    TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException error) {
+            Log.d(TAG, "El sincronizador se detuvo antes de arrancar");
+        }
         startWatcher();
     }
 
-    public synchronized void stop() {
-        started = false;
-        scheduler.shutdownNow();
-        Thread watcher = watcherThread;
-        watcherThread = null;
+    /**
+     * Detiene el sondeo y el watcher. El motor puede volver a arrancarse con
+     * {@link #start()}: el ejecutor se recrea en cada arranque porque
+     * {@code shutdownNow()} no se puede reutilizar.
+     */
+    public void stop() {
+        ScheduledExecutorService executor;
+        Thread watcher;
+        SshTransport.ShellChannel shell;
+        synchronized (lifecycleLock) {
+            started = false;
+            executor = scheduler;
+            scheduler = null;
+            watcher = watcherThread;
+            watcherThread = null;
+            shell = watcherShell;
+            watcherShell = null;
+        }
+        if (executor != null) {
+            executor.shutdownNow();
+        }
         if (watcher != null) {
             watcher.interrupt();
         }
+        if (shell != null) {
+            closeQuietly(shell);
+        }
+        syncQueued.set(false);
     }
 
     /** Fuerza una sincronización con debounce (útil tras un evento ACP). */
     public void requestSync() {
-        if (!started) {
+        ScheduledExecutorService executor = scheduler;
+        if (!started || executor == null) {
             return;
         }
         if (syncQueued.compareAndSet(false, true)) {
             try {
-                scheduler.schedule(() -> {
+                executor.schedule(() -> {
                     syncQueued.set(false);
                     syncSafely();
                 }, WATCH_DEBOUNCE_MS, TimeUnit.MILLISECONDS);
-            } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            } catch (RejectedExecutionException error) {
                 syncQueued.set(false);
             }
         }
@@ -191,7 +230,8 @@ public final class RemoteSyncEngine {
     }
 
     public boolean isWatcherActive() {
-        return watcherThread != null && watcherThread.isAlive();
+        Thread watcher = watcherThread;
+        return started && watcher != null && watcher.isAlive();
     }
 
     // ------------------------------------------------------------------
@@ -214,18 +254,21 @@ public final class RemoteSyncEngine {
         if (!transport.isConnected()) {
             report.success = false;
             report.message = "SSH desconectado";
+            setStatus(report.message);
+            notifySyncError(report.message, null);
             return report;
         }
         try {
             report = syncOnce();
+            lastErrorNotified = null;
         } catch (Exception error) {
             report.success = false;
-            report.message = error.getMessage() == null ? "Error de sincronización" : error.getMessage();
+            report.message = error.getMessage() == null
+                    ? "Error de sincronización"
+                    : error.getMessage();
             Log.e(TAG, "Sincronización fallida", error);
             setStatus("Error: " + report.message);
-            if (listener != null) {
-                listener.onSyncError(report.message, error);
-            }
+            notifySyncError(report.message, error);
         }
         lastSyncAt = System.currentTimeMillis();
         lastReport = report;
@@ -242,9 +285,6 @@ public final class RemoteSyncEngine {
         Map<String, RemoteManifest.Entry> current = fetchRemoteManifest(previous);
         report.scannedFiles = current.size();
 
-        List<String> changed = new ArrayList<>();
-        List<Conflict> conflicts = new ArrayList<>();
-
         List<String> toDownload = new ArrayList<>();
         List<String> toDelete = new ArrayList<>();
 
@@ -256,13 +296,21 @@ public final class RemoteSyncEngine {
                 continue;
             }
             if (dirty.containsKey(entry.path)) {
+                if (isEmpty(entry.sha256)) {
+                    // El host no pudo hashear el archivo: se deja pendiente en
+                    // lugar de arriesgar una descarga o un conflicto falso.
+                    continue;
+                }
                 String localHash = workspace.localHash(entry.path);
                 if (localHash != null && localHash.equals(entry.sha256)) {
                     workspace.clearDirty(entry.path);
                     continue;
                 }
-                conflicts.add(new Conflict(entry.path, ConflictKind.LOCAL_MODIFIED_BOTH,
-                        localHash, entry.sha256));
+                report.conflicts.add(new Conflict(entry.path,
+                        ConflictKind.LOCAL_MODIFIED_BOTH, localHash, entry.sha256));
+                continue;
+            }
+            if (isEmpty(entry.sha256)) {
                 continue;
             }
             toDownload.add(entry.path);
@@ -273,7 +321,7 @@ public final class RemoteSyncEngine {
                 continue;
             }
             if (dirty.containsKey(path)) {
-                conflicts.add(new Conflict(path, ConflictKind.LOCAL_MODIFIED_BOTH,
+                report.conflicts.add(new Conflict(path, ConflictKind.LOCAL_MODIFIED_BOTH,
                         workspace.localHash(path), null));
                 continue;
             }
@@ -282,35 +330,42 @@ public final class RemoteSyncEngine {
 
         downloadFiles(toDownload, current, report);
         deleteLocalFiles(toDelete, report);
+        pushDirtyFiles(current, report);
 
-        pushDirtyFiles(current, report, conflicts);
-
-        // El manifiesto se persiste aunque haya conflictos: así el próximo
-        // ciclo solo reintenta lo pendiente.
+        // El manifiesto se persiste aunque haya conflictos o fallos: así el
+        // próximo ciclo solo reintenta lo pendiente.
         String[] nextManifest = new String[current.size()];
         int index = 0;
         for (RemoteManifest.Entry entry : current.values()) {
             nextManifest[index++] = RemoteManifest.format(entry);
         }
         workspace.saveManifest(nextManifest);
-        lastManifest = current;
+        lastManifest = Collections.unmodifiableMap(current);
+
+        List<String> changed = new ArrayList<>();
         changed.addAll(report.downloaded);
         changed.addAll(report.deleted);
-
-        if (!changed.isEmpty() && listener != null) {
-            listener.onRemoteChanges(Collections.unmodifiableList(changed));
+        if (!changed.isEmpty()) {
+            List<String> snapshot = Collections.unmodifiableList(new ArrayList<>(changed));
+            dispatch(() -> listener.onRemoteChanges(snapshot));
         }
-        if (!conflicts.isEmpty() && listener != null) {
-            listener.onConflicts(conflicts);
+        if (!report.conflicts.isEmpty()) {
+            List<Conflict> snapshot =
+                    Collections.unmodifiableList(new ArrayList<>(report.conflicts));
+            dispatch(() -> listener.onConflicts(snapshot));
         }
 
         report.success = true;
-        String summary = String.format(Locale.US,
+        StringBuilder summary = new StringBuilder();
+        summary.append(String.format(Locale.US,
                 "%d archivos · %d bajados · %d subidos · %d conflictos",
                 report.scannedFiles, report.downloaded.size(), report.uploaded.size(),
-                report.conflicts.size());
-        report.message = summary;
-        setStatus(summary);
+                report.conflicts.size()));
+        if (!report.failed.isEmpty()) {
+            summary.append(" · ").append(report.failed.size()).append(" fallos");
+        }
+        report.message = summary.toString();
+        setStatus(report.message);
         return report;
     }
 
@@ -321,19 +376,11 @@ public final class RemoteSyncEngine {
     private Map<String, RemoteManifest.Entry> fetchRemoteManifest(
             Map<String, RemoteManifest.Entry> previous) throws SshTransport.SshException {
 
-        String projectPath = transport.remoteProjectPath();
-        String command = "cd " + SshTransport.quote(projectPath)
-                + " && LC_ALL=C find . -type f -printf '%P|%s|%T@\\n' 2>/dev/null";
-        SshTransport.CommandResult listing = transport.runCommand(command, 60_000);
-        if (!listing.isSuccess() && listing.stdout.isEmpty()) {
-            throw new SshTransport.SshException(
-                    "No se pudo listar el proyecto remoto: " + listing.stderr, null);
-        }
-
+        String listing = fetchRemoteListing();
         Map<String, RemoteManifest.Entry> entries = new LinkedHashMap<>();
         List<String> needHash = new ArrayList<>();
 
-        for (String line : listing.stdout.split("\n")) {
+        for (String line : listing.split("\n")) {
             if (line.isEmpty()) {
                 continue;
             }
@@ -346,7 +393,8 @@ public final class RemoteSyncEngine {
                 continue;
             }
             String path = line.substring(0, first);
-            if (!NativeAgentBridge.isSafeRelativePath(path) || RemotePaths.isExcludedPath(path, excludes)) {
+            if (!NativeAgentBridge.isSafeRelativePath(path)
+                    || RemotePaths.isExcludedPath(path, excludes)) {
                 continue;
             }
             long size;
@@ -361,7 +409,8 @@ public final class RemoteSyncEngine {
             }
 
             RemoteManifest.Entry old = previous.get(path);
-            if (old != null && old.size == size && old.mtimeSeconds == mtime) {
+            if (old != null && !isEmpty(old.sha256)
+                    && old.size == size && old.mtimeSeconds == mtime) {
                 entries.put(path, old);
             } else {
                 entries.put(path, new RemoteManifest.Entry(path, size, mtime, ""));
@@ -374,16 +423,21 @@ public final class RemoteSyncEngine {
             Map<String, RemoteManifest.Entry> resolved = new LinkedHashMap<>();
             for (RemoteManifest.Entry entry : entries.values()) {
                 String hash = entry.sha256;
-                if (hash.isEmpty()) {
+                if (isEmpty(hash)) {
                     hash = hashes.get(entry.path);
                 }
-                if (hash == null || hash.isEmpty()) {
-                    // Archivo que desapareció entre el listado y el hash, o sin
-                    // permiso: se omite del manifiesto y se reintenta después.
+                if (isEmpty(hash)) {
+                    // Se conserva la entrada sin hash para que el archivo no se
+                    // interprete como borrado en el host. El próximo ciclo
+                    // reintenta el hash antes de descargar o borrar nada.
+                    resolved.put(entry.path,
+                            new RemoteManifest.Entry(entry.path, entry.size,
+                                    entry.mtimeSeconds, ""));
                     continue;
                 }
                 resolved.put(entry.path,
-                        new RemoteManifest.Entry(entry.path, entry.size, entry.mtimeSeconds, hash));
+                        new RemoteManifest.Entry(entry.path, entry.size,
+                                entry.mtimeSeconds, hash));
             }
             return resolved;
         }
@@ -391,7 +445,38 @@ public final class RemoteSyncEngine {
         return entries;
     }
 
-    private Map<String, String> fetchRemoteHashes(List<String> paths) throws SshTransport.SshException {
+    /**
+     * Lista archivos con tamaño y mtime. GNU {@code find -printf} es rápido,
+     * pero macOS/BSD no lo soporta; en ese caso se usa un recorrido portable.
+     * Un listado incompleto aborta la sincronización: interpretar archivos
+     * ausentes como borrados podría eliminar copias locales válidas.
+     */
+    private String fetchRemoteListing() throws SshTransport.SshException {
+        String projectPath = transport.remoteProjectPath();
+        String gnu = "cd " + SshTransport.quote(projectPath)
+                + " && LC_ALL=C find . -type f -printf '%P|%s|%T@\\n' 2>/dev/null";
+        SshTransport.CommandResult result = transport.runCommand(gnu, 60_000);
+        if (result.isSuccess()) {
+            return result.stdout;
+        }
+
+        String portable = "cd " + SshTransport.quote(projectPath)
+                + " && find . -type f -exec sh -c '"
+                + "for f do s=$(wc -c < \"$f\" 2>/dev/null) || continue; "
+                + "m=$(date -r \"$f\" +%s 2>/dev/null) || m=0; "
+                + "printf \"%s|%s|%s\\n\" \"${f#./}\" \"$s\" \"$m\"; done' sh {} +";
+        SshTransport.CommandResult fallback = transport.runCommand(portable, 120_000);
+        if (!fallback.isSuccess()) {
+            String detail = fallback.stderr.isEmpty() ? result.stderr : fallback.stderr;
+            throw new SshTransport.SshException(
+                    "No se pudo listar el proyecto remoto"
+                            + (detail.isEmpty() ? "" : ": " + detail), null);
+        }
+        return fallback.stdout;
+    }
+
+    private Map<String, String> fetchRemoteHashes(List<String> paths)
+            throws SshTransport.SshException {
         Map<String, String> hashes = new HashMap<>();
         String tool = resolveHashCommand();
         if (tool == null) {
@@ -468,37 +553,36 @@ public final class RemoteSyncEngine {
             sftp.cd(transport.remoteProjectPath());
             for (String path : paths) {
                 RemoteManifest.Entry entry = manifest.get(path);
-                if (entry == null) {
+                if (entry == null || isEmpty(entry.sha256)) {
                     continue;
                 }
-                File target = workspace.resolve(path);
-                File parent = target.getParentFile();
-                if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                    continue;
-                }
-                File temp = new File(target.getPath() + ".cpic-download");
+                File temp = null;
                 try {
+                    File target = workspace.resolve(path);
+                    File parent = target.getParentFile();
+                    if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                        report.failed.add(path);
+                        continue;
+                    }
+                    temp = new File(target.getPath() + ".cpic-download");
                     sftp.get(path, temp.getAbsolutePath());
                     String localHash = NativeAgentBridge.sha256File(temp);
-                    if (localHash != null && localHash.equals(entry.sha256)) {
-                        if (target.exists() && !target.delete()) {
-                            Log.w(TAG, "No se pudo reemplazar " + target);
-                        }
-                        if (!temp.renameTo(target)) {
-                            copyFile(temp, target);
-                            //noinspection ResultOfMethodCallIgnored
-                            temp.delete();
-                        }
-                        report.downloaded.add(path);
-                    } else {
+                    if (localHash == null || !localHash.equals(entry.sha256)) {
+                        Log.w(TAG, "Hash inesperado tras descargar " + path);
+                        report.failed.add(path);
+                        continue;
+                    }
+                    replaceFile(temp, target);
+                    temp = null;
+                    report.downloaded.add(path);
+                } catch (Exception error) {
+                    Log.w(TAG, "No se pudo descargar " + path, error);
+                    report.failed.add(path);
+                } finally {
+                    if (temp != null) {
                         //noinspection ResultOfMethodCallIgnored
                         temp.delete();
-                        Log.w(TAG, "Hash inesperado tras descargar " + path);
                     }
-                } catch (SftpException error) {
-                    //noinspection ResultOfMethodCallIgnored
-                    temp.delete();
-                    Log.w(TAG, "No se pudo descargar " + path, error);
                 }
             }
             return null;
@@ -509,18 +593,22 @@ public final class RemoteSyncEngine {
         for (String path : paths) {
             try {
                 File file = workspace.resolve(path);
-                if (file.isFile() && file.delete()) {
-                    report.deleted.add(path);
+                if (file.isFile()) {
+                    if (file.delete()) {
+                        report.deleted.add(path);
+                    } else {
+                        report.failed.add(path);
+                    }
                 }
             } catch (IOException error) {
                 Log.w(TAG, "Ruta local insegura al borrar: " + path, error);
+                report.failed.add(path);
             }
         }
     }
 
     private void pushDirtyFiles(Map<String, RemoteManifest.Entry> current,
-                                SyncReport report,
-                                List<Conflict> conflicts) throws SshTransport.SshException {
+                                SyncReport report) throws SshTransport.SshException {
         final Map<String, String> dirty = workspace.dirtyFiles();
         if (dirty.isEmpty()) {
             return;
@@ -535,8 +623,8 @@ public final class RemoteSyncEngine {
                 try {
                     localFile = workspace.resolve(path);
                 } catch (IOException error) {
-                    conflicts.add(new Conflict(path, ConflictKind.REMOTE_MODIFIED,
-                            null, null));
+                    Log.w(TAG, "Ruta local insegura al subir: " + path, error);
+                    report.failed.add(path);
                     continue;
                 }
                 if (!localFile.isFile()) {
@@ -545,17 +633,28 @@ public final class RemoteSyncEngine {
                 }
 
                 String localHash = NativeAgentBridge.sha256File(localFile);
-                RemoteManifest.Entry remote = current.get(path);
-                String remoteHash = remote == null ? null : remote.sha256;
-
-                boolean baseMatches = baseHash == null || baseHash.isEmpty()
-                        || (remote != null && baseHash.equals(remote.sha256))
-                        || (remote == null && localHash != null && baseHash.equals(localHash));
-                if (!baseMatches) {
-                    conflicts.add(new Conflict(path, ConflictKind.REMOTE_MODIFIED, localHash, remoteHash));
+                if (localHash == null) {
+                    Log.w(TAG, "No se pudo hashear el archivo local " + path);
+                    report.failed.add(path);
                     continue;
                 }
-                if (remote != null && localHash != null && localHash.equals(remote.sha256)) {
+                RemoteManifest.Entry remote = current.get(path);
+                String remoteHash = remote == null ? null : remote.sha256;
+                if (remote != null && isEmpty(remoteHash)) {
+                    // Contenido remoto desconocido: se conserva lo local y se
+                    // reintenta cuando el host pueda hashear el archivo.
+                    continue;
+                }
+
+                boolean baseMatches = isEmpty(baseHash)
+                        || (remote != null && baseHash.equals(remote.sha256))
+                        || (remote == null && baseHash.equals(localHash));
+                if (!baseMatches) {
+                    report.conflicts.add(new Conflict(path, ConflictKind.REMOTE_MODIFIED,
+                            localHash, remoteHash));
+                    continue;
+                }
+                if (remote != null && localHash.equals(remote.sha256)) {
                     workspace.clearDirty(path);
                     continue;
                 }
@@ -575,12 +674,12 @@ public final class RemoteSyncEngine {
 
                     long size = localFile.length();
                     long mtime = localFile.lastModified() / 1000L;
-                    current.put(path, new RemoteManifest.Entry(path, size, mtime,
-                            localHash == null ? "" : localHash));
+                    current.put(path, new RemoteManifest.Entry(path, size, mtime, localHash));
                     workspace.clearDirty(path);
                     report.uploaded.add(path);
                 } catch (Exception error) {
                     Log.w(TAG, "No se pudo subir " + path, error);
+                    report.failed.add(path);
                 }
             }
             return null;
@@ -601,34 +700,69 @@ public final class RemoteSyncEngine {
             sftp.cd(transport.remoteProjectPath());
             for (int i = 0; i < files.size(); i++) {
                 String relative = relatives.get(i);
-                ensureRemoteDirectory(sftp, RemotePaths.parentOf(relative));
-                try (InputStream input = new FileInputStream(files.get(i))) {
-                    sftp.put(input, relative);
+                try {
+                    ensureRemoteDirectory(sftp, RemotePaths.parentOf(relative));
+                    String tempRemote = relative + ".cpic-upload";
+                    try (InputStream input = new FileInputStream(files.get(i))) {
+                        sftp.put(input, tempRemote);
+                    }
+                    try {
+                        sftp.rm(relative);
+                    } catch (SftpException ignored) {
+                        // El archivo remoto aún no existía.
+                    }
+                    sftp.rename(tempRemote, relative);
                     report.uploaded.add(relative);
                 } catch (Exception error) {
                     Log.w(TAG, "No se pudo subir " + relative, error);
+                    report.failed.add(relative);
                 }
             }
             return null;
         });
 
         report.success = true;
-        report.message = report.uploaded.size() + " archivos subidos";
+        report.message = report.uploaded.size() + " archivos subidos"
+                + (report.failed.isEmpty() ? "" : " · " + report.failed.size() + " fallos");
         setStatus(report.message);
         requestSync();
         return report;
     }
 
-    /** Acepta la versión remota de un conflicto. */
+    /**
+     * Acepta la versión remota de un conflicto. Descarga a un temporal y solo
+     * reemplaza el archivo local si el hash coincide con el manifiesto, para no
+     * dejar una copia truncada si la conexión se corta a mitad.
+     */
     public void acceptRemote(String path) throws SshTransport.SshException {
+        if (path == null || !NativeAgentBridge.isSafeRelativePath(path)) {
+            throw new SshTransport.SshException("Ruta remota no válida: " + path, null);
+        }
+        RemoteManifest.Entry entry = lastManifest.get(path);
         transport.withSftp(sftp -> {
             sftp.cd(transport.remoteProjectPath());
             File target = workspace.resolve(path);
             File parent = target.getParentFile();
             if (parent != null && !parent.exists() && !parent.mkdirs()) {
-                return null;
+                throw new IOException("No se pudo crear la carpeta local de " + path);
             }
-            sftp.get(path, target.getAbsolutePath());
+            File temp = new File(target.getPath() + ".cpic-download");
+            try {
+                sftp.get(path, temp.getAbsolutePath());
+                if (entry != null && !isEmpty(entry.sha256)) {
+                    String hash = NativeAgentBridge.sha256File(temp);
+                    if (hash == null || !hash.equals(entry.sha256)) {
+                        throw new IOException("El archivo remoto cambió durante la descarga");
+                    }
+                }
+                replaceFile(temp, target);
+                temp = null;
+            } finally {
+                if (temp != null) {
+                    //noinspection ResultOfMethodCallIgnored
+                    temp.delete();
+                }
+            }
             return null;
         });
         workspace.clearDirty(path);
@@ -637,11 +771,18 @@ public final class RemoteSyncEngine {
 
     /** Fuerza la subida de la versión local de un conflicto. */
     public void keepLocal(String path) throws SshTransport.SshException {
-        workspace.markDirty(path, "");
+        if (path == null || !NativeAgentBridge.isSafeRelativePath(path)) {
+            throw new SshTransport.SshException("Ruta local no válida: " + path, null);
+        }
+        RemoteManifest.Entry entry = lastManifest.get(path);
+        workspace.markDirty(path, entry == null ? "" : entry.sha256);
         requestSync();
     }
 
     public void markLocalEdit(String path) {
+        if (path == null || !NativeAgentBridge.isSafeRelativePath(path)) {
+            return;
+        }
         RemoteManifest.Entry entry = lastManifest.get(path);
         workspace.markDirty(path, entry == null ? "" : entry.sha256);
     }
@@ -662,6 +803,9 @@ public final class RemoteSyncEngine {
     }
 
     private void watchLoop() {
+        if (!started) {
+            return;
+        }
         String projectPath = transport.remoteProjectPath();
         String command = "command -v inotifywait >/dev/null 2>&1 && cd "
                 + SshTransport.quote(projectPath)
@@ -669,7 +813,11 @@ public final class RemoteSyncEngine {
         SshTransport.ShellChannel shell = null;
         try {
             shell = transport.openShell(command);
+            watcherShell = shell;
             shell.connect();
+            if (!started) {
+                return;
+            }
             java.io.BufferedReader reader = new java.io.BufferedReader(
                     new java.io.InputStreamReader(shell.input(), "UTF-8"));
             String line;
@@ -679,10 +827,15 @@ public final class RemoteSyncEngine {
                 }
             }
         } catch (Exception error) {
-            Log.d(TAG, "watcher inotify no disponible: " + error.getMessage());
+            if (started) {
+                Log.d(TAG, "watcher inotify no disponible: " + error.getMessage());
+            }
         } finally {
+            if (watcherShell == shell) {
+                watcherShell = null;
+            }
             if (shell != null) {
-                shell.close();
+                closeQuietly(shell);
             }
         }
     }
@@ -714,6 +867,17 @@ public final class RemoteSyncEngine {
         }
     }
 
+    private static void replaceFile(File source, File target) throws IOException {
+        if (target.exists() && !target.delete()) {
+            throw new IOException("No se pudo reemplazar " + target);
+        }
+        if (!source.renameTo(target)) {
+            copyFile(source, target);
+            //noinspection ResultOfMethodCallIgnored
+            source.delete();
+        }
+    }
+
     private static void copyFile(File source, File target) throws IOException {
         try (InputStream input = new FileInputStream(source);
              FileOutputStream output = new FileOutputStream(target)) {
@@ -725,10 +889,46 @@ public final class RemoteSyncEngine {
         }
     }
 
+    private static boolean isEmpty(String value) {
+        return value == null || value.isEmpty();
+    }
+
+    private static void closeQuietly(SshTransport.ShellChannel shell) {
+        try {
+            shell.close();
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Error cerrando el watcher", error);
+        }
+    }
+
     private void setStatus(String status) {
-        lastStatus = status;
-        if (listener != null) {
-            listener.onSyncStatus(status);
+        String value = status == null ? "" : status;
+        if (value.equals(lastStatus)) {
+            return;
+        }
+        lastStatus = value;
+        dispatch(() -> listener.onSyncStatus(value));
+    }
+
+    private void notifySyncError(String message, Throwable error) {
+        long now = System.currentTimeMillis();
+        if (message.equals(lastErrorNotified)
+                && now - lastErrorNotifiedAt < ERROR_NOTIFY_INTERVAL_MS) {
+            return;
+        }
+        lastErrorNotified = message;
+        lastErrorNotifiedAt = now;
+        dispatch(() -> listener.onSyncError(message, error));
+    }
+
+    private void dispatch(Runnable action) {
+        if (listener == null) {
+            return;
+        }
+        try {
+            action.run();
+        } catch (RuntimeException error) {
+            Log.w(TAG, "El listener de sincronización falló", error);
         }
     }
 }

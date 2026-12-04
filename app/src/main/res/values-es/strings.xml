@@ -299,6 +299,7 @@
     <string name="remote_error_key_too_large">La clave es demasiado grande</string>
     <string name="remote_error_key_format">El archivo no parece una clave privada PEM/OpenSSH</string>
     <string name="remote_error_key_read">No se pudo leer la clave</string>
+    <string name="remote_error_service_start">No se pudo iniciar el servicio del agente remoto</string>
     <string name="remote_reconnect_agent">Conectar agente</string>
     <string name="remote_open_github_client">Abrir Git y GitHub</string>
 
