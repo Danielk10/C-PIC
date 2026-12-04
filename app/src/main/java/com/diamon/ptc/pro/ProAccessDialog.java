@@ -117,6 +117,7 @@ public final class ProAccessDialog {
         String[] features = new String[]{
                 activity.getString(R.string.pro_feature_ads),
                 activity.getString(R.string.pro_feature_agent),
+                activity.getString(R.string.pro_feature_github),
                 activity.getString(R.string.pro_feature_lifetime)
         };
         for (String feature : features) {

@@ -177,6 +177,95 @@ public class EditorAndUiLogicTest {
     }
 
     @Test
+    public void testPicWorkspaceKeysSeparateCAndAsm() {
+        PortConfig pic = PortRegistry.getPort(0);
+        assertTrue("PIC debe usar modo ASM", pic.hasAsmMode);
+        assertEquals("pic14_c", MainActivity.workspaceKey("pic14", pic, true));
+        assertEquals("pic14_asm", MainActivity.workspaceKey("pic14", pic, false));
+
+        PortConfig mcs51 = PortRegistry.getPort(
+                PortRegistry.findIndexByFamily("MCS-51 (8051)"));
+        assertEquals("mcs51", MainActivity.workspaceKey("mcs51", mcs51, true));
+        assertEquals("mcs51", MainActivity.workspaceKey("mcs51", mcs51, false));
+    }
+
+    @Test
+    public void testProjectManagerButtonAndGitInitRemoval() throws Exception {
+        File mainLayout = new File("app/src/main/res/layout/activity_main.xml");
+        if (!mainLayout.exists()) {
+            mainLayout = new File("src/main/res/layout/activity_main.xml");
+        }
+        String mainXml = new String(Files.readAllBytes(mainLayout.toPath()));
+        assertTrue("La pantalla principal debe tener el botón Gestión de proyectos",
+                mainXml.contains("@+id/btn_project_list"));
+        assertTrue("El nombre del proyecto debe conservar la caja gris de siempre",
+                mainXml.contains("android:background=\"#CCCCCC\""));
+        assertTrue("El selector de lenguaje debe mantener siempre una opción marcada",
+                mainXml.contains("app:selectionRequired=\"true\""));
+
+        File gitLayout = new File("app/src/main/res/layout/activity_github_client.xml");
+        if (!gitLayout.exists()) {
+            gitLayout = new File("src/main/res/layout/activity_github_client.xml");
+        }
+        String gitXml = new String(Files.readAllBytes(gitLayout.toPath()));
+        assertFalse("La ventana Git ya no debe tener Iniciar Git",
+                gitXml.contains("@+id/btn_git_init"));
+        assertFalse("La ventana Git ya no debe repetir la ayuda de Iniciar Git",
+                gitXml.contains("@string/github_git_help"));
+    }
+
+    @Test
+    public void testGithubWindowRequiresPro() throws Exception {
+        File mainActivity = new File("app/src/main/java/com/diamon/ptc/MainActivity.java");
+        if (!mainActivity.exists()) {
+            mainActivity = new File("src/main/java/com/diamon/ptc/MainActivity.java");
+        }
+        String mainSource = new String(Files.readAllBytes(mainActivity.toPath()));
+        assertTrue("El menú Git/GitHub debe pasar por el control Pro",
+                mainSource.contains("requestProThen(() -> startActivity("));
+
+        File githubActivity = new File(
+                "app/src/main/java/com/diamon/ptc/remote/GitHubClientActivity.java");
+        if (!githubActivity.exists()) {
+            githubActivity = new File(
+                    "src/main/java/com/diamon/ptc/remote/GitHubClientActivity.java");
+        }
+        String githubSource = new String(Files.readAllBytes(githubActivity.toPath()));
+        assertTrue("La ventana Git/GitHub debe comprobar el pase o la compra",
+                githubSource.contains("ProPassManager.isProActive(this)"));
+        assertTrue("La ventana Git/GitHub debe explicar que requiere Pro",
+                githubSource.contains("pro_github_requires_pro"));
+    }
+
+    @Test
+    public void testProjectStringsParity() throws Exception {        File baseStrings = new File("app/src/main/res/values/strings.xml");
+        if (!baseStrings.exists()) baseStrings = new File("src/main/res/values/strings.xml");
+        File enStrings = new File("app/src/main/res/values-en/strings.xml");
+        if (!enStrings.exists()) enStrings = new File("src/main/res/values-en/strings.xml");
+        File esStrings = new File("app/src/main/res/values-es/strings.xml");
+        if (!esStrings.exists()) esStrings = new File("src/main/res/values-es/strings.xml");
+
+        String[] requiredKeys = {
+                "name=\"btn_project_list\"",
+                "name=\"project_manager_title\"",
+                "name=\"project_new\"",
+                "name=\"project_delete_action\"",
+                "name=\"log_project_opened\"",
+                "name=\"pro_feature_github\"",
+                "name=\"pro_github_requires_pro\""
+        };
+        for (File file : new File[]{baseStrings, enStrings, esStrings}) {
+            String content = new String(Files.readAllBytes(file.toPath()));
+            for (String key : requiredKeys) {
+                assertTrue(file.getName() + " debe contener " + key,
+                        content.contains(key));
+            }
+            assertFalse(file.getName() + " no debe conservar Iniciar Git",
+                    content.contains("name=\"remote_git_init\""));
+        }
+    }
+
+    @Test
     public void testSdccPic14VsGputilsDeviceSupport() {
         File sdccPic14Header = new File("src/main/assets/data/data/com.diamon.ptc/files/usr/share/sdcc/non-free/include/pic14/pic10f200.h");
         if (!sdccPic14Header.exists()) {

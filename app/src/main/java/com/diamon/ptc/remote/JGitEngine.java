@@ -97,8 +97,17 @@ public final class JGitEngine implements GitEngine {
 
     @Override
     public void init(File directory) throws GitException {
+        init(directory, null);
+    }
+
+    /** Inicializa el repositorio con la rama inicial que usará GitHub. */
+    public void init(File directory, String initialBranch) throws GitException {
         requireSupport();
-        try (Git git = Git.init().setDirectory(directory).call()) {
+        try (Git git = Git.init()
+                .setDirectory(directory)
+                .setInitialBranch(initialBranch == null || initialBranch.trim().isEmpty()
+                        ? "main" : initialBranch.trim())
+                .call()) {
             Log.i(TAG, "Repositorio inicializado en " + git.getRepository().getDirectory());
         } catch (GitAPIException error) {
             throw new GitException("No se pudo inicializar el repositorio", error);

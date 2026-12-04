@@ -4,6 +4,8 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -29,8 +31,10 @@ import android.widget.BaseAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.PopupWindow;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.view.MenuItem;
 import android.widget.Toast;
@@ -102,8 +106,9 @@ public class MainActivity extends AppCompatActivity {
     private static final String TAG = "MainActivity";
     private static final String PREFS_NAME = "CPicPrefs";
     private static final String KEY_EXPORT_URI = "export_uri";
-    private static final String KEY_ASM_COUNTER = "asm_counter";
-    private static final String KEY_C_COUNTER = "c_counter";
+    private static final String KEY_ACTIVE_PROJECT_PREFIX = "active_project_";
+    private static final String WORKSPACE_DIR = "workspace";
+    private static final long PROJECT_AUTOSAVE_MS = 900L;
     private static final String KEY_SELECTED_LANGUAGE = "selected_language";
     private static final String KEY_SELECTED_PIC = "selected_pic";
     private static final String KEY_OPT_PACKIHX = "pref_opt_packihx";
@@ -111,31 +116,6 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_OPT_AUTO_APPLY = "pref_opt_auto_apply";
     private static final String KEY_HAS_TERMINAL_CACHE = "has_terminal_cache";
     private static final String TERMINAL_CACHE_FILE = "terminal_cache.tmp";
-
-    private static final String DEFAULT_ASM = "; Código de prueba para PIC16F628A\n" +
-            "    PROCESSOR 16F628A\n" +
-            "    INCLUDE \"p16f628a.inc\"\n\n" +
-            "    ORG 0x00\n" +
-            "START:\n" +
-            "    BANKSEL TRISB\n" +
-            "    CLRF TRISB\n" +
-            "LOOP:\n" +
-            "    MOVLW 0xFF\n" +
-            "    MOVWF PORTB\n" +
-            "    GOTO LOOP\n" +
-            "    END\n";
-
-    private static final String DEFAULT_C = "#include <pic14/pic16f628a.h>\n\n" +
-            "// Ejemplo básico para PIC16F628A\n" +
-            "void main(void) {\n" +
-            "    TRISB = 0x00; // Puerto B como salida\n" +
-            "    while(1) {\n" +
-            "        PORTB = 0xFF;\n" +
-            "        for(unsigned int i=0; i<1000; i++); // Retardo\n" +
-            "        PORTB = 0x00;\n" +
-            "        for(unsigned int i=0; i<1000; i++);\n" +
-            "    }\n" +
-            "}\n";
 
     private static final Pattern C_PATTERN = Pattern.compile("\\b(void|int|char|unsigned|if|else|while|for|return|static|const|struct|switch|case|break|volatile|typedef|enum|union|signed|long|short|float|double|sizeof|do|goto|extern|register|continue|default|auto|inline|restrict|_Bool|_Complex|_Imaginary)\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern C_PREPROCESSOR_PATTERN = Pattern.compile("(?m)^\\s*#\\s*(include|define|ifdef|ifndef|if|elif|else|endif|pragma|error|warning|undef)\\b", Pattern.CASE_INSENSITIVE);
@@ -173,7 +153,6 @@ public class MainActivity extends AppCompatActivity {
         final LinkedHashMap<String, String> files = new LinkedHashMap<>();
         String activeFile;
         String currentProjectName; // Nombre efectivo actual (visual y lógico)
-        String genericBaseName;    // Nombre genérico base (ej: asm_project1) reservado
     }
 
     private ActivityMainBinding binding;
@@ -244,6 +223,14 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_SELECTED_SUB_ARCH = "selected_sub_arch";
     private PortConfig currentPort = PortRegistry.getPort(0);
     private int currentSubArchIndex = 0;
+    private ProjectStore projectStore;
+    private ProjectStore.Project activeProject;
+    private String activeArchKey = "pic14";
+    // PIC separa C y ASM en dos espacios independientes: cada uno tiene su
+    // propia plantilla, lista de proyectos y proyecto activo.
+    private String activeWorkspaceKey = "pic14";
+    private boolean isLoadingProject;
+    private final Runnable projectAutosaveTask = this::persistActiveProject;
 
     private final List<StringBuilder> consoleLines = new ArrayList<>();
     private int currentLineIndex = -1;
@@ -258,13 +245,78 @@ public class MainActivity extends AppCompatActivity {
     private final RemoteAgentRuntime.ProjectBridge remoteProjectBridge = new RemoteAgentRuntime.ProjectBridge() {
         @Override
         public String getActiveProjectName() {
-            return resolveProjectName();
+            return activeProjectName();
+        }
+
+        @Override
+        public String getActiveProjectId() {
+            if (activeProject == null) {
+                return "";
+            }
+            // El espejo Git se separa por espacio de trabajo: dos lenguajes o
+            // arquitecturas pueden tener un proyecto con el mismo nombre sin
+            // compartir repositorio.
+            return activeWorkspaceKey + "_" + activeProject.id;
+        }
+
+        @Override
+        public String getActiveProjectLanguage() {
+            if (currentPort == null) {
+                return "";
+            }
+            if (!currentPort.hasAsmMode) {
+                return "C";
+            }
+            return workspaceIsC() ? "C" : "ASM";
+        }
+
+        @Override
+        public String getActiveProjectArchitecture() {
+            if (currentPort == null) {
+                return "";
+            }
+            StringBuilder architecture = new StringBuilder();
+            if (currentPort.familyName != null) {
+                architecture.append(currentPort.familyName);
+            }
+            if (currentPort.subArchLabels != null
+                    && currentSubArchIndex >= 0
+                    && currentSubArchIndex < currentPort.subArchLabels.length) {
+                String subArch = currentPort.subArchLabels[currentSubArchIndex];
+                if (subArch != null && !subArch.trim().isEmpty()) {
+                    if (architecture.length() > 0) {
+                        architecture.append(" · ");
+                    }
+                    architecture.append(subArch.trim());
+                }
+            }
+            return architecture.toString();
+        }
+
+        @Override
+        public String getActiveProjectMainFile() {
+            String activeFile = getCurrentState().activeFile;
+            return activeFile == null ? "" : activeFile;
         }
 
         @Override
         public java.util.Map<String, String> snapshotProjectFiles() {
-            saveActiveEditorContent();
-            return new LinkedHashMap<>(getCurrentState().files);
+            // El espejo Git puede pedir la instantánea desde un hilo de trabajo.
+            // El estado ya se actualiza en cada cambio del editor, así que solo
+            // se vuelca la vista si estamos en el hilo principal.
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                saveActiveEditorContent();
+            }
+            // Cada espacio de trabajo (por ejemplo PIC C o PIC ASM) expone solo
+            // las fuentes de su lenguaje. El espejo Git y ACP no mezclan así
+            // archivos de proyectos independientes.
+            LinkedHashMap<String, String> all = new LinkedHashMap<>();
+            if (workspaceIsC()) {
+                all.putAll(cState.files);
+            } else {
+                all.putAll(asmState.files);
+            }
+            return all;
         }
 
         @Override
@@ -290,18 +342,14 @@ public class MainActivity extends AppCompatActivity {
         gpUtils = new GpUtilsExecutor(this);
         sdcc = new SdccExecutor(this);
 
-        initInitialGenericNames();
-        initModuleStates();
+        initProjectWorkspace();
         RemoteAgentRuntime.get().bindProjectBridge(remoteProjectBridge);
-
-        currentModeIsC = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getBoolean(KEY_SELECTED_LANGUAGE, false);
-        binding.toggleLanguage.check(currentModeIsC ? binding.btnLangC.getId() : binding.btnLangAsm.getId());
 
         setupFolderPicker();
         setupSourceFilePicker();
         setupListeners();
         setupLogCopySupport();
-        renderCurrentModule();
+        loadActiveProjectForWorkspace();
         initResources();
         setupArchitectureSpinner();
 
@@ -727,33 +775,229 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void initInitialGenericNames() {
-        // Calcular nombres genéricos al inicio. Se incrementan para que sean únicos.
-        int nextAsm = resolveNextProjectIndex("asm_project", KEY_ASM_COUNTER);
-        int nextC = resolveNextProjectIndex("c_project", KEY_C_COUNTER);
-
-        // Guardamos el nuevo contador para la próxima vez
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
-                .putInt(KEY_ASM_COUNTER, nextAsm)
-                .putInt(KEY_C_COUNTER, nextC)
-                .apply();
-
-        asmState.genericBaseName = "asm_project" + nextAsm;
-        asmState.currentProjectName = asmState.genericBaseName;
-
-        cState.genericBaseName = "c_project" + nextC;
-        cState.currentProjectName = cState.genericBaseName;
+    /**
+     * Prepara el almacén persistente y recupera la arquitectura guardada.
+     * No crea proyectos nuevos: la carga real ocurre después de enlazar la UI.
+     */
+    private void initProjectWorkspace() {
+        projectStore = new ProjectStore(
+                new File(getFilesDir(), WORKSPACE_DIR),
+                new File(getFilesDir(), "projects"));
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        int savedArch = prefs.getInt(KEY_SELECTED_ARCH, 0);
+        currentPort = PortRegistry.getPort(savedArch);
+        activeArchKey = architectureKey(currentPort);
+        currentSubArchIndex = prefs.getInt(KEY_SELECTED_SUB_ARCH, 0);
+        currentModeIsC = savedLanguageIsC(activeArchKey, currentPort);
+        activeWorkspaceKey = workspaceKey(activeArchKey, currentPort, currentModeIsC);
+        // Los proyectos antiguos eran globales; los de ensamblador se envían
+        // al espacio ASM de PIC y el resto al espacio C.
+        projectStore.migrateLegacy("pic14_c", "pic14_asm");
     }
 
-    private void initModuleStates() {
-        // Iniciamos con el archivo principal usando el nombre genérico calculado
-        String asmFile = asmState.genericBaseName + ".asm";
-        asmState.files.put(asmFile, DEFAULT_ASM);
-        asmState.activeFile = asmFile;
+    private void loadActiveProjectForWorkspace() {
+        if (projectStore == null || currentPort == null) {
+            return;
+        }
+        String savedId = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getString(activeProjectKey(activeWorkspaceKey), null);
+        ProjectStore.Project project = savedId == null
+                ? null : projectStore.get(activeWorkspaceKey, savedId);
+        if (project == null) {
+            boolean cWorkspace = workspaceIsC();
+            String cCode = cWorkspace
+                    ? PortRegistry.getSampleCode(
+                            currentPort, currentSubArchIndex, null, true)
+                    : "";
+            String asmCode = !cWorkspace && currentPort.hasAsmMode
+                    ? PortRegistry.getSampleCode(
+                            currentPort, currentSubArchIndex, null, false)
+                    : "";
+            // La plantilla usa el nombre técnico histórico en minúsculas y sin
+            // numeración: asm_project para ensamblador y c_project para C.
+            String templateName = workspaceIsC() ? "c_project" : "asm_project";
+            project = projectStore.getOrCreateTemplate(
+                    activeWorkspaceKey,
+                    templateName,
+                    currentSubArchIndex,
+                    cCode,
+                    asmCode);
+        }
+        activateProject(project, false);
+    }
 
-        String cFile = cState.genericBaseName + ".c";
-        cState.files.put(cFile, DEFAULT_C);
-        cState.activeFile = cFile;
+    /**
+     * Carga un proyecto en los dos estados de edición (C y ASM) y actualiza la
+     * pestaña principal. El proyecto anterior se guarda antes de cambiar.
+     */
+    private void activateProject(ProjectStore.Project project, boolean saveCurrent) {
+        if (project == null) {
+            return;
+        }
+        if (saveCurrent && activeProject != null
+                && !activeProject.id.equals(project.id)) {
+            persistActiveProject();
+        }
+        isLoadingProject = true;
+        try {
+            activeProject = project;
+            ProjectStore.Snapshot snapshot = projectStore.load(project);
+            if (snapshot.isEmpty()) {
+                snapshot = buildSeedSnapshot(project);
+                projectStore.save(project, snapshot);
+            }
+            applySnapshot(project, snapshot);
+            if (currentPort != null && currentPort.hasSubArchitectures()
+                    && snapshot.subArch >= 0
+                    && snapshot.subArch < currentPort.subArchLabels.length) {
+                currentSubArchIndex = snapshot.subArch;
+                if (binding != null && binding.spinnerSubArch != null) {
+                    binding.spinnerSubArch.setSelection(currentSubArchIndex);
+                }
+            }
+            currentModeIsC = workspaceIsC();
+            if (binding != null) {
+                binding.toggleLanguage.check(currentModeIsC
+                        ? binding.btnLangC.getId() : binding.btnLangAsm.getId());
+            }
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                    .putString(activeProjectKey(activeWorkspaceKey), project.id)
+                    .putBoolean(languageKey(activeArchKey), currentModeIsC)
+                    .apply();
+            renderCurrentModule();
+        } finally {
+            isLoadingProject = false;
+        }
+    }
+
+    private void applySnapshot(ProjectStore.Project project, ProjectStore.Snapshot snapshot) {
+        cState.files.clear();
+        cState.files.putAll(snapshot.cFiles);
+        asmState.files.clear();
+        asmState.files.putAll(snapshot.asmFiles);
+
+        cState.currentProjectName = project.name;
+        asmState.currentProjectName = project.name;
+        cState.activeFile = resolveActiveFile(snapshot.activeC, cState.files, true);
+        asmState.activeFile = resolveActiveFile(snapshot.activeAsm, asmState.files, false);
+
+        if (workspaceIsC()) {
+            ensureStateHasFile(cState, true);
+        } else {
+            ensureStateHasFile(asmState, false);
+        }
+    }
+
+    private String resolveActiveFile(String preferred,
+                                     LinkedHashMap<String, String> files,
+                                     boolean cMode) {
+        if (preferred != null && files.containsKey(preferred)) {
+            return preferred;
+        }
+        String wanted = cMode ? ".c" : ".asm";
+        for (String name : files.keySet()) {
+            if (name.toLowerCase(Locale.US).endsWith(wanted)) {
+                return name;
+            }
+        }
+        return files.isEmpty() ? null : files.keySet().iterator().next();
+    }
+
+    private void ensureStateHasFile(ModuleState state, boolean cMode) {
+        if (!state.files.isEmpty()) {
+            if (state.activeFile == null || !state.files.containsKey(state.activeFile)) {
+                state.activeFile = state.files.keySet().iterator().next();
+            }
+            return;
+        }
+        String base = activeProject == null ? "main" : activeProject.id;
+        String name = base + (cMode ? ".c" : ".asm");
+        String code = "";
+        if (activeProject != null && activeProject.template && currentPort != null) {
+            code = PortRegistry.getSampleCode(
+                    currentPort, currentSubArchIndex, null, cMode);
+        }
+        state.files.put(name, code == null ? "" : code);
+        state.activeFile = name;
+    }
+
+    private ProjectStore.Snapshot buildSeedSnapshot(ProjectStore.Project project) {
+        ProjectStore.Snapshot snapshot = new ProjectStore.Snapshot();
+        String base = project == null ? "main" : project.id;
+        boolean cWorkspace = workspaceIsC();
+        if (cWorkspace) {
+            String cCode = currentPort == null ? ""
+                    : PortRegistry.getSampleCode(
+                            currentPort, currentSubArchIndex, getSelectedDevice(), true);
+            String cName = base + ".c";
+            snapshot.cFiles.put(cName, cCode == null ? "" : cCode);
+            snapshot.activeC = cName;
+            snapshot.mode = ProjectStore.MODE_C;
+        } else {
+            String asmCode = currentPort == null ? ""
+                    : PortRegistry.getSampleCode(
+                            currentPort, currentSubArchIndex, getSelectedDevice(), false);
+            String asmName = base + ".asm";
+            snapshot.asmFiles.put(asmName, asmCode == null ? "" : asmCode);
+            snapshot.activeAsm = asmName;
+            snapshot.mode = ProjectStore.MODE_ASM;
+        }
+        snapshot.subArch = currentSubArchIndex;
+        return snapshot;
+    }
+
+    private static String architectureKey(PortConfig port) {
+        if (port == null) {
+            return "pic14";
+        }
+        String key = ProjectStore.sanitizeId(port.sdccArch);
+        return key.isEmpty() ? "pic14" : key;
+    }
+
+    /**
+     * PIC usa dos espacios de trabajo independientes para que los proyectos de
+     * C y de ensamblador no compartan lista, plantilla ni proyecto activo. El
+     * resto de arquitecturas mantiene una única clave.
+     */
+    static String workspaceKey(String archKey, PortConfig port, boolean cMode) {
+        if (port != null && port.hasAsmMode) {
+            return archKey + (cMode ? "_c" : "_asm");
+        }
+        return archKey;
+    }
+
+    /** Lenguaje del espacio de trabajo activo. */
+    private boolean workspaceIsC() {
+        if (currentPort == null || !currentPort.hasAsmMode) {
+            return true;
+        }
+        return activeWorkspaceKey != null && activeWorkspaceKey.endsWith("_c");
+    }
+
+    private static String languageKey(String archKey) {
+        return KEY_SELECTED_LANGUAGE + "_" + archKey;
+    }
+
+    /**
+     * Recupera el último lenguaje usado en una arquitectura. Las versiones
+     * anteriores guardaban una única preferencia global; se usa como respaldo
+     * la primera vez que se abre cada arquitectura.
+     */
+    private boolean savedLanguageIsC(String archKey, PortConfig port) {
+        if (port == null || !port.hasAsmMode) {
+            return true;
+        }
+        android.content.SharedPreferences prefs =
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String key = languageKey(archKey);
+        if (prefs.contains(key)) {
+            return prefs.getBoolean(key, false);
+        }
+        return prefs.getBoolean(KEY_SELECTED_LANGUAGE, false);
+    }
+
+    private static String activeProjectKey(String archKey) {
+        return KEY_ACTIVE_PROJECT_PREFIX + archKey;
     }
     
     private void setupLogCopySupport() {
@@ -882,7 +1126,9 @@ public class MainActivity extends AppCompatActivity {
             RemoteGuideDialog.show(this);
             return true;
         } else if (id == R.id.action_github_client) {
-            startActivity(new Intent(this, GitHubClientActivity.class));
+            // Git/GitHub es una función Pro: pase de 15 minutos o compra.
+            requestProThen(() -> startActivity(
+                    new Intent(MainActivity.this, GitHubClientActivity.class)));
             return true;
         } else if (id == R.id.action_change_export_folder) {
             launchFolderPicker(true);
@@ -1001,19 +1247,24 @@ public class MainActivity extends AppCompatActivity {
         binding.btnAssemble.setOnClickListener(v -> assembleCode());
         binding.btnViewHex.setOnClickListener(v -> viewGeneratedFile(".hex"));
         binding.btnExport.setOnClickListener(v -> exportFiles());
-        
-        // Listener para el nombre del proyecto (Sincronización en tiempo real)
-        binding.editProjectName.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
-            
-            @Override
-            public void afterTextChanged(Editable s) {
-                if (isUpdatingProjectName) return;
-                
-                String inputName = s.toString().trim();
-                syncProjectNameAndRenameTab(inputName);
+        if (binding.btnProjectList != null) {
+            binding.btnProjectList.setOnClickListener(v -> showProjectManagerDialog());
+        }
+
+        // El nombre se aplica al terminar de editar, no en cada pulsación:
+        // renombrar el archivo principal con textos intermedios (por ejemplo
+        // "P" mientras se escribe "Plantilla") corrompía el proyecto.
+        binding.editProjectName.setOnFocusChangeListener((view, hasFocus) -> {
+            if (!hasFocus) {
+                commitProjectNameEdit();
             }
+        });
+        binding.editProjectName.setOnEditorActionListener((view, actionId, event) -> {
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_DONE) {
+                view.clearFocus();
+                return true;
+            }
+            return false;
         });
 
         if (binding.textLineNumbers != null && binding.editAsm != null) {
@@ -1037,6 +1288,7 @@ public class MainActivity extends AppCompatActivity {
                 RemoteAgentRuntime.get().onLocalEditorChange(
                         getCurrentState().activeFile,
                         s == null ? "" : s.toString());
+                scheduleProjectAutosave();
             }
         });
 
@@ -1048,66 +1300,146 @@ public class MainActivity extends AppCompatActivity {
         });
 
         binding.toggleLanguage.addOnButtonCheckedListener((group, checkedId, isChecked) -> {
-            if (!isChecked) return;
+            if (!isChecked || isLoadingProject) return;
             boolean targetIsC = checkedId == binding.btnLangC.getId();
             if (targetIsC == currentModeIsC) return;
 
+            if (currentPort != null && currentPort.hasAsmMode) {
+                switchPicLanguage(targetIsC);
+                return;
+            }
+
             saveActiveEditorContentForMode(currentModeIsC);
+            ensureStateHasFile(targetIsC ? cState : asmState, targetIsC);
             currentModeIsC = targetIsC;
             getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
                     .edit()
-                    .putBoolean(KEY_SELECTED_LANGUAGE, currentModeIsC)
+                    .putBoolean(languageKey(activeArchKey), currentModeIsC)
                     .apply();
             renderCurrentModule();
             loadDeviceList();
+            scheduleProjectAutosave();
             log(getString(isCurrentCMode() ? R.string.log_mode_c_selected : R.string.log_mode_asm_selected));
         });
     }
+
+    /**
+     * Cambia entre los espacios PIC de C y ASM. Cada lenguaje conserva su
+     * propia lista y su proyecto activo; el proyecto actual se guarda antes de
+     * cargar el del otro espacio.
+     */
+    private void switchPicLanguage(boolean targetIsC) {
+        if (targetIsC == currentModeIsC) {
+            return;
+        }
+        commitProjectNameEdit();
+        cancelProjectAutosave();
+        persistActiveProject();
+        currentModeIsC = targetIsC;
+        activeWorkspaceKey = workspaceKey(activeArchKey, currentPort, targetIsC);
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .edit()
+                .putBoolean(languageKey(activeArchKey), targetIsC)
+                .apply();
+        activeProject = null;
+        loadActiveProjectForWorkspace();
+        loadDeviceList();
+        log(getString(targetIsC
+                ? R.string.log_mode_c_selected : R.string.log_mode_asm_selected));
+    }
     
     /**
-     * Sincroniza el nombre del proyecto con la pestaña principal en tiempo real.
+     * Aplica el nombre escrito en el campo al proyecto activo. Se invoca al
+     * perder el foco, al pulsar Done, al cambiar de lenguaje y al pausar la
+     * app; así el renombrado nunca usa texto intermedio.
+     */
+    private void commitProjectNameEdit() {
+        if (binding == null || binding.editProjectName == null
+                || isUpdatingProjectName || isLoadingProject) {
+            return;
+        }
+        CharSequence text = binding.editProjectName.getText();
+        syncProjectNameAndRenameTab(text == null ? "" : text.toString().trim());
+    }
+
+    /**
+     * Sincroniza el nombre del proyecto con la pestaña principal.
      */
     private void syncProjectNameAndRenameTab(String inputName) {
-        ModuleState state = getCurrentState();
-        String oldEffectiveName = state.currentProjectName;
-        String newEffectiveName;
-        
-        // Si el usuario borra todo el texto, volvemos al nombre genérico (ej. asm_project1)
-        if (inputName.isEmpty()) {
-            newEffectiveName = state.genericBaseName;
-        } else {
-            // Si el usuario escribe algo, ese es el nuevo nombre
-            newEffectiveName = normalizeProjectName(inputName, isCurrentCMode());
+        if (activeProject == null) {
+            return;
         }
-        
-        if (newEffectiveName.equals(oldEffectiveName)) return;
+        String newName = normalizeProjectName(inputName);
+        if (newName.isEmpty()) {
+            // Entrada inválida: se restaura el nombre vigente sin renombrar.
+            isUpdatingProjectName = true;
+            binding.editProjectName.setText(activeProject.name);
+            binding.editProjectName.setSelection(binding.editProjectName.getText().length());
+            isUpdatingProjectName = false;
+            return;
+        }
+        if (newName.equals(activeProject.name)) {
+            return;
+        }
+        String oldName = activeProject.name;
+        activeProject.name = newName;
+        cState.currentProjectName = newName;
+        asmState.currentProjectName = newName;
 
-        // Intentar renombrar la pestaña que coincide con el nombre anterior
-        // Esto asegura que la pestaña principal siempre tenga el nombre del proyecto
-        String ext = isCurrentCMode() ? ".c" : ".asm";
-        String oldFileName = oldEffectiveName + ext;
-        String newFileName = newEffectiveName + ext;
-
-        if (state.files.containsKey(oldFileName)) {
-            // Renombrar la clave en el mapa preservando el contenido
-            String content = state.files.remove(oldFileName);
-            
-            // Colocamos el contenido en la nueva clave (nuevo nombre)
-            if (content != null) {
-                state.files.put(newFileName, content);
-            }
-
-            // Si el archivo activo era el que renombramos, actualizamos la referencia
-            if (oldFileName.equals(state.activeFile)) {
-                state.activeFile = newFileName;
-            }
-            
-            // Actualizamos el nombre actual del proyecto en el estado
-            state.currentProjectName = newEffectiveName;
-
+        boolean renamed = renameProjectMainFile(cState, oldName, newName, true);
+        renamed |= renameProjectMainFile(asmState, oldName, newName, false);
+        if (renamed) {
             refreshTabs();
-            RemoteAgentRuntime.get().onLocalEditorChange(newFileName, content);
+            ModuleState current = getCurrentState();
+            if (current.activeFile != null && current.files.containsKey(current.activeFile)) {
+                loadActiveFileInEditor();
+            }
         }
+        scheduleProjectAutosave();
+    }
+
+    /**
+     * Renombra el archivo principal del proyecto conservando su contenido.
+     * El identificador de carpeta no cambia: el nombre visible vive en los
+     * metadatos, así que renombrar no mueve ni duplica carpetas.
+     */
+    private boolean renameProjectMainFile(ModuleState state, String oldName,
+                                          String newName, boolean cMode) {
+        if (activeProject == null) {
+            return false;
+        }
+        String extension = cMode ? ".c" : ".asm";
+        String candidate = oldName + extension;
+        if (!state.files.containsKey(candidate)) {
+            String stable = activeProject.id + extension;
+            if (state.files.containsKey(stable)) {
+                candidate = stable;
+            } else if (state.activeFile != null
+                    && state.activeFile.toLowerCase(Locale.US).endsWith(extension)
+                    && state.files.containsKey(state.activeFile)) {
+                candidate = state.activeFile;
+            } else {
+                for (String name : state.files.keySet()) {
+                    if (name.toLowerCase(Locale.US).endsWith(extension)) {
+                        candidate = name;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!state.files.containsKey(candidate)) {
+            return false;
+        }
+        String target = newName + extension;
+        if (candidate.equals(target) || state.files.containsKey(target)) {
+            return false;
+        }
+        String content = state.files.remove(candidate);
+        state.files.put(target, content == null ? "" : content);
+        if (candidate.equals(state.activeFile)) {
+            state.activeFile = target;
+        }
+        return true;
     }
 
     private ModuleState getCurrentState() {
@@ -1126,15 +1458,12 @@ public class MainActivity extends AppCompatActivity {
             binding.editAsm.setHint(currentPort != null && currentPort.editorHintC != null ? currentPort.editorHintC : getString(R.string.hint_editor_c));
         }
 
-        // Configurar el EditText con el nombre del usuario.
-        // Si el nombre actual es el genérico, dejamos el campo vacío (o con hint)
-        // para indicar que no hay un nombre personalizado aún.
-        if (state.currentProjectName.equals(state.genericBaseName)) {
-            binding.editProjectName.setText("");
-            binding.editProjectName.setHint(state.genericBaseName);
-        } else {
-            binding.editProjectName.setText(state.currentProjectName);
-        }
+        // Todos los proyectos, incluido el proyecto base, se pueden renombrar
+        // desde este campo. El identificador de carpeta no cambia.
+        binding.editProjectName.setEnabled(true);
+        binding.editProjectName.setHint(getString(R.string.hint_project_name));
+        binding.editProjectName.setText(
+                state.currentProjectName == null ? "" : state.currentProjectName);
 
         refreshTabs();
         loadActiveFileInEditor();
@@ -1219,15 +1548,16 @@ public class MainActivity extends AppCompatActivity {
 
         refreshTabs();
         loadActiveFileInEditor();
+        scheduleProjectAutosave();
     }
 
     private void removeSourceFromProjectIfExists(String fileName) {
-        String projectName = resolveProjectName(); // Obtener nombre actual
+        String projectName = activeProjectName(); // Obtener nombre actual
         if (projectName == null) {
             return;
         }
 
-        File file = new File(getProjectDir(projectName), fileName);
+        File file = new File(activeProjectDir(), fileName);
         if (file.exists()) {
             if (file.delete()) {
                 log(getString(R.string.log_file_detached, fileName));
@@ -1276,6 +1606,7 @@ public class MainActivity extends AppCompatActivity {
                     refreshTabs();
                     loadActiveFileInEditor();
                     RemoteAgentRuntime.get().onLocalEditorChange(name, "");
+                    scheduleProjectAutosave();
                 })
                 .setNegativeButton(getString(R.string.btn_cancel), null)
                 .show();
@@ -1351,6 +1682,15 @@ public class MainActivity extends AppCompatActivity {
                 log(getString(R.string.log_file_skipped_ext, name));
                 continue;
             }
+            // En PIC cada lenguaje tiene su propio proyecto: no se importan
+            // fuentes del otro lenguaje dentro del espacio activo.
+            if (currentPort != null && currentPort.hasAsmMode) {
+                boolean matchesWorkspace = workspaceIsC() ? isCFile : isAsmFile;
+                if (!matchesWorkspace) {
+                    log(getString(R.string.log_file_skipped_ext, name));
+                    continue;
+                }
+            }
 
             ModuleState targetState = isCFile ? cState : asmState;
             String content = readTextFromUri(uri);
@@ -1390,6 +1730,7 @@ public class MainActivity extends AppCompatActivity {
             }
             refreshTabs();
             loadActiveFileInEditor();
+            scheduleProjectAutosave();
             log(getString(R.string.log_import_success, totalImported));
         } else {
             log(getString(R.string.log_no_valid_files_imported));
@@ -1488,6 +1829,7 @@ public class MainActivity extends AppCompatActivity {
             refreshEditorHighlighting();
             updateLineNumbers();
             RemoteAgentRuntime.get().onLocalEditorChange(state.activeFile, newCode);
+            scheduleProjectAutosave();
             String deviceName = (selectedDevice != null && !selectedDevice.isEmpty())
                     ? selectedDevice
                     : currentPort.familyName;
@@ -1502,6 +1844,7 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton(getString(R.string.btn_yes), (d, w) -> {
                     binding.editAsm.setText("");
                     saveActiveEditorContent();
+                    scheduleProjectAutosave();
                 })
                 .setNegativeButton(getString(R.string.btn_cancel), null)
                 .show();
@@ -1520,6 +1863,268 @@ public class MainActivity extends AppCompatActivity {
         if (textView != null) {
             textView.setMovementMethod(LinkMovementMethod.getInstance());
         }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    // Proyectos por arquitectura y lenguaje
+    // ═══════════════════════════════════════════════════════════════════
+
+    private void showProjectManagerDialog() {
+        if (projectStore == null || isFinishing() || isDestroyed()) {
+            return;
+        }
+        commitProjectNameEdit();
+        persistActiveProject();
+        List<ProjectStore.Project> projects = projectStore.list(activeWorkspaceKey);
+
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(4), dp(4), dp(4), dp(4));
+
+        final AlertDialog[] holder = new AlertDialog[1];
+        for (ProjectStore.Project project : projects) {
+            list.addView(buildProjectRow(project, holder));
+        }
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(list);
+
+        String family = currentPort == null ? "" : currentPort.familyName;
+        if (currentPort != null && currentPort.hasAsmMode) {
+            family = family + " · " + (workspaceIsC() ? "C" : "ASM");
+        }
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.project_manager_title, family))
+                .setView(scroll)
+                .setPositiveButton(R.string.project_new, (d, w) -> showNewProjectDialog())
+                .setNegativeButton(R.string.btn_close, null)
+                .create();
+        holder[0] = dialog;
+        dialog.show();
+    }
+
+    private View buildProjectRow(ProjectStore.Project project,
+                                 AlertDialog[] dialogHolder) {
+        boolean isActive = activeProject != null && activeProject.id.equals(project.id);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(10), dp(10), dp(6), dp(10));
+        row.setBackgroundResource(android.R.drawable.list_selector_background);
+        row.setOnClickListener(v -> {
+            if (dialogHolder[0] != null) {
+                dialogHolder[0].dismiss();
+            }
+            openProjectFromManager(project);
+        });
+
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView name = new TextView(this);
+        String displayName = project.name;
+        name.setText(isActive
+                ? getString(R.string.project_current_name, displayName)
+                : displayName);
+        name.setTextColor(0xFFFFFFFF);
+        name.setTextSize(15f);
+        name.setTypeface(name.getTypeface(), android.graphics.Typeface.BOLD);
+        info.addView(name);
+
+        List<String> files = ProjectStore.listSourceFiles(project.dir);
+        String summary = files.isEmpty()
+                ? getString(R.string.project_files_empty)
+                : getResources().getQuantityString(R.plurals.project_files_count,
+                        files.size(), files.size())
+                        + " · " + TextUtils.join(", ", files);
+        TextView detail = new TextView(this);
+        detail.setText(summary);
+        detail.setTextColor(0xFF90A4AE);
+        detail.setTextSize(11f);
+        detail.setMaxLines(2);
+        detail.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(detail);
+        row.addView(info);
+
+        MaterialButton delete = new MaterialButton(this);
+        delete.setText(R.string.project_delete_action);
+        delete.setTextSize(11f);
+        delete.setAllCaps(false);
+        delete.setMinWidth(0);
+        delete.setMinimumWidth(0);
+        delete.setPadding(dp(10), dp(4), dp(10), dp(4));
+        delete.setTextColor(Color.WHITE);
+        delete.setBackgroundTintList(
+                ColorStateList.valueOf(getColor(R.color.accent_red)));
+        delete.setOnClickListener(v -> {
+            if (dialogHolder[0] != null) {
+                dialogHolder[0].dismiss();
+            }
+            confirmDeleteProject(project);
+        });
+        row.addView(delete);
+        return row;
+    }
+
+    private void openProjectFromManager(ProjectStore.Project project) {
+        if (project == null) {
+            return;
+        }
+        if (activeProject != null && activeProject.id.equals(project.id)) {
+            return;
+        }
+        persistActiveProject();
+        activateProject(project, false);
+        log(getString(R.string.log_project_opened, project.name));
+    }
+
+    private void showNewProjectDialog() {
+        if (projectStore == null || isFinishing() || isDestroyed()) {
+            return;
+        }
+        final EditText input = new EditText(this);
+        input.setHint(R.string.project_name_hint);
+        input.setSingleLine(true);
+        input.setTextColor(0xFF121212);
+        input.setHintTextColor(0xFF5F6368);
+        input.setBackgroundResource(android.R.drawable.editbox_background_normal);
+        input.setPadding(dp(12), dp(10), dp(12), dp(10));
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        FrameLayout container = new FrameLayout(this);
+        int horizontal = dp(20);
+        container.setPadding(horizontal, dp(8), horizontal, 0);
+        container.addView(input);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.project_create_title)
+                .setView(container)
+                .setPositiveButton(R.string.project_create_action, null)
+                .setNegativeButton(R.string.btn_cancel, null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String name = normalizeProjectName(input.getText().toString());
+                    if (name.isEmpty()) {
+                        input.setError(getString(R.string.project_name_required));
+                        return;
+                    }
+                    ProjectStore.Project created = createProjectFromTemplate(name);
+                    if (created == null) {
+                        input.setError(getString(R.string.project_duplicate));
+                        return;
+                    }
+                    dialog.dismiss();
+                    openProjectFromManager(created);
+                    log(getString(R.string.project_created, created.name));
+                }));
+        dialog.show();
+        input.requestFocus();
+    }
+
+    /**
+     * Crea un proyecto a partir de la plantilla de la arquitectura activa. La
+     * plantilla conserva el código de ejemplo y los includes; el archivo
+     * principal del proyecto nuevo toma su propio nombre.
+     */
+    private ProjectStore.Project createProjectFromTemplate(String name) {
+        String id = ProjectStore.sanitizeId(name);
+        if (id.isEmpty() || ProjectStore.TEMPLATE_ID.equals(id)) {
+            return null;
+        }
+        ProjectStore.Project template = projectStore.get(activeWorkspaceKey,
+                ProjectStore.TEMPLATE_ID);
+        ProjectStore.Snapshot seed = template == null
+                ? buildSeedSnapshot(null) : projectStore.load(template);
+        ProjectStore.Snapshot copy = new ProjectStore.Snapshot();
+        boolean cWorkspace = workspaceIsC();
+        if (cWorkspace) {
+            copy.cFiles.putAll(seed.cFiles);
+            copy.activeC = renameSeedMainFile(copy.cFiles, seed.activeC, id, ".c");
+            copy.mode = ProjectStore.MODE_C;
+        } else {
+            copy.asmFiles.putAll(seed.asmFiles);
+            copy.activeAsm = renameSeedMainFile(copy.asmFiles, seed.activeAsm, id, ".asm");
+            copy.mode = ProjectStore.MODE_ASM;
+        }
+        copy.subArch = currentSubArchIndex;
+        if (copy.cFiles.isEmpty() && copy.asmFiles.isEmpty()) {
+            ProjectStore.Snapshot fallback = buildSeedSnapshot(null);
+            copy.cFiles.putAll(fallback.cFiles);
+            copy.asmFiles.putAll(fallback.asmFiles);
+            copy.activeC = renameSeedMainFile(copy.cFiles, fallback.activeC, id, ".c");
+            copy.activeAsm = renameSeedMainFile(copy.asmFiles, fallback.activeAsm, id, ".asm");
+            copy.mode = fallback.mode;
+        }
+        return projectStore.create(activeWorkspaceKey, name, copy);
+    }
+
+    private String renameSeedMainFile(LinkedHashMap<String, String> files,
+                                      String activeName, String projectId,
+                                      String extension) {
+        if (files.isEmpty()) {
+            return "";
+        }
+        String source = null;
+        if (activeName != null && files.containsKey(activeName)
+                && activeName.toLowerCase(Locale.US).endsWith(extension)) {
+            source = activeName;
+        }
+        if (source == null) {
+            for (String name : files.keySet()) {
+                if (name.toLowerCase(Locale.US).endsWith(extension)) {
+                    source = name;
+                    break;
+                }
+            }
+        }
+        if (source == null) {
+            source = files.keySet().iterator().next();
+        }
+        String target = projectId + extension;
+        if (source.equals(target) || files.containsKey(target)) {
+            return source;
+        }
+        String content = files.remove(source);
+        files.put(target, content == null ? "" : content);
+        return target;
+    }
+
+    private void confirmDeleteProject(ProjectStore.Project project) {
+        String displayName = project.name;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.project_delete_title)
+                .setMessage(getString(R.string.project_delete_msg, displayName))
+                .setPositiveButton(R.string.project_delete_action, (d, w) -> {
+                    boolean wasActive = activeProject != null
+                            && activeProject.id.equals(project.id);
+                    if (!projectStore.delete(project)) {
+                        Toast.makeText(MainActivity.this,
+                                R.string.project_delete_failed, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (wasActive) {
+                        // Como cualquier proyecto, si se borra el activo se abre
+                        // otro de la lista. Solo si no queda ninguno se recurre
+                        // al proyecto base de la arquitectura.
+                        activeProject = null;
+                        List<ProjectStore.Project> remaining =
+                                projectStore.list(activeWorkspaceKey);
+                        if (!remaining.isEmpty()) {
+                            activateProject(remaining.get(0), false);
+                        } else {
+                            loadActiveProjectForWorkspace();
+                        }
+                    }
+                    log(getString(R.string.project_deleted, displayName));
+                    showProjectManagerDialog();
+                })
+                .setNegativeButton(R.string.btn_cancel, null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setTextColor(getColor(R.color.accent_red)));
+        dialog.show();
     }
 
     private void saveActiveEditorContent() {
@@ -1571,21 +2176,35 @@ public class MainActivity extends AppCompatActivity {
                     continue;
                 }
                 String content = entry.getValue() == null ? "" : entry.getValue();
-                ModuleState targetState = isCSourceFile(fileName)
-                        ? cState
-                        : (isAsmSourceFile(fileName) ? asmState : current);
+                ModuleState targetState;
+                if (currentPort != null && currentPort.hasAsmMode) {
+                    // El proyecto del espacio activo solo admite su lenguaje.
+                    boolean matchesWorkspace = workspaceIsC()
+                            ? isCSourceFile(fileName) : isAsmSourceFile(fileName);
+                    if (!matchesWorkspace) {
+                        continue;
+                    }
+                    targetState = current;
+                } else {
+                    targetState = isCSourceFile(fileName)
+                            ? cState
+                            : (isAsmSourceFile(fileName) ? asmState : current);
+                }
 
-                String placeholderName = targetState.genericBaseName + (targetState == cState ? ".c" : ".asm");
-                String placeholderDefault = targetState == cState ? DEFAULT_C : DEFAULT_ASM;
-                if (targetState.currentProjectName.equals(targetState.genericBaseName)
-                        && targetState.files.size() == 1
+                // Si la pestaña única es el archivo principal vacío, se sustituye
+                // por el archivo que llega del agente o de Git.
+                String placeholderName = targetState.currentProjectName
+                        + (targetState == cState ? ".c" : ".asm");
+                if (targetState.files.size() == 1
                         && targetState.files.containsKey(placeholderName)
-                        && placeholderDefault.equals(targetState.files.get(placeholderName))
                         && !fileName.equals(placeholderName)) {
-                    targetState.files.remove(placeholderName);
-                    targetState.activeFile = fileName;
-                    if (targetState == current) {
-                        activeFileReplacedByNew = true;
+                    String placeholderContent = targetState.files.get(placeholderName);
+                    if (placeholderContent == null || placeholderContent.trim().isEmpty()) {
+                        targetState.files.remove(placeholderName);
+                        targetState.activeFile = fileName;
+                        if (targetState == current) {
+                            activeFileReplacedByNew = true;
+                        }
                     }
                 }
 
@@ -1654,6 +2273,7 @@ public class MainActivity extends AppCompatActivity {
                     updateEditorRemoteBadge();
                 }
             }
+            scheduleProjectAutosave();
         }
     }
 
@@ -1931,10 +2551,30 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onNothingSelected(android.widget.AdapterView<?> parent) {}
         });
+        // El Spinner no siempre dispara onItemSelected al recuperar la selección
+        // guardada; se aplica explícitamente para dejar visibles los controles
+        // de la arquitectura activa.
+        onArchitectureChanged(savedArch);
     }
 
     private void onArchitectureChanged(int portIndex) {
-        currentPort = PortRegistry.getPort(portIndex);
+        PortConfig nextPort = PortRegistry.getPort(portIndex);
+        String nextArchKey = architectureKey(nextPort);
+        boolean nextIsC = savedLanguageIsC(nextArchKey, nextPort);
+        String nextWorkspaceKey = workspaceKey(nextArchKey, nextPort, nextIsC);
+        boolean workspaceChanged = !nextWorkspaceKey.equals(activeWorkspaceKey);
+        if (workspaceChanged) {
+            persistActiveProject();
+            activeArchKey = nextArchKey;
+            currentPort = nextPort;
+            currentModeIsC = nextIsC;
+            activeWorkspaceKey = nextWorkspaceKey;
+            activeProject = null;
+            loadActiveProjectForWorkspace();
+        } else {
+            currentPort = nextPort;
+            activeArchKey = nextArchKey;
+        }
 
         // Sub-architecture spinner
         if (currentPort.hasSubArchitectures()) {
@@ -1944,10 +2584,11 @@ public class MainActivity extends AppCompatActivity {
             subAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
             binding.spinnerSubArch.setAdapter(subAdapter);
 
-            int savedSub = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getInt(KEY_SELECTED_SUB_ARCH, 0);
-            if (savedSub >= 0 && savedSub < currentPort.subArchLabels.length) {
-                binding.spinnerSubArch.setSelection(savedSub);
+            if (currentSubArchIndex < 0
+                    || currentSubArchIndex >= currentPort.subArchLabels.length) {
+                currentSubArchIndex = 0;
             }
+            binding.spinnerSubArch.setSelection(currentSubArchIndex);
             binding.spinnerSubArch.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
                 @Override
                 public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
@@ -1967,6 +2608,7 @@ public class MainActivity extends AppCompatActivity {
                                     binding.editAsm.setSelection(binding.editAsm.getText().length());
                                     refreshEditorHighlighting();
                                     updateLineNumbers();
+                                    scheduleProjectAutosave();
                                 }
                             }
                         }
@@ -2019,6 +2661,7 @@ public class MainActivity extends AppCompatActivity {
                 String newCode = PortRegistry.getSampleCode(currentPort, currentSubArchIndex, null, isCurrentCMode());
                 if (newCode != null && !newCode.isEmpty()) {
                     state.files.put(state.activeFile, newCode);
+                    scheduleProjectAutosave();
                 }
             }
         }
@@ -2171,6 +2814,7 @@ public class MainActivity extends AppCompatActivity {
             binding.editAsm.setSelection(binding.editAsm.getText().length());
             refreshEditorHighlighting();
             updateLineNumbers();
+            scheduleProjectAutosave();
         }
     }
 
@@ -2198,9 +2842,9 @@ public class MainActivity extends AppCompatActivity {
 
         String selectedDevice = getSelectedDevice();
 
-        String projectName = resolveProjectName();
+        String projectName = activeProjectName();
 
-        File projectDir = getProjectDir(projectName);
+        File projectDir = activeProjectDir();
         if (!projectDir.exists() && !projectDir.mkdirs()) {
             log(getString(R.string.log_cant_create_project_dir));
             return;
@@ -2649,56 +3293,79 @@ public class MainActivity extends AppCompatActivity {
         RemoteAgentRuntime.get().publishBuildLog(fullLog);
     }
 
-    private File getProjectDir(String projectName) {
-        return new File(new File(getFilesDir(), "projects"), projectName);
+    /**
+     * Carpeta del proyecto activo. El identificador de carpeta es estable y no
+     * cambia cuando el usuario edita el nombre visible.
+     */
+    private File activeProjectDir() {
+        if (activeProject != null) {
+            return activeProject.dir;
+        }
+        File fallback = new File(new File(getFilesDir(), WORKSPACE_DIR), "tmp");
+        if (!fallback.exists()) {
+            //noinspection ResultOfMethodCallIgnored
+            fallback.mkdirs();
+        }
+        return fallback;
+    }
+
+    private String activeProjectName() {
+        return activeProject == null ? "tmp" : activeProject.name;
+    }
+
+    /** Nombre visible saneado: solo letras, números y guion bajo. */
+    private String normalizeProjectName(String name) {
+        String clean = ProjectStore.sanitizeId(name);
+        // Evita proyectos llamados solo "_" cuando la entrada no aporta letras
+        // ni números (por ejemplo "!!!") y mantiene el identificador igual al
+        // nombre visible para que el archivo principal siempre coincida.
+        if (clean.isEmpty() || !clean.matches(".*[A-Za-z0-9].*")) {
+            return "";
+        }
+        return clean;
+    }
+
+    /** Guarda el estado completo del proyecto activo en su espacio de trabajo. */
+    private void persistActiveProject() {
+        if (projectStore == null || activeProject == null) {
+            return;
+        }
+        if (binding != null && binding.editAsm != null) {
+            saveActiveEditorContent();
+        }
+        ProjectStore.Snapshot snapshot = new ProjectStore.Snapshot();
+        if (workspaceIsC()) {
+            snapshot.cFiles.putAll(cState.files);
+            snapshot.activeC = cState.activeFile;
+            snapshot.mode = ProjectStore.MODE_C;
+        } else {
+            snapshot.asmFiles.putAll(asmState.files);
+            snapshot.activeAsm = asmState.activeFile;
+            snapshot.mode = ProjectStore.MODE_ASM;
+        }
+        snapshot.subArch = currentSubArchIndex;
+        projectStore.save(activeProject, snapshot);
     }
 
     /**
-     * Devuelve el nombre actual del proyecto. 
-     * Si el usuario escribió algo, devuelve eso (sanitizado).
-     * Si no, devuelve el genérico (ej. asm_project1).
+     * Guarda poco después del último cambio para no escribir el proyecto en
+     * cada pulsación del editor.
      */
-    private String resolveProjectName() {
-        return getCurrentState().currentProjectName;
+    private void scheduleProjectAutosave() {
+        if (isLoadingProject || projectStore == null) {
+            return;
+        }
+        mainHandler.removeCallbacks(projectAutosaveTask);
+        mainHandler.postDelayed(projectAutosaveTask, PROJECT_AUTOSAVE_MS);
     }
 
-    private String normalizeProjectName(String name, boolean isC) {
-        String trimmed = name.trim().replaceAll("[^a-zA-Z0-9_]", "_");
-        if (trimmed.isEmpty()) {
-            // Esto no debería ocurrir gracias a la lógica del TextWatcher, pero por seguridad:
-            return isC ? cState.genericBaseName : asmState.genericBaseName;
-        }
-        return trimmed;
+    private void cancelProjectAutosave() {
+        mainHandler.removeCallbacks(projectAutosaveTask);
     }
 
-    private int resolveNextProjectIndex(String projectPrefix, String counterKey) {
-        android.content.SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-        int max = prefs.getInt(counterKey, 0);
-        File projectsDir = new File(getFilesDir(), "projects");
-        File[] dirs = projectsDir.listFiles();
-        if (dirs != null) {
-            for (File dir : dirs) {
-                if (!dir.isDirectory()) continue;
-                String name = dir.getName();
-                if (!name.startsWith(projectPrefix)) continue;
-                String suffix = name.substring(projectPrefix.length());
-                if (suffix.isEmpty()) continue;
-                boolean allDigits = true;
-                for (int i = 0; i < suffix.length(); i++) {
-                    if (!Character.isDigit(suffix.charAt(i))) {
-                        allDigits = false;
-                        break;
-                    }
-                }
-                if (!allDigits) continue;
-                try {
-                    int n = Integer.parseInt(suffix);
-                    if (n > max) max = n;
-                } catch (NumberFormatException ignored) {
-                }
-            }
-        }
-        return max + 1;
+    private int dp(float value) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()));
     }
 
     private void applyOptionalPostProcessing(File projectDir, String outputBaseName) {
@@ -2836,12 +3503,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void runPackihxNow() {
-        String projectName = resolveProjectName();
+        String projectName = activeProjectName();
         if (projectName == null) {
             log(getString(R.string.log_compile_first));
             return;
         }
-        File projectDir = getProjectDir(projectName);
+        File projectDir = activeProjectDir();
         File hexFile = findFirstWithExtension(projectDir, ".hex");
         if (hexFile == null) {
             hexFile = findFirstWithExtension(projectDir, ".ihx");
@@ -2864,12 +3531,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void runMakebinNow() {
-        String projectName = resolveProjectName();
+        String projectName = activeProjectName();
         if (projectName == null) {
             log(getString(R.string.log_compile_first));
             return;
         }
-        File projectDir = getProjectDir(projectName);
+        File projectDir = activeProjectDir();
         File hexFile = findFirstWithExtension(projectDir, ".hex");
         if (hexFile == null) {
             hexFile = findFirstWithExtension(projectDir, ".ihx");
@@ -2899,12 +3566,12 @@ public class MainActivity extends AppCompatActivity {
             log(getString(R.string.log_simulator_not_available, family));
             return;
         }
-        String projectName = resolveProjectName();
+        String projectName = activeProjectName();
         if (projectName == null) {
             log(getString(R.string.log_compile_first));
             return;
         }
-        File projectDir = getProjectDir(projectName);
+        File projectDir = activeProjectDir();
         File hexFile = findFirstWithExtension(projectDir, ".hex");
         if (hexFile == null) {
             hexFile = findFirstWithExtension(projectDir, ".ihx");
@@ -2961,13 +3628,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void viewGeneratedFile(String extension) {
-        String projectName = resolveProjectName();
+        String projectName = activeProjectName();
         if (projectName == null) {
             log(getString(R.string.log_compile_first));
             return;
         }
 
-        File projectDir = getProjectDir(projectName);
+        File projectDir = activeProjectDir();
         File hexTarget = new File(projectDir, projectName + ".hex");
         if (!hexTarget.exists()) hexTarget = findFirstWithExtension(projectDir, ".hex");
         if (hexTarget == null) hexTarget = findFirstWithExtension(projectDir, ".ihx");
@@ -3193,13 +3860,13 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void exportToSelectedFolder(Uri treeUri) {
-        String projectName = resolveProjectName();
+        String projectName = activeProjectName();
         // Nota: Ya no forzamos rename aquí, confiamos en la sincronización en tiempo real.
         
         refreshTabs();
         loadActiveFileInEditor();
 
-        File projectDir = getProjectDir(projectName);
+        File projectDir = activeProjectDir();
         persistCurrentModuleSources(projectDir);
 
         executeAsync(() -> {
@@ -3906,6 +4573,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        commitProjectNameEdit();
+        cancelProjectAutosave();
+        persistActiveProject();
         RemoteAgentRuntime.get().unbindEditor();
         mainHandler.removeCallbacks(proPassTicker);
         if (mBannerAdView != null) {

@@ -2,9 +2,9 @@
 
 **Proyecto:** C-PIC Compiler
 **Rama:** `feature/remote-agent-acp`
-**Versión objetivo:** 1.4.24 (versionCode 44)
+**Versión objetivo:** 1.4.25 (versionCode 45)
 **Fecha:** diciembre de 2026
-**Estado:** implementación base y acceso Pro completados; release instalada y verificada en dispositivo; validación de Keystore/compra y Play pendientes
+**Estado:** implementación base, acceso Pro y proyectos persistentes por arquitectura y lenguaje completados; release 1.4.25 pendiente de instalar y verificar en dispositivo; validación de Keystore/compra y Play pendientes
 
 ---
 
@@ -45,7 +45,7 @@ La app debe:
 | Secretos | Android Keystore AES-256/GCM | Nunca se guardan contraseñas, passphrases ni tokens en texto plano. |
 | Confianza SSH | TOFU explícito con huella SHA-256 | El usuario aprueba la huella; si cambia, la conexión se rechaza. |
 | Servicio | Foreground Service `dataSync` | Play exige notificación visible para trabajo largo; evita permisos de `connectedDevice`. |
-| Acceso Pro | Pase de 15 min con rewarded o compra `remove_ads` | Desbloquea ACP/SSH y quita anuncios; el pase se respalda en Firestore y en un archivo firmado. |
+| Acceso Pro | Pase de 15 min con rewarded o compra `remove_ads` | Desbloquea ACP/SSH y la ventana Git/GitHub, y quita anuncios; el pase se respalda en Firestore y en un archivo firmado. |
 | Guía | `RemoteGuideDialog` gratuita | Linux, Windows y macOS con comandos copiables, separada de la configuración. |
 
 ### 2.1. Flujo de una sesión
@@ -176,6 +176,11 @@ Además:
 - Al compilar (`sdcc`) o ensamblar (`gpasm`/`gplink`) en `MainActivity`, el log
   completo se guarda en `cpic_build_output.txt` y se envía automáticamente a la
   carpeta de trabajo remota para darle contexto al agente ACP.
+- Al conectar ACP/SSH, la app crea o actualiza el archivo de instrucciones del
+  agente configurado: `AGENTS.md` para Codex, OpenCode y Antigravity,
+  `CLAUDE.md` para Claude Code y `GEMINI.md` para Gemini CLI. El bloque incluye
+  el proyecto activo, el modo C/ASM, la arquitectura, los archivos y las reglas
+  de compilación y log; las notas del usuario fuera del bloque se conservan.
 - Los archivos `.c`, `.h`, `.asm` y `.inc` descargados desde el PC actualizan
   las pestañas y el editor de `MainActivity` (incluso al volver desde la pantalla
   del agente).
@@ -186,10 +191,12 @@ Además:
 - Operaciones: `clone`, `status`, `stageAll`, `commit`, `push`, `pull`,
   `branches`, `currentBranch`, `checkout`, `setRemoteUrl`, `recentCommits`.
 - **Ventana Git y GitHub (`GitHubClientActivity`):** accesible desde el
-  menú principal (**Git/GitHub**) sin requerir conexión SSH. Permite iniciar
-  sesión con token personal (PAT) o correo + token, consultar/crear repositorios
-  con `GitHubApiClient` y operar `init`, `clone`, `commit`, `push`, `pull` y
-  cambio de ramas directamente sobre el proyecto de C-PIC en
+  menú principal (**Git/GitHub**) sin requerir conexión SSH. Es una función Pro:
+  MainActivity muestra el pase de 15 minutos o la compra antes de abrirla, y la
+  propia ventana vuelve a comprobar el acceso. Permite iniciar sesión con token
+  personal (PAT) o correo + token, consultar/crear repositorios con
+  `GitHubApiClient` y operar `init`, `clone`, `commit`, `push`, `pull` y cambio
+  de ramas directamente sobre el proyecto de C-PIC en
   `filesDir/github-projects/<proyecto>/`.
 - El token de GitHub se usa solo para autenticación API/HTTPS y se guarda cifrado.
 - La URL de creación del token usa la descripción **C PIC Compiler** y los permisos `repo` + `user:email`.
@@ -197,9 +204,11 @@ Además:
   OpenCode y Antigravity CLI), muestra una tarjeta con instalación e inicio de
   sesión por agente y añade los pasos para generar la clave SSH, copiar la
   clave pública, probarla e importar la privada en el móvil.
-- Al crear un repositorio se clona de inmediato en el proyecto local. El
-  `.gitignore` generado es propio de C y ensamblador (objetos, mapas, listados,
-  hexadecimales y binarios), sin reglas de Java ni Android.
+- Al crear un repositorio se exporta el proyecto activo (solo sus fuentes
+  C o ASM, según el espacio de trabajo), se clona en el espejo local y se sube
+  con el primer commit. El `.gitignore` generado es propio de C y ensamblador
+  (objetos, mapas, listados, hexadecimales y binarios), sin reglas de Java ni
+  Android.
 - La ventana de ramas muestra un selector con las ramas locales, un campo de
   nombre y el botón **Crear rama** al lado; la rama nueva queda seleccionada y
   el botón principal solo cambia de rama.
@@ -356,9 +365,21 @@ dedicado al protocolo.
 - [x] Token HTTPS cifrado en `SecureStore`.
 - [x] SSH Git con la misma clave y política de huellas.
 - [x] Confirmación antes de reemplazar el espejo al clonar.
-- [x] Creación de repositorios con README automático, `.gitignore` propio de
-      C/ASM y licencia elegida (MIT, Apache 2.0, GPL 3.0) mediante la API de
-      GitHub. El repositorio se clona automáticamente al crearlo.
+- [x] **Nuevo repositorio** crea el repositorio, clona el espejo local, escribe
+      el `.gitignore` de C/ASM, sube las fuentes del espacio activo (C o ASM)
+      y hace el commit y push iniciales. README y licencia (MIT, Apache 2.0,
+      GPL 3.0) siguen siendo opcionales. Se eliminó **Iniciar Git** por
+      redundante; **Clonar** sigue disponible para repositorios existentes.
+- [x] El espejo Git usa la arquitectura, el espacio C/ASM y el identificador
+      estable del proyecto, de modo que renombrarlo no crea otra carpeta ni
+      pierde el repositorio y dos espacios no comparten espejo.
+- [x] Proyectos persistentes por arquitectura en
+      `filesDir/workspace/<espacio>/`: en PIC, `pic14_c` y `pic14_asm` tienen
+      listas, plantillas y proyectos activos independientes; lista, apertura,
+      creación y borrado desde el botón **Gestión de proyectos**; proyecto base editable y
+      borrable como cualquier otro; metadatos con nombre visible, modo y archivo
+      activo; fuentes `.c`, `.h`, `.asm` e `.inc` separadas por lenguaje;
+      migración única de los proyectos antiguos.
 - [x] Ventana de ramas con selector de ramas locales, campo de nombre y botón
       **Crear rama** al lado; la rama creada aparece seleccionada y el botón
       principal solo cambia de rama.
@@ -427,12 +448,16 @@ dedicado al protocolo.
       intermedio. El texto de compra indica que quita los anuncios de por vida.
       No muestra contador interno y el botón Cancelar vuelve a ser de texto,
       como en PIC-k150.
-- [x] Cadenas de recursos en inglés y español sincronizadas (370/370/370).
+- [x] Cadenas de recursos en inglés y español sincronizadas, incluidas las de
+      proyectos y repositorios.
 - [x] `assembleRelease` verde, incluido `lintVitalRelease`, y APK firmado con
       certificado de producción (`firma_c_pic_compiler.jks`) + `google-services.json` real.
 - [x] Release 1.4.24 (versionCode 44) instalada y abierta en TECNO BF7 (Android 12,
       arm64-v8a); verificados barra Pro, contador en el menú superior derecho y
       botón Enviar.
+- [ ] Release 1.4.25 (versionCode 45): instalar y verificar proyectos por
+      arquitectura, cambio de proyecto, creación, borrado y subida del proyecto
+      al crear un repositorio.
 - [ ] Validar en dispositivo el Keystore, el pase completo, el rewarded y la compra.
 - [ ] Pipeline CI automatizado.
 - [ ] Pruebas en dispositivo: API 24, 26, 34, 35 y 37.

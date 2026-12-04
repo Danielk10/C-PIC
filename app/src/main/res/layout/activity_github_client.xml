@@ -302,17 +302,6 @@
                             app:cornerRadius="10dp" />
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_git_init"
-                            style="@style/Widget.CPic.Button"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:layout_weight="1"
-                            android:minHeight="48dp"
-                            android:text="@string/remote_git_init"
-                            app:cornerRadius="10dp" />
-
-                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_git_clone"
                             style="@style/Widget.CPic.Button"
                             android:layout_width="0dp"
@@ -323,14 +312,6 @@
                             android:text="@string/remote_git_clone"
                             app:cornerRadius="10dp" />
                     </LinearLayout>
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:text="@string/github_git_help"
-                        android:textColor="#78909C"
-                        android:textSize="11sp" />
 
                     <TextView
                         android:layout_width="match_parent"

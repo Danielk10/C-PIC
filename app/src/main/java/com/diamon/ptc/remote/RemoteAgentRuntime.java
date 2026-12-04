@@ -40,6 +40,30 @@ public final class RemoteAgentRuntime {
     public interface ProjectBridge {
         String getActiveProjectName();
 
+        /**
+         * Identificador estable del proyecto dentro de su arquitectura. No
+         * cambia cuando el usuario edita el nombre visible, así que el espejo
+         * Git conserva su repositorio al renombrar.
+         */
+        default String getActiveProjectId() {
+            return getActiveProjectName();
+        }
+
+        /** Lenguaje activo del proyecto: {@code C}, {@code ASM} o vacío. */
+        default String getActiveProjectLanguage() {
+            return "";
+        }
+
+        /** Arquitectura o familia activa; solo se usa como contexto del agente. */
+        default String getActiveProjectArchitecture() {
+            return "";
+        }
+
+        /** Archivo principal abierto en el editor, si se conoce. */
+        default String getActiveProjectMainFile() {
+            return "";
+        }
+
         Map<String, String> snapshotProjectFiles();
 
         void applyRemoteProjectSync(Map<String, String> updatedFiles, List<String> deletedFiles);
@@ -355,6 +379,42 @@ public final class RemoteAgentRuntime {
         }
         String name = bridge.getActiveProjectName();
         return name == null ? "" : name.trim();
+    }
+
+    public String activeAppProjectId() {
+        ProjectBridge bridge = projectBridge;
+        if (bridge == null) {
+            return "";
+        }
+        String id = bridge.getActiveProjectId();
+        return id == null ? "" : id.trim();
+    }
+
+    public String activeAppProjectLanguage() {
+        ProjectBridge bridge = projectBridge;
+        if (bridge == null) {
+            return "";
+        }
+        String language = bridge.getActiveProjectLanguage();
+        return language == null ? "" : language.trim();
+    }
+
+    public String activeAppProjectArchitecture() {
+        ProjectBridge bridge = projectBridge;
+        if (bridge == null) {
+            return "";
+        }
+        String architecture = bridge.getActiveProjectArchitecture();
+        return architecture == null ? "" : architecture.trim();
+    }
+
+    public String activeAppProjectMainFile() {
+        ProjectBridge bridge = projectBridge;
+        if (bridge == null) {
+            return "";
+        }
+        String mainFile = bridge.getActiveProjectMainFile();
+        return mainFile == null ? "" : mainFile.trim();
     }
 
     public Map<String, String> snapshotAppProjectFiles() {

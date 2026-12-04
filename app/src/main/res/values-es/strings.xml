@@ -23,6 +23,27 @@
     <string name="btn_c_sdcc">C (SDCC)</string>
     <string name="label_project">PROYECTO:</string>
     <string name="hint_project_name">nombre_del_proyecto</string>
+    <string name="btn_project_list">Gestión de proyectos</string>
+    <string name="project_manager_title">Proyectos · %1$s</string>
+    <string name="project_current_name">%1$s (activo)</string>
+    <string name="project_files_empty">Sin archivos</string>
+    <plurals name="project_files_count">
+        <item quantity="one">%1$d archivo</item>
+        <item quantity="other">%1$d archivos</item>
+    </plurals>
+    <string name="project_new">Nuevo</string>
+    <string name="project_create_title">Nuevo proyecto</string>
+    <string name="project_name_hint">nombre_del_proyecto</string>
+    <string name="project_name_required">Escribe un nombre</string>
+    <string name="project_duplicate">Ya existe un proyecto con ese nombre</string>
+    <string name="project_create_action">Crear</string>
+    <string name="project_created">Proyecto creado: %1$s</string>
+    <string name="project_delete_action">Eliminar</string>
+    <string name="project_delete_title">Eliminar proyecto</string>
+    <string name="project_delete_msg">Se eliminarán los archivos de «%1$s». Esta acción no se puede deshacer.</string>
+    <string name="project_delete_failed">No se pudo eliminar el proyecto</string>
+    <string name="project_deleted">Proyecto eliminado: %1$s</string>
+    <string name="log_project_opened">Proyecto abierto: %1$s</string>
 
     <!-- activity_main.xml - Editor -->
     <string name="label_editor">EDITOR</string>
@@ -239,7 +260,6 @@
     <string name="remote_send">Enviar</string>
     <string name="remote_cancel">Cancelar</string>
     <string name="remote_hint_prompt">Instrucción para el agente…</string>
-    <string name="github_git_help">Iniciar Git crea el repositorio local con el proyecto de la app. Clonar trae un repositorio de GitHub.</string>
     <string name="remote_git_idle">Git: sin repositorio</string>
     <string name="remote_hint_git_url">URL del repositorio</string>
     <string name="remote_hint_git_token">Token de GitHub</string>
@@ -247,7 +267,6 @@
     <string name="remote_hint_git_email">Correo del autor de commits</string>
     <string name="remote_hint_commit_message">Mensaje del commit</string>
     <string name="remote_git_status">Estado</string>
-    <string name="remote_git_init">Iniciar Git</string>
     <string name="remote_git_clone">Clonar</string>
     <string name="remote_git_clone_confirm">Clonar reemplaza la copia local de la app con el contenido del repositorio. ¿Deseas continuar?</string>
     <string name="remote_git_commit">Commit</string>
@@ -314,8 +333,8 @@
     <string name="github_new_repo_private">Repositorio privado</string>
     <string name="github_create_action">Crear</string>
     <string name="github_repo_created">Repositorio creado: %1$s</string>
+    <string name="github_repo_uploaded">Proyecto subido: %1$s (%2$d archivos fuente)</string>
     <string name="github_local_project_label">Proyecto de la app: %1$s</string>
-    <string name="github_repo_initialized">Git iniciado con %1$d archivos de la app</string>
     <string name="github_clone_confirm">Clonar reemplaza la copia local de la app con el contenido del repositorio. ¿Deseas continuar?</string>
     <string name="github_init_first">Inicia o clona un repositorio primero</string>
     <string name="github_branch_name_hint">Nombre de la nueva rama</string>
@@ -335,10 +354,12 @@
     <string name="menu_pro_price">Pro (%1$s)</string>
     <string name="menu_pro_lifetime">👑 Pro Permanente</string>
     <string name="pro_title">⭐ C PIC Compiler Pro</string>
-    <string name="pro_subtitle">Desbloquea el agente ACP/SSH y quita los anuncios de por vida.</string>
+    <string name="pro_subtitle">Desbloquea el agente ACP/SSH, Git/GitHub y quita los anuncios de por vida.</string>
     <string name="pro_feature_ads">Quitar anuncios de por vida</string>
     <string name="pro_feature_agent">Agente ACP/SSH sin límite de tiempo</string>
+    <string name="pro_feature_github">Control de versiones Git/GitHub</string>
     <string name="pro_feature_lifetime">Pago único, sin suscripción</string>
+    <string name="pro_github_requires_pro">Git/GitHub es una función Pro. Activa el pase de 15 minutos o compra Pro.</string>
     <string name="pro_btn_watch_rewarded">🎬 Ver Video - Pase Gratis de 15 min</string>
     <string name="pro_btn_loading_rewarded">🎬 Cargando video…</string>
     <string name="pro_btn_buy_lifetime">👑 Comprar Pro de por vida · %1$s</string>
@@ -412,7 +433,6 @@
     <string name="github_token_saved">Token guardado. Verifica la cuenta para cargar los repositorios.</string>
     <string name="github_sign_out_to_edit">Cierra la sesión primero para editar los datos de la cuenta.</string>
     <string name="github_repo_private_suffix">privado</string>
-    <string name="github_repo_created_templates">Repositorio creado con contenido inicial: %1$s</string>
     <string name="menu_pro_timer">⭐ Pro %1$d min</string>
     <string name="github_repo_sign_in_required">Inicia sesión en GitHub para ver o crear repositorios.</string>
     <string name="github_git_sign_in_required">Inicia sesión en GitHub para usar Git en la app.</string>

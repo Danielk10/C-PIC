@@ -9,6 +9,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -196,13 +197,23 @@ public final class RemoteAgentController {
                 connected.set(true);
                 emitTranscript(TranscriptKind.SYSTEM, "Conectado. Proyecto: " + transport.remoteProjectPath());
                 RemoteSyncEngine.SyncReport initial = sync.syncNow();
+                boolean seededProject = false;
                 if (initial.success && initial.scannedFiles == 0) {
                     int seeded = RemoteAgentRuntime.get().syncAppProjectToWorkspace(workspace);
                     if (seeded > 0) {
-                        RemoteSyncEngine.SyncReport uploaded = sync.uploadProject();
-                        emitTranscript(TranscriptKind.SYSTEM,
-                                "Proyecto de la app creado en el host (" + uploaded.uploaded.size() + " archivos)");
+                        seededProject = true;
                     }
+                }
+                // El agente debe encontrar las instrucciones del proyecto al
+                // arrancar. Se crean después de la sincronización inicial para
+                // no perderlas al descargar el contenido remoto.
+                createAgentInstructions();
+                if (seededProject) {
+                    RemoteSyncEngine.SyncReport uploaded = sync.uploadProject();
+                    emitTranscript(TranscriptKind.SYSTEM,
+                            "Proyecto de la app creado en el host (" + uploaded.uploaded.size() + " archivos)");
+                } else if (initial.success) {
+                    sync.syncNow();
                 }
                 sync.start();
                 startAgent();
@@ -262,6 +273,38 @@ public final class RemoteAgentController {
     // ------------------------------------------------------------------
     // Agente ACP
     // ------------------------------------------------------------------
+
+    /**
+     * Escribe el archivo de instrucciones del agente CLI en el espejo local y
+     * lo marca para subirlo. El bloque generado se actualiza sin borrar las
+     * notas que el usuario haya añadido alrededor.
+     */
+    private void createAgentInstructions() {
+        if (workspace == null || sync == null) {
+            return;
+        }
+        RemoteAgentRuntime runtime = RemoteAgentRuntime.get();
+        String fileName = AgentInstructions.fileNameFor(profile);
+        Map<String, String> appFiles = runtime.snapshotAppProjectFiles();
+        java.util.Collection<String> files = appFiles.isEmpty()
+                ? sync.manifestIndex().keySet()
+                : appFiles.keySet();
+        String generated = AgentInstructions.build(
+                runtime.activeAppProjectName(),
+                runtime.activeAppProjectLanguage(),
+                runtime.activeAppProjectArchitecture(),
+                runtime.activeAppProjectMainFile(),
+                files);
+        String merged = AgentInstructions.merge(workspace.readText(fileName), generated);
+        if (workspace.writeText(fileName, merged)) {
+            sync.markLocalEdit(fileName);
+            emitTranscript(TranscriptKind.SYSTEM,
+                    "Instrucciones del agente preparadas: " + fileName);
+        } else {
+            emitTranscript(TranscriptKind.SYSTEM,
+                    "No se pudo preparar el archivo de instrucciones " + fileName);
+        }
+    }
 
     private void startAgent() {
         String command = profile.effectiveAgentCommand();

@@ -112,7 +112,7 @@ La arquitectura completa, las fases y los criterios de aceptación están en
 
 | Componente | Versión / Valor |
 |---|---|
-| **Versión Actual** | `1.4.24` (Código de versión `44`) |
+| **Versión Actual** | `1.4.25` (Código de versión `45`) |
 | **Android Compile SDK** | `android-37` (Android 17) |
 | **Android Target SDK** | `37` (Android 17) |
 | **Android Min SDK** | `24` (Android 7.0 Nougat) |

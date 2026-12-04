@@ -21,8 +21,10 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.diamon.ptc.ProjectStore;
 import com.diamon.ptc.R;
 import com.diamon.ptc.databinding.ActivityGithubClientBinding;
+import com.diamon.ptc.pro.ProPassManager;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -93,6 +95,14 @@ public final class GitHubClientActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // La ventana Git/GitHub es Pro. MainActivity muestra el diálogo con el
+        // pase de 15 minutos o la compra; esta comprobación protege aperturas
+        // restauradas o lanzadas desde otro punto.
+        if (!ProPassManager.isProActive(this)) {
+            Toast.makeText(this, R.string.pro_github_requires_pro, Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         binding = ActivityGithubClientBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
         setSupportActionBar(binding.toolbar);
@@ -249,7 +259,6 @@ public final class GitHubClientActivity extends AppCompatActivity {
         binding.btnNewGithubRepo.setOnClickListener(view -> showCreateRepoDialog());
 
         binding.btnGitStatus.setOnClickListener(view -> refreshGitStatus());
-        binding.btnGitInit.setOnClickListener(view -> initLocalRepo());
         binding.btnGitClone.setOnClickListener(view -> confirmClone());
         binding.btnGitCommit.setOnClickListener(view -> commitLocalRepo());
         binding.btnGitPush.setOnClickListener(view -> pushLocalRepo());
@@ -427,7 +436,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
 
         CheckBox readmeBox = new CheckBox(this);
         readmeBox.setText(R.string.github_new_repo_readme);
-        readmeBox.setChecked(true);
+        readmeBox.setChecked(false);
         container.addView(readmeBox);
 
         String[] licenseKeys = {"mit", "apache-2.0", "gpl-3.0", null};
@@ -458,14 +467,14 @@ public final class GitHubClientActivity extends AppCompatActivity {
         container.addView(dialogLabel(R.string.github_label_gitignore));
         container.addView(gitignoreSpinner);
 
-        readmeBox.setOnCheckedChangeListener((button, checked) -> {
-            licenseSpinner.setEnabled(checked);
-            gitignoreSpinner.setEnabled(checked);
-        });
+        readmeBox.setOnCheckedChangeListener((button, checked) ->
+                licenseSpinner.setEnabled(checked));
+        licenseSpinner.setEnabled(readmeBox.isChecked());
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(container);
 
+        final String[] identity = resolveCommitIdentity();
         new AlertDialog.Builder(this)
                 .setTitle(R.string.github_new_repo)
                 .setView(scroll)
@@ -476,38 +485,65 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     boolean autoInit = readmeBox.isChecked();
                     String license = autoInit
                             ? licenseKeys[licenseSpinner.getSelectedItemPosition()] : null;
-                    String gitignore = autoInit
-                            ? gitignoreKeys[gitignoreSpinner.getSelectedItemPosition()] : null;
-                    boolean customGitignore = "C-ASM".equals(gitignore);
-                    String gitignoreTemplate = customGitignore ? null : gitignore;
+                    String gitignore = gitignoreKeys[gitignoreSpinner.getSelectedItemPosition()];
+                    boolean localGitignore = "C-ASM".equals(gitignore);
+                    String projectName = RemoteAgentRuntime.get().activeAppProjectName();
                     worker.execute(() -> {
                         try {
                             GitHubApiClient.RepoInfo created = GitHubApiClient.createRepository(
-                                    token, name, desc, isPrivate, autoInit,
-                                    gitignoreTemplate, license);
-                            if (customGitignore) {
-                                try {
-                                    GitHubApiClient.createFile(token, created.fullName,
-                                            ".gitignore", GITIGNORE_C_ASM,
-                                            created.defaultBranch, "Add C/ASM .gitignore");
-                                } catch (Exception error) {
-                                    runOnUiThread(() -> appendLog("⚠ .gitignore: "
-                                            + error.getMessage()));
-                                }
+                                    token, name, desc, isPrivate, autoInit, null, license);
+
+                            File dir = activeGitDirectory();
+                            deleteRecursively(dir);
+                            if (!dir.exists() && !dir.mkdirs()) {
+                                throw new GitEngine.GitException(
+                                        "No se pudo preparar la carpeta local", null);
                             }
-                            List<GitHubApiClient.RepoInfo> repos =
-                                    GitHubApiClient.listRepositories(token);
+                            if (autoInit) {
+                                gitEngine.cloneRepository(created.cloneUrl, dir, token);
+                            } else {
+                                gitEngine.init(dir, created.defaultBranch);
+                                gitEngine.setRemoteUrl(dir, "origin", created.cloneUrl);
+                            }
+
+                            RemoteAgentRuntime.get().exportAppProjectToDirectory(dir);
+                            if (localGitignore) {
+                                writeTextFile(new File(dir, ".gitignore"), GITIGNORE_C_ASM);
+                            }
+                            gitEngine.stageAll(dir);
+                            GitEngine.Result commit = gitEngine.commit(dir,
+                                    "Initial commit: " + projectName,
+                                    identity[0], identity[1]);
+                            if (!commit.success) {
+                                runOnUiThread(() -> appendLog(commit.message));
+                            }
+                            GitEngine.Result push = gitEngine.push(dir);
+                            if (!push.success) {
+                                throw new GitEngine.GitException(push.message, null);
+                            }
+                            GitStatus status = gitEngine.status(dir);
+
+                            List<GitHubApiClient.RepoInfo> repos = null;
+                            try {
+                                repos = GitHubApiClient.listRepositories(token);
+                            } catch (Exception ignored) {
+                                // El proyecto ya está subido; la lista se puede
+                                // refrescar después sin repetir la operación.
+                            }
+                            final List<GitHubApiClient.RepoInfo> finalRepos = repos;
                             runOnUiThread(() -> {
-                                updateRepoSpinner(repos);
+                                if (finalRepos != null) {
+                                    updateRepoSpinner(finalRepos);
+                                }
                                 binding.editRepoUrl.setText(created.cloneUrl);
+                                binding.textGitStatus.setText(status.summary());
                                 account.repoUrl = created.cloneUrl;
                                 accountStore.save(account);
-                                appendLog(getString(autoInit
-                                        ? R.string.github_repo_created_templates
-                                        : R.string.github_repo_created, created.fullName));
-                                // El repositorio nuevo se clona de inmediato para
-                                // dejar el proyecto local listo para editar y subir.
-                                cloneRepo(created.cloneUrl);
+                                appendLog(getString(R.string.github_repo_created,
+                                        created.fullName));
+                                appendLog(getString(R.string.github_repo_uploaded,
+                                        created.fullName,
+                                        ProjectStore.listSourceFiles(dir).size()));
                             });
                         } catch (Exception error) {
                             runOnUiThread(() -> {
@@ -520,6 +556,37 @@ public final class GitHubClientActivity extends AppCompatActivity {
                 .setNegativeButton(R.string.remote_cancel, null)
                 .show();
     }
+
+    private String[] resolveCommitIdentity() {
+        String authorName = binding.editGithubName.getText().toString().trim();
+        String authorEmail = binding.editGithubEmail.getText().toString().trim();
+        if (authorName.isEmpty()) {
+            authorName = account.name;
+        }
+        if (authorName.isEmpty()) {
+            authorName = account.login;
+        }
+        if (authorEmail.isEmpty()) {
+            authorEmail = account.email;
+        }
+        if (authorEmail.isEmpty() && !account.login.isEmpty()) {
+            authorEmail = account.login + "@users.noreply.github.com";
+        }
+        if (authorName.isEmpty()) {
+            authorName = "C-PIC";
+        }
+        if (authorEmail.isEmpty()) {
+            authorEmail = "cpic@localhost";
+        }
+        return new String[]{authorName, authorEmail};
+    }
+
+    private static void writeTextFile(File file, String content) throws Exception {
+        try (java.io.FileOutputStream output = new java.io.FileOutputStream(file)) {
+            output.write(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+    }
+
 
     private TextView dialogLabel(int textRes) {
         TextView label = new TextView(this);
@@ -535,8 +602,15 @@ public final class GitHubClientActivity extends AppCompatActivity {
     // ------------------------------------------------------------------
 
     private File activeGitDirectory() {
-        String projectName = RemoteAgentRuntime.get().activeAppProjectName();
-        String safeName = RemotePaths.sanitize(projectName.isEmpty() ? "default_project" : projectName);
+        // El espejo usa el identificador estable del proyecto (arquitectura,
+        // lenguaje C/ASM y carpeta): renombrarlo en la app no cambia la carpeta
+        // ni pierde el repositorio clonado, y dos espacios no comparten espejo.
+        String projectId = RemoteAgentRuntime.get().activeAppProjectId();
+        if (projectId.isEmpty()) {
+            projectId = RemoteAgentRuntime.get().activeAppProjectName();
+        }
+        String safeName = RemotePaths.sanitize(
+                projectId.isEmpty() ? "default_project" : projectId);
         if (safeName.isEmpty()) {
             safeName = "default_project";
         }
@@ -563,30 +637,6 @@ public final class GitHubClientActivity extends AppCompatActivity {
             try {
                 GitStatus status = gitEngine.status(dir);
                 runOnUiThread(() -> binding.textGitStatus.setText(status.summary()));
-            } catch (Exception error) {
-                runOnUiThread(() -> appendLog("⚠ " + error.getMessage()));
-            }
-        });
-    }
-
-    private void initLocalRepo() {
-        if (!requireGitSession()) {
-            return;
-        }
-        File dir = activeGitDirectory();
-        String url = binding.editRepoUrl.getText().toString().trim();
-        worker.execute(() -> {
-            try {
-                int exported = RemoteAgentRuntime.get().exportAppProjectToDirectory(dir);
-                gitEngine.init(dir);
-                if (!url.isEmpty()) {
-                    gitEngine.setRemoteUrl(dir, "origin", url);
-                }
-                GitStatus status = gitEngine.status(dir);
-                runOnUiThread(() -> {
-                    binding.textGitStatus.setText(status.summary());
-                    appendLog(getString(R.string.github_repo_initialized, exported));
-                });
             } catch (Exception error) {
                 runOnUiThread(() -> appendLog("⚠ " + error.getMessage()));
             }
@@ -944,7 +994,6 @@ public final class GitHubClientActivity extends AppCompatActivity {
 
     private void setGitButtonsEnabled(boolean enabled) {
         binding.btnGitStatus.setEnabled(enabled);
-        binding.btnGitInit.setEnabled(enabled);
         binding.btnGitClone.setEnabled(enabled);
         binding.btnGitCommit.setEnabled(enabled);
         binding.btnGitPush.setEnabled(enabled);
