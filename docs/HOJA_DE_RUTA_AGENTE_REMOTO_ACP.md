@@ -2,9 +2,9 @@
 
 **Proyecto:** C-PIC Compiler
 **Rama:** `feature/remote-agent-acp`
-**Versión objetivo:** 1.4.25 (versionCode 45)
+**Versión:** 1.4.25 (versionCode 45), commit `bbd8886`
 **Fecha:** diciembre de 2026
-**Estado:** implementación base, acceso Pro y proyectos persistentes por arquitectura y lenguaje completados; release 1.4.25 pendiente de instalar y verificar en dispositivo; validación de Keystore/compra y Play pendientes
+**Estado:** implementación completa y verificada en dispositivo real (TECNO BF7, Android 12); release 1.4.25 publicada en `feature/remote-agent-acp`; pendientes validación de Keystore/compra, E2E con VPS y Play
 
 ---
 
@@ -117,7 +117,7 @@ La app debe:
 |---|---|
 | `BillingManager` | Compra `remove_ads` (Pro de por vida), precio formateado por Play y restauración. |
 | `ProPassManager` | Pase de 15 min: `SharedPreferences`, respaldo firmado y `pro_passes/{deviceId}` en Firestore. |
-| `ProAccessDialog` | Compra de por vida y alternativa gratuita con rewarded, separadas para no mezclar el pase temporal con los beneficios Pro; muestra el estado si ya es Pro. |
+| `ProAccessDialog` | Compra de por vida y alternativa gratuita con rewarded, separadas para no mezclar el pase temporal con los beneficios Pro; muestra el estado si ya es Pro y lista **Control de versiones Git/GitHub** entre las ventajas. |
 | `RewardedAdManager` | Carga y muestra el anuncio recompensado de AdMob; sigue disponible con el pase activo para extenderlo. |
 
 ### 3.2. Capa nativa C++ (`app/src/main/cpp/agent/`)
@@ -181,6 +181,9 @@ Además:
   `CLAUDE.md` para Claude Code y `GEMINI.md` para Gemini CLI. El bloque incluye
   el proyecto activo, el modo C/ASM, la arquitectura, los archivos y las reglas
   de compilación y log; las notas del usuario fuera del bloque se conservan.
+- El proyecto que se siembra y sincroniza es siempre el **activo del espacio de
+  trabajo seleccionado** (`pic14_c` o `pic14_asm` en PIC): al cambiar de lenguaje
+  cambian la lista, la plantilla y el proyecto que viaja al host.
 - Los archivos `.c`, `.h`, `.asm` y `.inc` descargados desde el PC actualizan
   las pestañas y el editor de `MainActivity` (incluso al volver desde la pantalla
   del agente).
@@ -204,11 +207,16 @@ Además:
   OpenCode y Antigravity CLI), muestra una tarjeta con instalación e inicio de
   sesión por agente y añade los pasos para generar la clave SSH, copiar la
   clave pública, probarla e importar la privada en el móvil.
-- Al crear un repositorio se exporta el proyecto activo (solo sus fuentes
-  C o ASM, según el espacio de trabajo), se clona en el espejo local y se sube
-  con el primer commit. El `.gitignore` generado es propio de C y ensamblador
-  (objetos, mapas, listados, hexadecimales y binarios), sin reglas de Java ni
-  Android.
+- Al crear un repositorio se usa por defecto el nombre del proyecto activo. La
+  app crea el repositorio, prepara el espejo local (`init`, o `clone` si se pidió
+  README), exporta las fuentes del espacio activo (C o ASM), aplica el
+  `.gitignore` de C/ASM y hace el commit y push iniciales. El `.gitignore` es
+  propio de C y ensamblador (objetos, mapas, listados, hexadecimales y binarios),
+  sin reglas de Java ni Android.
+- La ventana Git/GitHub es una función **Pro**: MainActivity muestra el pase de
+  15 minutos o la compra antes de abrirla y `GitHubClientActivity` vuelve a
+  comprobar `ProPassManager` como protección defensiva. En el diálogo Pro la
+  ventaja aparece como **Control de versiones Git/GitHub**.
 - La ventana de ramas muestra un selector con las ramas locales, un campo de
   nombre y el botón **Crear rama** al lado; la rama nueva queda seleccionada y
   el botón principal solo cambia de rama.
@@ -380,6 +388,20 @@ dedicado al protocolo.
       borrable como cualquier otro; metadatos con nombre visible, modo y archivo
       activo; fuentes `.c`, `.h`, `.asm` e `.inc` separadas por lenguaje;
       migración única de los proyectos antiguos.
+- [x] Plantillas con nombres técnicos en minúsculas y sin numeración:
+      `asm_project` y `c_project`; al crear un proyecto se copia la plantilla y
+      el archivo principal toma el nombre del proyecto.
+- [x] Campo de nombre con el estilo original y botón **Gestión de proyectos** de
+      altura compacta (24 dp) alineado con la caja de texto.
+- [x] Selector de lenguaje con `app:selectionRequired="true"`: tocar dos veces
+      ASM o C no deja el grupo sin selección y el espacio de trabajo no cambia.
+- [x] Ventana Git/GitHub protegida como función Pro (pase de 15 min o compra),
+      con comprobación defensiva al abrir la actividad y texto **Control de
+      versiones Git/GitHub** en el diálogo Pro.
+- [x] Instrucciones del agente al conectar ACP/SSH: `AGENTS.md` (Codex,
+      OpenCode, Antigravity), `CLAUDE.md` (Claude Code) o `GEMINI.md` (Gemini
+      CLI) con el proyecto activo, modo C/ASM, arquitectura, archivos, reglas de
+      compilación/log y conservación de las notas del usuario.
 - [x] Ventana de ramas con selector de ramas locales, campo de nombre y botón
       **Crear rama** al lado; la rama creada aparece seleccionada y el botón
       principal solo cambia de rama.
@@ -431,7 +453,8 @@ dedicado al protocolo.
 - [x] Pruebas JVM de manifiesto, rutas, exclusiones, symlinks, perfiles ACP y
       sincronización de proyecto (`ProjectBridge`).
 - [x] Compilación Java contra `android.jar` + JGit/JSch reales.
-- [x] `testDebugUnitTest` y `assembleDebug` verdes en local (115 pruebas, 1 omitida sin `GITHUB_TOKEN`).
+- [x] `testDebugUnitTest`, `assembleDebug` y `assembleRelease` verdes en local
+      (134 pruebas, 1 omitida sin `GITHUB_TOKEN`, 0 fallos).
 - [x] Pruebas JVM del pase Pro y del sobre AES/GCM de `SecureStore`.
 - [x] Pase Pro de 15 min con rewarded de AdMob y respaldo firmado local + Firestore (`pro_passes/{deviceId}`).
 - [x] Pro de por vida con Play Billing (`remove_ads`), precio formateado y restauración.
@@ -455,9 +478,11 @@ dedicado al protocolo.
 - [x] Release 1.4.24 (versionCode 44) instalada y abierta en TECNO BF7 (Android 12,
       arm64-v8a); verificados barra Pro, contador en el menú superior derecho y
       botón Enviar.
-- [ ] Release 1.4.25 (versionCode 45): instalar y verificar proyectos por
-      arquitectura, cambio de proyecto, creación, borrado y subida del proyecto
-      al crear un repositorio.
+- [x] Release 1.4.25 (versionCode 45) instalada y verificada en **dispositivo
+      real** TECNO BF7 (Android 12, arm64-v8a): proyecto ASM por defecto
+      `asm_project`, botón **Gestión de proyectos** a la altura de la caja,
+      doble toque en ASM/C sin desmarcar, diálogo Pro con **Control de versiones
+      Git/GitHub** y proyectos independientes por arquitectura y lenguaje.
 - [ ] Validar en dispositivo el Keystore, el pase completo, el rewarded y la compra.
 - [ ] Pipeline CI automatizado.
 - [ ] Pruebas en dispositivo: API 24, 26, 34, 35 y 37.
@@ -525,6 +550,16 @@ dedicado al protocolo.
 - El anuncio recompensado solo se muestra con consentimiento UMP y sigue
   disponible con el pase activo para extenderlo.
 
+### 6.6. Proyectos y acceso Pro
+- En PIC, las listas C y ASM son independientes: crear, renombrar o borrar en
+  una no afecta a la otra.
+- Tocar dos veces ASM o C mantiene el modo seleccionado.
+- **Gestión de proyectos** conserva la altura compacta y el campo de nombre su
+  estilo original.
+- **Git/GitHub** solo se abre con pase activo o compra; la propia ventana vuelve
+  a comprobar el acceso.
+- El diálogo Pro lista **Control de versiones Git/GitHub**.
+
 ---
 
 ## 7. Verificación
@@ -554,16 +589,21 @@ Cobertura actual:
   ciphertext manipulado (3 pruebas).
 - `ProPassManagerTest`: duración de 15 min, vencimiento y redondeo de minutos
   (4 pruebas).
+- `ProjectStoreTest`: espacios C/ASM independientes, creación, renombrado,
+  borrado, migración y persistencia (9 pruebas).
+- `AgentInstructionsTest`: archivo correcto por agente, contenido C/ASM y fusión
+  que conserva las notas del usuario (6 pruebas).
+- `EditorAndUiLogicTest`: gating Pro de GitHub, `selectionRequired` del selector
+  de lenguaje y paridad de cadenas (25 pruebas).
 - `GitHubApiLiveTest`: usuario y repositorios reales con `GITHUB_TOKEN`; se
   omite si la variable no está definida (1 prueba).
-- **35 pruebas del módulo remoto** (1 omitida sin token), **4 del pase Pro** y
-  **115 pruebas de la app**; 0 fallos.
+- **41 pruebas del módulo remoto** (1 omitida sin token), **4 del pase Pro** y
+  **134 pruebas de la app** en total; 0 fallos y 1 omitida.
 - `./gradlew :app:testDebugUnitTest :app:assembleDebug` termina en verde y
   genera `app-debug.apk` (94 MB) con las dos ABIs y la capa nativa C++.
-- `./gradlew :app:assembleRelease` terminó en verde antes de añadir Firestore/Pro,
+- `./gradlew :app:assembleRelease` terminó en verde con los cambios actuales,
   incluido `lintVitalRelease`; el APK release firmado con
-  `firma_c_pic_compiler.jks` (verificado con `apksigner`) ronda los 75 MB.
-  Pendiente revalidarlo con los cambios actuales.
+  `firma_c_pic_compiler.jks` (verificado con `apksigner`) ronda los 77 MB.
 - Verificado en el APK que D8 reescribió `SftpATTRS` de JSch a `j$/time`, por lo
   que SFTP no falla en API 24–25.
 
@@ -571,17 +611,25 @@ Cobertura actual:
 
 1. En el host: crear `~/proyectos/app`, autenticar el agente e instalar
    `inotifywait` (opcional).
-2. En la app: abrir **Pro** en la barra superior, ver el rewarded para activar
-   el pase de 15 min (o comprar Pro de por vida) y comprobar que desaparecen los
-   anuncios y se habilitan Conectar/Enviar.
-3. Crear perfil, importar clave y aceptar la huella.
-4. Conectar y comprobar la transcripción “Sesión ACP lista”.
-5. Pedir al agente: “crea `hola.c` con un blink para PIC16F628A”.
-6. Comprobar que el archivo aparece en el editor y que el contenido coincide.
-7. Editar una línea en el teléfono y esperar la subida.
-8. Provocar un conflicto editando el mismo archivo en ambos lados.
-9. Clonar un repositorio de prueba, hacer commit y push.
-10. Desconectar y verificar que no quedan procesos SSH ni notificaciones; el
+2. En la app: crear un proyecto ASM y otro C, comprobar que las listas, las
+   plantillas y los proyectos activos son independientes y que tocar dos veces
+   ASM/C no desmarca el modo.
+3. Abrir **Pro** en la barra superior, ver el rewarded para activar el pase de
+   15 min (o comprar Pro de por vida) y comprobar que desaparecen los anuncios,
+   que se habilitan Conectar/Enviar y que **Git/GitHub** solo abre con Pro; la
+   lista debe mostrar **Control de versiones Git/GitHub**.
+4. Crear perfil, importar clave y aceptar la huella.
+5. Conectar y comprobar la transcripción “Sesión ACP lista”, que se sincroniza
+   el proyecto activo y que aparece `AGENTS.md`, `CLAUDE.md` o `GEMINI.md`
+   según el agente.
+6. Pedir al agente: “crea `hola.c` con un blink para PIC16F628A”.
+7. Comprobar que el archivo aparece en el editor y que el contenido coincide.
+8. Editar una línea en el teléfono y esperar la subida.
+9. Provocar un conflicto editando el mismo archivo en ambos lados.
+10. En **Git/GitHub**, crear un repositorio y verificar que toma el nombre del
+    proyecto activo, sube solo las fuentes del espacio C/ASM actual y hace el
+    commit y push iniciales; después probar commit, push, pull y ramas.
+11. Desconectar y verificar que no quedan procesos SSH ni notificaciones; el
     contador del pase debe seguir mostrando solo minutos y el rewarded debe
     seguir disponible para extenderlo.
 
@@ -649,6 +697,7 @@ Cobertura actual:
 ```text
 app/src/main/java/com/diamon/ptc/remote/
 ├── AcpClient.java
+├── AgentInstructions.java
 ├── EditorBridge.java
 ├── GitEngine.java
 ├── GitHubAccountStore.java
@@ -675,6 +724,7 @@ app/src/main/java/com/diamon/ptc/remote/
 
 app/src/main/java/com/diamon/ptc/
 ├── BillingManager.java
+├── ProjectStore.java
 ├── ads/
 │   └── RewardedAdManager.java
 └── pro/
@@ -690,12 +740,16 @@ app/src/main/cpp/agent/
 └── text_patch.cpp
 
 app/src/test/java/com/diamon/ptc/remote/
+├── AgentInstructionsTest.java
 ├── GitHubApiLiveTest.java
 ├── RemoteAgentRuntimeSyncTest.java
 ├── RemoteManifestTest.java
 ├── RemotePathsTest.java
 ├── RemoteProfileTest.java
 └── SecureStoreTest.java
+
+app/src/test/java/com/diamon/ptc/
+└── ProjectStoreTest.java
 
 app/src/test/java/com/diamon/ptc/pro/
 └── ProPassManagerTest.java
@@ -709,12 +763,13 @@ firestore.rules
 
 ## 11. Próximos pasos inmediatos
 
-1. Validar en un dispositivo real (API 24, 26, 34, 35 y 37): guardar/leer el
-   token de GitHub y un perfil SSH con Keystore, activar el pase con rewarded,
-   completar la compra de por vida y usar Conectar/Enviar.
+1. Validar en el dispositivo real el Keystore del token de GitHub y del perfil
+   SSH, el pase con rewarded, la compra de por vida y la restauración; repetir
+   en API 24, 26, 34, 35 y 37.
 2. Configurar el precio de `remove_ads` en Play Console y probar compra y
    restauración; el diálogo usa `$5.00` como respaldo.
-3. Probar el flujo E2E con un VPS y los cinco adaptadores ACP.
+3. Probar el flujo E2E con un VPS y los cinco adaptadores ACP, incluida la
+   generación de `AGENTS.md`, `CLAUDE.md` y `GEMINI.md` y el envío del log.
 4. Revalidar `assembleRelease`, `lintVitalRelease`, R8 y el tamaño del APK tras
    Firestore/Pro.
 5. Añadir resolución de conflictos Git en la UI.
