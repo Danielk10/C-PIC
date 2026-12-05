@@ -77,16 +77,15 @@ public final class EditorBridge {
 
         int cursor = editor.getSelectionStart();
         int[] hunks = NativeAgentBridge.lineHunks(current, content);
+        if (hunks != null && hunks.length % 4 != 0) {
+            // Un resultado corrupto del motor nativo nunca debe indexar fuera
+            // del texto: se descarta y se reemplaza el contenido completo.
+            hunks = null;
+        }
         applying = true;
         try {
             if (hunks == null || hunks.length == 0) {
-                editor.setText(content);
-                int end = editor.getText() == null ? 0 : editor.getText().length();
-                editor.setSelection(Math.min(Math.max(cursor, 0), end));
-                if (callback != null) {
-                    callback.onRemoteReloaded(relativePath);
-                }
-                return true;
+                return replaceAll(editor, content, cursor, relativePath, callback);
             }
 
             int[] oldStarts = lineStarts(current);
@@ -95,16 +94,35 @@ public final class EditorBridge {
             int cursorDelta = 0;
 
             List<int[]> pending = new ArrayList<>();
+            int previousOldEnd = 0;
+            int previousNewEnd = 0;
             for (int i = 0; i < hunkCount; i++) {
                 int oldStartLine = hunks[i * 4];
                 int oldCount = hunks[i * 4 + 1];
                 int newStartLine = hunks[i * 4 + 2];
                 int newCount = hunks[i * 4 + 3];
 
-                int oldStartChar = oldStarts[clamp(oldStartLine, oldStarts.length - 1)];
-                int oldEndChar = oldStarts[clamp(oldStartLine + oldCount, oldStarts.length - 1)];
-                int newStartChar = newStarts[clamp(newStartLine, newStarts.length - 1)];
-                int newEndChar = newStarts[clamp(newStartLine + newCount, newStarts.length - 1)];
+                if (oldStartLine < 0 || oldCount < 0 || newStartLine < 0 || newCount < 0
+                        || oldStartLine < previousOldEnd
+                        || newStartLine < previousNewEnd
+                        || oldStartLine + oldCount > oldStarts.length - 1
+                        || newStartLine + newCount > newStarts.length - 1) {
+                    return replaceAll(editor, content, cursor, relativePath, callback);
+                }
+                previousOldEnd = oldStartLine + oldCount;
+                previousNewEnd = newStartLine + newCount;
+
+                int oldStartChar = oldStarts[oldStartLine];
+                int oldEndChar = oldStarts[oldStartLine + oldCount];
+                int newStartChar = newStarts[newStartLine];
+                int newEndChar = newStarts[newStartLine + newCount];
+
+                if (oldStartChar < 0 || oldEndChar < oldStartChar
+                        || oldEndChar > editable.length()
+                        || newStartChar < 0 || newEndChar < newStartChar
+                        || newEndChar > content.length()) {
+                    return replaceAll(editor, content, cursor, relativePath, callback);
+                }
 
                 if (oldEndChar <= cursor) {
                     cursorDelta += (newEndChar - newStartChar) - (oldEndChar - oldStartChar);
@@ -116,9 +134,13 @@ public final class EditorBridge {
 
             for (int i = pending.size() - 1; i >= 0; i--) {
                 int[] hunk = pending.get(i);
-                if (hunk[1] <= editable.length()) {
-                    editable.replace(hunk[0], hunk[1], content.substring(hunk[2], hunk[3]));
-                }
+                editable.replace(hunk[0], hunk[1], content.substring(hunk[2], hunk[3]));
+            }
+
+            if (!editable.toString().equals(content)) {
+                // Los hunks se aplicaron sobre un texto que cambió mientras
+                // tanto: el reemplazo completo garantiza el resultado.
+                return replaceAll(editor, content, cursor + cursorDelta, relativePath, callback);
             }
 
             int end = editable.length();
@@ -130,6 +152,21 @@ public final class EditorBridge {
         } finally {
             applying = false;
         }
+    }
+
+    /** Reemplazo completo, usado cuando los hunks no son seguros de aplicar. */
+    private boolean replaceAll(EditText editor,
+                               String content,
+                               int cursor,
+                               String relativePath,
+                               Callback callback) {
+        editor.setText(content);
+        int end = editor.getText() == null ? 0 : editor.getText().length();
+        editor.setSelection(clamp(cursor, end));
+        if (callback != null) {
+            callback.onRemoteReloaded(relativePath);
+        }
+        return true;
     }
 
     private static int[] lineStarts(String text) {

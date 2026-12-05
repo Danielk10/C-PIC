@@ -228,6 +228,12 @@
     <string name="remote_section_sync">SINCRONIZACIÓN</string>
     <string name="remote_section_git">GIT</string>
     <string name="remote_new_profile">Nuevo perfil</string>
+    <string name="remote_delete_profile">Borrar</string>
+    <string name="remote_delete_profile_title">Borrar perfil</string>
+    <string name="remote_delete_profile_message">¿Borrar el perfil \"%1$s\"? Su clave, contraseña y token de Git guardados se eliminarán de este dispositivo. Si está conectado, la sesión se cerrará. El proyecto remoto no se toca.</string>
+    <string name="remote_delete_profile_confirm">Borrar</string>
+    <string name="remote_no_profile_selected">El perfil todavía no está guardado.</string>
+    <string name="remote_profile_deleted">Perfil \"%1$s\" borrado</string>
     <string name="remote_hint_name">Nombre del perfil</string>
     <string name="remote_hint_host">Host o dirección IP</string>
     <string name="remote_hint_port">Puerto SSH</string>
@@ -274,7 +280,7 @@
     <string name="remote_git_pull">Pull</string>
     <string name="remote_notification_channel">Agente remoto</string>
     <string name="remote_notification_channel_description">Mantiene la sesión SSH y el agente activos mientras trabaja</string>
-    <string name="remote_notification_title">C-PIC · Agente remoto</string>
+    <string name="remote_notification_title">Agente remoto</string>
     <string name="remote_notification_connecting">Conectando…</string>
     <string name="remote_notification_sync">Sincronizar</string>
     <string name="remote_notification_disconnect">Desconectar</string>
@@ -345,6 +351,10 @@
     <string name="github_branches_title">Rama actual: %1$s</string>
     <string name="github_branch_apply">Cambiar</string>
     <string name="inline_agent_tab">AGENTE IA</string>
+    <string name="inline_agent_tab_busy">● AGENTE IA</string>
+    <string name="inline_agent_log_tab">LOG</string>
+    <string name="inline_agent_thinking">PENSANDO</string>
+    <string name="inline_agent_thought">PENSAMIENTO</string>
     <string name="inline_agent_config">ACP/SSH</string>
     <string name="inline_agent_connect_first">Conecta el agente ACP/SSH primero</string>
     <string name="editor_remote_linked_badge">🔗 %1$s (en vivo)</string>
@@ -366,6 +376,7 @@
     <string name="pro_btn_buy_lifetime">👑 Comprar Pro de por vida · %1$s</string>
     <string name="pro_buy_fallback_price">$5.00</string>
     <string name="pro_pass_expired">Pase Pro expirado</string>
+    <string name="pro_pass_expired_waiting_agent">El pase Pro expiró. El agente se desconectará cuando termine la tarea actual.</string>
     <string name="pro_pass_activated">Pase Pro activado por 15 minutos</string>
     <string name="pro_pass_minutes">%1$d min</string>
     <string name="pro_lifetime_active">Pro de por vida activo</string>

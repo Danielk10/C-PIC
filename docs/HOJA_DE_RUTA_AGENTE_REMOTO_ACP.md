@@ -94,7 +94,7 @@ La app debe:
 | `SecureStore` | Cifrado AES-256/GCM (AES-128 de respaldo) con clave del Android Keystore; alias `cpic_remote_secrets_v2`, IV manual y recuperación de clave. |
 | `HostKeyStore` | Huellas SHA-256 conocidas por host:puerto (`cpic_remote_hostkeys`). |
 | `HostKeyRepositoryAdapter` | Política TOFU para JSch; rechaza claves cambiadas. |
-| `SshTransport` | Conexión, comandos, SFTP, shell persistente, túneles y lectura/escritura de texto. |
+| `SshTransport` | Conexión, comandos, SFTP, shell persistente, túneles y lectura/escritura de texto. Fija las clases `bc` de JSch para Ed25519 con BouncyCastle en Android. |
 | `AcpClient` | `initialize`, `session/new`, `session/prompt`, permisos, `session/update`, `fs/*`. |
 | `RemoteManifest` | Formato `ruta|bytes|mtime|sha256`, índice y diff (`A/M/D`). |
 | `RemotePaths` | Validación contra `..`, rutas absolutas, unidades Windows, NUL, symlinks y normalización de rutas ACP dentro de la raíz. |
@@ -105,7 +105,7 @@ La app debe:
 | `RemoteAgentController` | Orquesta SSH, ACP, sincronización y Git en un solo hilo de red (plus `localIo` para escrituras locales sin bloqueo). |
 | `RemoteAgentRuntime` | Singleton de estado, transcripción, `ProjectBridge` bidireccional con `MainActivity`, log de compilación (`cpic_build_output.txt`) y enlace con el editor. |
 | `RemoteAgentService` | Foreground Service, notificación, acciones Sincronizar/Desconectar. |
-| `RemoteAgentActivity` | Ventana de configuración: perfiles, credenciales cifradas, estado y conexión SSH/ACP. El chat vive en la pestaña AGENTE de `MainActivity`. |
+| `RemoteAgentActivity` | Ventana de configuración: perfiles (crear y borrar con sus secretos), credenciales cifradas, estado y conexión SSH/ACP. El chat vive en la pestaña AGENTE de `MainActivity`. |
 | `RemoteGuideDialog` | Guía gratuita ACP/SSH con secciones Linux, Windows y macOS, tarjetas por agente CLI y sección de clave SSH con importación al móvil. |
 | `GitHubAccountStore` | Sesión de Git y GitHub (`cpic_github_account` + token cifrado `github-standalone-token` en `SecureStore`). |
 | `GitHubApiClient` | Cliente REST ligero (`api.github.com`) para verificar token, obtener usuario/correo, listar y crear repositorios. |
@@ -119,6 +119,12 @@ La app debe:
 | `ProPassManager` | Pase de 15 min: `SharedPreferences`, respaldo firmado y `pro_passes/{deviceId}` en Firestore. |
 | `ProAccessDialog` | Compra de por vida y alternativa gratuita con rewarded, separadas para no mezclar el pase temporal con los beneficios Pro; muestra el estado si ya es Pro y lista **Control de versiones Git/GitHub** entre las ventajas. |
 | `RewardedAdManager` | Carga y muestra el anuncio recompensado de AdMob; sigue disponible con el pase activo para extenderlo. |
+
+Al vencer el pase temporal, la sesión SSH/ACP se cierra automáticamente en
+cuanto el agente termina el turno en curso. Mientras haya un `session/prompt`
+activo (`AcpClient.State.BUSY`) no se corta la conexión; la comprobación se hace
+tanto desde `MainActivity` (primer plano) como desde `RemoteAgentService`
+(segundo plano). La compra Pro de por vida no caduca.
 
 ### 3.2. Capa nativa C++ (`app/src/main/cpp/agent/`)
 
@@ -312,7 +318,11 @@ dedicado al protocolo.
 
 ### F1 — Transporte SSH y confianza
 - [x] Conexión por contraseña y por clave privada.
+- [x] Claves Ed25519 en Android 12 mediante BouncyCastle (`bcprov`) y las clases
+      `bc` de JSch; RSA sigue disponible como alternativa.
 - [x] Importación de clave PEM/OpenSSH al almacén cifrado.
+- [x] Borrado de perfiles guardados, incluidos clave, contraseña, passphrase y
+      token Git del `SecureStore`; si era el perfil conectado, se cierra la sesión.
 - [x] Expansión de `~/` a `$HOME` sin romper el entrecomillado.
 - [x] TOFU de huellas SHA-256 con diálogo de aprobación.
 - [x] Rechazo de huellas cambiadas (posible MITM).
@@ -324,6 +334,11 @@ dedicado al protocolo.
 - [x] Framing por líneas y JSON-RPC 2.0.
 - [x] Permisos interactivos.
 - [x] Traducción de `session/update` a la transcripción.
+- [x] Pensamiento (`agent_thought_chunk`) en un bloque colapsable: se expande al
+      tocarlo y los turnos anteriores dejan solo un resumen de una línea.
+- [x] Pestañas LOG/AGENTE en el panel inferior para cambiar entre el log de
+      compilación y el chat mientras el agente trabaja; la pestaña AGENTE se
+      marca con un punto durante un turno.
 - [x] `fs/read_text_file` y `fs/write_text_file` por SFTP.
 - [x] Adaptadores Claude Code, Codex, Gemini, Antigravity y OpenCode.
 - [x] Comando personalizado.
@@ -355,6 +370,9 @@ dedicado al protocolo.
 - [x] Escritura al espejo y marcado de ediciones locales (`saveAndMarkLocalEdit`)
       para subir al PC.
 - [x] Sincronización de pestañas nuevas y cambios PC → app en `MainActivity`.
+- [x] Las pestañas nuevas se reconstruyen en el siguiente ciclo del hilo
+      principal, sin recrear la actividad ni cerrar la app; el archivo activo se
+      recarga solo si no está enlazado en vivo.
 - [x] Reenlace al cambiar de pestaña o al volver a la actividad (`onResume`).
 - [x] Indicador visual de “archivo remoto enlazado” en la barra del editor.
 
@@ -466,6 +484,9 @@ dedicado al protocolo.
 - [x] Corregido el cierre inesperado al vencer el pase Pro: el banner adaptable
       se recrea cuando cambia el ancho en lugar de llamar `setAdSize()` dos
       veces sobre el mismo `AdView`.
+- [x] Al vencer el pase Pro se desconecta el agente remoto solo cuando termina la
+      tarea en curso; la notificación muestra únicamente “Agente remoto”, sin el
+      prefijo “C-PIC ·”.
 - [x] Ventana Pro alineada con PIC-k150: primero el video del pase gratuito de
       15 min y después la compra Pro de por vida, ambos seguidos y sin texto
       intermedio. El texto de compra indica que quita los anuncios de por vida.

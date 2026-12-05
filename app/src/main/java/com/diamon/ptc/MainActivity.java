@@ -97,7 +97,9 @@ import java.util.Locale;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -214,6 +216,7 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 refreshProUi();
                 syncAdsWithProState();
+                maybeDisconnectExpiredProPass();
             }
         }
     };
@@ -242,6 +245,8 @@ public class MainActivity extends AppCompatActivity {
     private volatile boolean capturingBuildLog = false;
     private boolean consentRequested = false;
     private GestorPantalla gestorPantalla;
+    /** Última instantánea estable del proyecto, para lecturas fuera del hilo UI. */
+    private volatile java.util.Map<String, String> remoteProjectSnapshotCache = Collections.emptyMap();
     private final RemoteAgentRuntime.ProjectBridge remoteProjectBridge = new RemoteAgentRuntime.ProjectBridge() {
         @Override
         public String getActiveProjectName() {
@@ -301,22 +306,43 @@ public class MainActivity extends AppCompatActivity {
 
         @Override
         public java.util.Map<String, String> snapshotProjectFiles() {
-            // El espejo Git puede pedir la instantánea desde un hilo de trabajo.
-            // El estado ya se actualiza en cada cambio del editor, así que solo
-            // se vuelca la vista si estamos en el hilo principal.
+            // El espejo Git pide la instantánea desde un hilo de trabajo. Los
+            // mapas de archivos solo se tocan en el hilo principal, así que se
+            // pide una copia allí con un tiempo máximo de espera; si la
+            // actividad ya no responde se devuelve la última copia estable.
             if (Looper.myLooper() == Looper.getMainLooper()) {
                 saveActiveEditorContent();
+                java.util.Map<String, String> snapshot = buildProjectSnapshot();
+                remoteProjectSnapshotCache = snapshot;
+                return snapshot;
             }
-            // Cada espacio de trabajo (por ejemplo PIC C o PIC ASM) expone solo
-            // las fuentes de su lenguaje. El espejo Git y ACP no mezclan así
-            // archivos de proyectos independientes.
-            LinkedHashMap<String, String> all = new LinkedHashMap<>();
-            if (workspaceIsC()) {
-                all.putAll(cState.files);
-            } else {
-                all.putAll(asmState.files);
+            final CountDownLatch latch = new CountDownLatch(1);
+            @SuppressWarnings("unchecked")
+            final java.util.Map<String, String>[] result = new java.util.Map[1];
+            mainHandler.post(() -> {
+                try {
+                    if (!isFinishing() && !isDestroyed()) {
+                        saveActiveEditorContent();
+                        result[0] = buildProjectSnapshot();
+                        remoteProjectSnapshotCache = result[0];
+                    }
+                } catch (RuntimeException error) {
+                    Log.e(TAG, "No se pudo preparar la instantánea del proyecto", error);
+                } finally {
+                    latch.countDown();
+                }
+            });
+            try {
+                latch.await(3, TimeUnit.SECONDS);
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
             }
-            return all;
+            java.util.Map<String, String> snapshot = result[0];
+            if (snapshot != null) {
+                return snapshot;
+            }
+            java.util.Map<String, String> cached = remoteProjectSnapshotCache;
+            return cached == null ? Collections.emptyMap() : new LinkedHashMap<>(cached);
         }
 
         @Override
@@ -324,6 +350,17 @@ public class MainActivity extends AppCompatActivity {
             applyRemoteFilesToMainProject(updatedFiles, deletedFiles);
         }
     };
+
+    /** Copia las fuentes visibles del espacio de trabajo activo. Hilo principal. */
+    private LinkedHashMap<String, String> buildProjectSnapshot() {
+        LinkedHashMap<String, String> all = new LinkedHashMap<>();
+        if (workspaceIsC()) {
+            all.putAll(cState.files);
+        } else {
+            all.putAll(asmState.files);
+        }
+        return all;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -762,10 +799,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void clearAccessibilityFocusRecursive(@NonNull View view) {
-        if (view.isAttachedToWindow() && view.isAccessibilityFocused()) {
-            view.performAccessibilityAction(
-                    android.view.accessibility.AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS,
-                    null);
+        try {
+            if (view.isAttachedToWindow() && view.isAccessibilityFocused()) {
+                view.performAccessibilityAction(
+                        android.view.accessibility.AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS,
+                        null);
+            }
+        } catch (RuntimeException ignored) {
+            // La vista pudo desacoplarse entre la comprobación y la acción.
         }
         if (view instanceof ViewGroup) {
             ViewGroup group = (ViewGroup) view;
@@ -1160,24 +1201,68 @@ public class MainActivity extends AppCompatActivity {
     private boolean isTerminalExpanded = false;
     private boolean isTerminalMinimized = false;
     private boolean isAgentChatTabActive = false;
+    private boolean inlineAgentBusy = false;
+    private boolean proExpiryDisconnectPending = false;
+    private boolean inlineThoughtExpanded = false;
+    private boolean inlineThoughtFinished = false;
+    private boolean inlineThoughtUiPending = false;
+    private final StringBuilder inlineThoughtBuffer = new StringBuilder();
+    private static final int MAX_INLINE_THOUGHT_CHARS = 48 * 1024;
+    private static final int MAX_INLINE_THOUGHT_VIEW_CHARS = 12 * 1024;
+    private final Runnable inlineThoughtUiTask = () -> {
+        inlineThoughtUiPending = false;
+        updateInlineThoughtUi();
+    };
+    /** Evita reconstruir la fila de pestañas dentro de otra pasada de UI. */
+    private boolean pendingRemoteTabsRefresh = false;
+    private boolean pendingRemoteActiveContent = false;
+    private boolean remoteUiRefreshScheduled = false;
 
     private final RemoteAgentRuntime.Listener inlineAgentListener = new RemoteAgentRuntime.Listener() {
         @Override
         public void onConnectionState(SshTransport.State state, String message) {
             updateInlineAgentStatus(message);
             updateEditorRemoteBadge();
+            if (state == SshTransport.State.DISCONNECTED || state == SshTransport.State.ERROR) {
+                inlineAgentBusy = false;
+                proExpiryDisconnectPending = false;
+                updateAgentTabLabel();
+            }
         }
 
         @Override
         public void onAgentState(AcpClient.State state, String message) {
             updateInlineAgentStatus(message);
+            inlineAgentBusy = state == AcpClient.State.BUSY;
+            updateAgentTabLabel();
+            if (state != AcpClient.State.BUSY) {
+                finishInlineThoughtTurn();
+                maybeDisconnectExpiredProPass();
+            }
         }
 
         @Override
         public void onTranscript(RemoteAgentController.TranscriptEvent event) {
-            if (binding != null && binding.textInlineTranscript != null) {
-                AgentDialogHelper.appendTranscriptEvent(
-                        binding.textInlineTranscript, binding.scrollInlineTranscript, event);
+            if (binding == null || binding.textInlineTranscript == null || event == null) {
+                return;
+            }
+            if (event.kind == RemoteAgentController.TranscriptKind.THOUGHT) {
+                appendInlineThought(event.text);
+                return;
+            }
+            if (event.kind == RemoteAgentController.TranscriptKind.USER) {
+                // Cada instrucción abre un turno nuevo: el pensamiento anterior
+                // pasa a la transcripción como resumen de una línea y el bloque
+                // colapsable queda libre para el turno que empieza.
+                summarizeInlineThoughtIntoTurn();
+            }
+            AgentDialogHelper.appendTranscriptEvent(
+                    binding.textInlineTranscript, binding.scrollInlineTranscript, event);
+            if (event.kind == RemoteAgentController.TranscriptKind.SYSTEM
+                    && event.text != null
+                    && event.text.startsWith("Turno terminado")) {
+                finishInlineThoughtTurn();
+                maybeDisconnectExpiredProPass();
             }
         }
 
@@ -1217,6 +1302,7 @@ public class MainActivity extends AppCompatActivity {
             binding.btnClearLogs.setOnClickListener(v -> {
                 if (isAgentChatTabActive && binding.textInlineTranscript != null) {
                     binding.textInlineTranscript.setText("");
+                    resetInlineThought();
                 } else {
                     clearTerminal();
                 }
@@ -1233,6 +1319,12 @@ public class MainActivity extends AppCompatActivity {
         }
         if (binding.btnTabAgentChat != null) {
             binding.btnTabAgentChat.setOnClickListener(v -> setAgentChatTabActive(true));
+        }
+        if (binding.headerInlineThought != null) {
+            binding.headerInlineThought.setOnClickListener(v -> {
+                inlineThoughtExpanded = !inlineThoughtExpanded;
+                updateInlineThoughtUi();
+            });
         }
         if (binding.btnInlineAgentConfig != null) {
             binding.btnInlineAgentConfig.setOnClickListener(
@@ -2160,120 +2252,178 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void applyRemoteFilesToMainProject(java.util.Map<String, String> updatedFiles, List<String> deletedFiles) {
-        if (isFinishing() || isDestroyed()) {
+        if (isFinishing() || isDestroyed() || binding == null) {
             return;
         }
-        boolean currentModuleChanged = false;
-        boolean activeFileUpdated = false;
-        boolean activeFileReplacedByNew = false;
-        ModuleState current = getCurrentState();
-        String previousActive = current.activeFile;
+        try {
+            boolean tabsChanged = false;
+            boolean activeContentChanged = false;
+            boolean stateChanged = false;
+            ModuleState current = getCurrentState();
 
-        if (updatedFiles != null) {
-            for (java.util.Map.Entry<String, String> entry : updatedFiles.entrySet()) {
-                String fileName = entry.getKey();
-                if (fileName == null || fileName.trim().isEmpty()) {
-                    continue;
-                }
-                String content = entry.getValue() == null ? "" : entry.getValue();
-                ModuleState targetState;
-                if (currentPort != null && currentPort.hasAsmMode) {
-                    // El proyecto del espacio activo solo admite su lenguaje.
-                    boolean matchesWorkspace = workspaceIsC()
-                            ? isCSourceFile(fileName) : isAsmSourceFile(fileName);
-                    if (!matchesWorkspace) {
+            if (updatedFiles != null) {
+                for (java.util.Map.Entry<String, String> entry : updatedFiles.entrySet()) {
+                    String fileName = entry.getKey();
+                    if (fileName == null || fileName.trim().isEmpty()) {
                         continue;
                     }
-                    targetState = current;
-                } else {
-                    targetState = isCSourceFile(fileName)
-                            ? cState
-                            : (isAsmSourceFile(fileName) ? asmState : current);
-                }
+                    String content = entry.getValue() == null ? "" : entry.getValue();
+                    ModuleState targetState;
+                    if (currentPort != null && currentPort.hasAsmMode) {
+                        // El proyecto del espacio activo solo admite su lenguaje.
+                        boolean matchesWorkspace = workspaceIsC()
+                                ? isCSourceFile(fileName) : isAsmSourceFile(fileName);
+                        if (!matchesWorkspace) {
+                            continue;
+                        }
+                        targetState = current;
+                    } else {
+                        targetState = isCSourceFile(fileName)
+                                ? cState
+                                : (isAsmSourceFile(fileName) ? asmState : current);
+                    }
 
-                // Si la pestaña única es el archivo principal vacío, se sustituye
-                // por el archivo que llega del agente o de Git.
-                String placeholderName = targetState.currentProjectName
-                        + (targetState == cState ? ".c" : ".asm");
-                if (targetState.files.size() == 1
-                        && targetState.files.containsKey(placeholderName)
-                        && !fileName.equals(placeholderName)) {
-                    String placeholderContent = targetState.files.get(placeholderName);
-                    if (placeholderContent == null || placeholderContent.trim().isEmpty()) {
-                        targetState.files.remove(placeholderName);
+                    // Si la pestaña única es el archivo principal vacío, se sustituye
+                    // por el archivo que llega del agente o de Git.
+                    String placeholderName = targetState.currentProjectName
+                            + (targetState == cState ? ".c" : ".asm");
+                    if (targetState.files.size() == 1
+                            && targetState.files.containsKey(placeholderName)
+                            && !fileName.equals(placeholderName)) {
+                        String placeholderContent = targetState.files.get(placeholderName);
+                        if (placeholderContent == null || placeholderContent.trim().isEmpty()) {
+                            targetState.files.remove(placeholderName);
+                            targetState.activeFile = fileName;
+                            if (targetState == current) {
+                                tabsChanged = true;
+                                activeContentChanged = true;
+                            }
+                        }
+                    }
+
+                    boolean existed = targetState.files.containsKey(fileName);
+                    targetState.files.put(fileName, content);
+                    if (targetState == current) {
+                        stateChanged = true;
+                    }
+                    if (!existed && targetState == current) {
+                        tabsChanged = true;
+                    }
+                    if (targetState.activeFile == null
+                            || !targetState.files.containsKey(targetState.activeFile)) {
                         targetState.activeFile = fileName;
                         if (targetState == current) {
-                            activeFileReplacedByNew = true;
+                            tabsChanged = true;
+                            activeContentChanged = true;
+                        }
+                    }
+                    if (targetState == current && fileName.equals(current.activeFile)) {
+                        activeContentChanged = true;
+                    }
+                }
+            }
+
+            if (deletedFiles != null) {
+                for (String fileName : deletedFiles) {
+                    if (fileName == null || fileName.isEmpty()) {
+                        continue;
+                    }
+                    if (cState.files.remove(fileName) != null) {
+                        if (cState.files.isEmpty()) {
+                            String fallback = cState.currentProjectName + ".c";
+                            cState.files.put(fallback, "");
+                            cState.activeFile = fallback;
+                        } else if (fileName.equals(cState.activeFile)) {
+                            cState.activeFile = cState.files.keySet().iterator().next();
+                        }
+                        if (current == cState) {
+                            tabsChanged = true;
+                            activeContentChanged = true;
+                            stateChanged = true;
+                        }
+                    }
+                    if (asmState.files.remove(fileName) != null) {
+                        if (asmState.files.isEmpty()) {
+                            String fallback = asmState.currentProjectName + ".asm";
+                            asmState.files.put(fallback, "");
+                            asmState.activeFile = fallback;
+                        } else if (fileName.equals(asmState.activeFile)) {
+                            asmState.activeFile = asmState.files.keySet().iterator().next();
+                        }
+                        if (current == asmState) {
+                            tabsChanged = true;
+                            activeContentChanged = true;
+                            stateChanged = true;
                         }
                     }
                 }
-
-                targetState.files.put(fileName, content);
-                if (targetState.activeFile == null || !targetState.files.containsKey(targetState.activeFile)) {
-                    targetState.activeFile = fileName;
-                    if (targetState == current) {
-                        activeFileReplacedByNew = true;
-                    }
-                }
-                if (targetState == current) {
-                    currentModuleChanged = true;
-                    if (fileName.equals(current.activeFile)) {
-                        activeFileUpdated = true;
-                    }
-                }
             }
-        }
 
-        if (deletedFiles != null) {
-            for (String fileName : deletedFiles) {
-                if (fileName == null || fileName.isEmpty()) {
-                    continue;
-                }
-                if (cState.files.remove(fileName) != null) {
-                    if (cState.files.isEmpty()) {
-                        String fallback = cState.currentProjectName + ".c";
-                        cState.files.put(fallback, "");
-                        cState.activeFile = fallback;
-                    } else if (fileName.equals(cState.activeFile)) {
-                        cState.activeFile = cState.files.keySet().iterator().next();
-                    }
-                    if (current == cState) {
-                        currentModuleChanged = true;
-                        activeFileUpdated = true;
-                        activeFileReplacedByNew = true;
-                    }
-                }
-                if (asmState.files.remove(fileName) != null) {
-                    if (asmState.files.isEmpty()) {
-                        String fallback = asmState.currentProjectName + ".asm";
-                        asmState.files.put(fallback, "");
-                        asmState.activeFile = fallback;
-                    } else if (fileName.equals(asmState.activeFile)) {
-                        asmState.activeFile = asmState.files.keySet().iterator().next();
-                    }
-                    if (current == asmState) {
-                        currentModuleChanged = true;
-                        activeFileUpdated = true;
-                        activeFileReplacedByNew = true;
-                    }
-                }
+            if (tabsChanged || activeContentChanged || stateChanged) {
+                pendingRemoteTabsRefresh |= tabsChanged;
+                pendingRemoteActiveContent |= activeContentChanged;
+                scheduleRemoteUiRefresh();
+                scheduleProjectAutosave();
             }
+        } catch (RuntimeException error) {
+            // Un fallo al reconstruir pestañas o reemplazar el texto no debe
+            // cerrar la app: la sincronización se reintenta en el próximo ciclo.
+            Log.e(TAG, "No se pudo aplicar la sincronización remota al proyecto", error);
         }
+    }
 
-        if (currentModuleChanged) {
-            refreshTabs();
-            if (activeFileUpdated) {
-                boolean editorLiveAttached = RemoteAgentRuntime.get().editor().isAttached()
-                        && previousActive != null
-                        && previousActive.equals(current.activeFile)
-                        && !activeFileReplacedByNew;
-                if (!editorLiveAttached) {
-                    loadActiveFileInEditor();
-                } else {
+    /**
+     * Aplica los cambios de UI de la sincronización después de que termine la
+     * pasada actual. Reconstruir las pestañas dentro del mismo callback que
+     * modifica el editor puede dejar vistas a medio medir y cerrar la app en
+     * algunos dispositivos; separándolo se evita esa reentrada.
+     */
+    private void scheduleRemoteUiRefresh() {
+        if (remoteUiRefreshScheduled) {
+            return;
+        }
+        remoteUiRefreshScheduled = true;
+        mainHandler.post(() -> {
+            remoteUiRefreshScheduled = false;
+            boolean tabs = pendingRemoteTabsRefresh;
+            boolean content = pendingRemoteActiveContent;
+            pendingRemoteTabsRefresh = false;
+            pendingRemoteActiveContent = false;
+            if (isFinishing() || isDestroyed() || binding == null) {
+                return;
+            }
+            if (tabs) {
+                refreshTabsSafely();
+            }
+            if (content) {
+                ModuleState current = getCurrentState();
+                String activePath = RemoteAgentRuntime.get().findRemotePath(current.activeFile);
+                String openPath = RemoteAgentRuntime.get().editor().openPath();
+                boolean live = RemoteAgentRuntime.get().editor().isAttached()
+                        && activePath != null
+                        && activePath.equals(openPath);
+                if (live) {
                     updateEditorRemoteBadge();
+                } else {
+                    loadActiveFileInEditorSafely();
                 }
             }
-            scheduleProjectAutosave();
+        });
+    }
+
+    private void refreshTabsSafely() {
+        try {
+            refreshTabs();
+        } catch (RuntimeException error) {
+            Log.e(TAG, "No se pudieron reconstruir las pestañas del editor", error);
+        }
+    }
+
+    private void loadActiveFileInEditorSafely() {
+        try {
+            loadActiveFileInEditor();
+        } catch (RuntimeException error) {
+            Log.e(TAG, "No se pudo cargar el archivo activo en el editor", error);
         }
     }
 
@@ -4351,13 +4501,238 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         updateInlineAgentStatus(RemoteAgentRuntime.get().lastStatus());
+        inlineAgentBusy = RemoteAgentRuntime.get().isAgentBusy();
         if (binding.textInlineTranscript != null) {
-            AgentDialogHelper.renderTranscript(
+            renderInlineTranscript(RemoteAgentRuntime.get().transcript());
+        }
+        updateAgentTabLabel();
+        updateEditorRemoteBadge();
+    }
+
+    /**
+     * Vuelca la transcripción separando el pensamiento del agente: los turnos
+     * anteriores dejan solo una línea de resumen y el turno actual se muestra
+     * en el bloque colapsable.
+     */
+    private void renderInlineTranscript(
+            List<RemoteAgentController.TranscriptEvent> events) {
+        if (binding == null || binding.textInlineTranscript == null || events == null) {
+            return;
+        }
+        int lastUser = -1;
+        for (int i = 0; i < events.size(); i++) {
+            if (events.get(i).kind == RemoteAgentController.TranscriptKind.USER) {
+                lastUser = i;
+            }
+        }
+        mainHandler.removeCallbacks(inlineThoughtUiTask);
+        inlineThoughtUiPending = false;
+        binding.textInlineTranscript.setText("");
+        inlineThoughtBuffer.setLength(0);
+        inlineThoughtFinished = false;
+        for (int i = 0; i < events.size(); i++) {
+            RemoteAgentController.TranscriptEvent event = events.get(i);
+            if (event.kind == RemoteAgentController.TranscriptKind.THOUGHT) {
+                if (i <= lastUser) {
+                    String preview = thoughtPreview(event.text, 100);
+                    if (!preview.isEmpty()) {
+                        AgentDialogHelper.appendColoredLine(
+                                binding.textInlineTranscript,
+                                binding.scrollInlineTranscript,
+                                "… " + preview, 0xFF9E9E9E);
+                    }
+                } else {
+                    appendThoughtChunk(event.text);
+                }
+                continue;
+            }
+            AgentDialogHelper.appendTranscriptEvent(
+                    binding.textInlineTranscript, binding.scrollInlineTranscript, event);
+        }
+        inlineThoughtExpanded = false;
+        if (inlineThoughtBuffer.length() > 0
+                && RemoteAgentRuntime.get().lastAgentState() != AcpClient.State.BUSY) {
+            inlineThoughtFinished = true;
+        }
+        updateInlineThoughtUi();
+    }
+
+    private void appendInlineThought(String text) {
+        if (text == null || text.trim().isEmpty()) {
+            return;
+        }
+        if (inlineThoughtFinished) {
+            // Nuevo turno con pensamiento: el bloque deja de mostrar el
+            // resumen anterior y empieza a recoger el actual.
+            inlineThoughtBuffer.setLength(0);
+            inlineThoughtFinished = false;
+            inlineThoughtExpanded = false;
+        }
+        appendThoughtChunk(text);
+        scheduleInlineThoughtUi();
+    }
+
+    /**
+     * El pensamiento llega en fragmentos muy seguidos; reconstruir el TextView
+     * en cada uno bloquearía el hilo principal. Se agrupan en ~8 fps.
+     */
+    private void scheduleInlineThoughtUi() {
+        if (inlineThoughtUiPending) {
+            return;
+        }
+        inlineThoughtUiPending = true;
+        mainHandler.postDelayed(inlineThoughtUiTask, 120L);
+    }
+
+    private void appendThoughtChunk(String text) {
+        if (text == null) {
+            return;
+        }
+        String clean = text.trim();
+        if (clean.isEmpty()) {
+            return;
+        }
+        if (inlineThoughtBuffer.length() > 0) {
+            inlineThoughtBuffer.append("\n\n");
+        }
+        inlineThoughtBuffer.append(clean);
+        if (inlineThoughtBuffer.length() > MAX_INLINE_THOUGHT_CHARS) {
+            int cut = inlineThoughtBuffer.length() - MAX_INLINE_THOUGHT_CHARS;
+            int newline = inlineThoughtBuffer.indexOf("\n", cut);
+            inlineThoughtBuffer.delete(0, newline >= 0 && newline - cut < 400
+                    ? newline + 1 : cut);
+        }
+    }
+
+    private void finishInlineThoughtTurn() {
+        mainHandler.removeCallbacks(inlineThoughtUiTask);
+        inlineThoughtUiPending = false;
+        if (inlineThoughtBuffer.length() == 0) {
+            return;
+        }
+        inlineThoughtFinished = true;
+        inlineThoughtExpanded = false;
+        updateInlineThoughtUi();
+    }
+
+    /**
+     * Convierte el pensamiento del turno que acaba de cerrarse en una línea de
+     * la transcripción. Así el bloque colapsable solo muestra el turno actual,
+     * igual que en OpenCode.
+     */
+    private void summarizeInlineThoughtIntoTurn() {
+        if (inlineThoughtBuffer.length() == 0) {
+            resetInlineThought();
+            return;
+        }
+        String preview = thoughtPreview(inlineThoughtBuffer.toString(), 100);
+        if (!preview.isEmpty() && binding != null && binding.textInlineTranscript != null) {
+            AgentDialogHelper.appendColoredLine(
                     binding.textInlineTranscript,
                     binding.scrollInlineTranscript,
-                    RemoteAgentRuntime.get().transcript());
+                    "… " + preview,
+                    0xFF9E9E9E);
         }
-        updateEditorRemoteBadge();
+        resetInlineThought();
+    }
+
+    private void resetInlineThought() {
+        mainHandler.removeCallbacks(inlineThoughtUiTask);
+        inlineThoughtUiPending = false;
+        inlineThoughtBuffer.setLength(0);
+        inlineThoughtFinished = false;
+        inlineThoughtExpanded = false;
+        updateInlineThoughtUi();
+    }
+
+    private void updateInlineThoughtUi() {
+        if (binding == null || binding.groupInlineThought == null) {
+            return;
+        }
+        boolean hasThought = inlineThoughtBuffer.length() > 0;
+        binding.groupInlineThought.setVisibility(hasThought ? View.VISIBLE : View.GONE);
+        if (!hasThought) {
+            if (binding.textInlineThought != null) {
+                binding.textInlineThought.setText("");
+            }
+            return;
+        }
+        if (binding.textInlineThought != null) {
+            if (inlineThoughtExpanded) {
+                // Mientras el agente escribe el bloque crece muy rápido: se
+                // muestra la cola y no las 48 KB completas en cada refresco.
+                binding.textInlineThought.setText(
+                        thoughtTail(inlineThoughtBuffer, MAX_INLINE_THOUGHT_VIEW_CHARS));
+            } else {
+                binding.textInlineThought.setText("");
+            }
+        }
+        if (binding.textInlineThoughtPreview != null) {
+            binding.textInlineThoughtPreview.setText(thoughtPreview(inlineThoughtBuffer.toString(), 90));
+            binding.textInlineThoughtPreview.setVisibility(
+                    inlineThoughtExpanded ? View.GONE : View.VISIBLE);
+        }
+        if (binding.textInlineThoughtToggle != null) {
+            binding.textInlineThoughtToggle.setText(inlineThoughtExpanded ? "▾" : "▸");
+        }
+        if (binding.textInlineThoughtTitle != null) {
+            binding.textInlineThoughtTitle.setText(inlineThoughtFinished
+                    ? R.string.inline_agent_thought : R.string.inline_agent_thinking);
+        }
+        if (binding.scrollInlineThought != null) {
+            binding.scrollInlineThought.setVisibility(
+                    inlineThoughtExpanded ? View.VISIBLE : View.GONE);
+            if (inlineThoughtExpanded) {
+                binding.scrollInlineThought.post(
+                        () -> binding.scrollInlineThought.fullScroll(View.FOCUS_DOWN));
+            }
+        }
+    }
+
+    /** Cola del pensamiento para no maquetar decenas de miles de caracteres. */
+    private static String thoughtTail(CharSequence text, int maxChars) {
+        if (text == null) {
+            return "";
+        }
+        int length = text.length();
+        if (length <= maxChars) {
+            return text.toString();
+        }
+        int start = length - maxChars;
+        int newline = text.toString().indexOf('\n', start);
+        if (newline >= 0 && newline - start < 400) {
+            start = newline + 1;
+        }
+        return "…\n" + text.subSequence(start, length);
+    }
+
+    /** Primera línea útil del pensamiento, recortada para el encabezado. */
+    private static String thoughtPreview(String text, int maxChars) {
+        if (text == null) {
+            return "";
+        }
+        String value = text.trim();
+        if (value.isEmpty()) {
+            return "";
+        }
+        int newline = value.indexOf('\n');
+        if (newline >= 0) {
+            value = value.substring(0, newline);
+        }
+        value = value.replaceAll("\\s+", " ").trim();
+        if (value.length() > maxChars) {
+            value = value.substring(0, Math.max(0, maxChars - 1)).trim() + "…";
+        }
+        return value;
+    }
+
+    private void updateAgentTabLabel() {
+        if (binding == null || binding.btnTabAgentChat == null) {
+            return;
+        }
+        boolean busy = inlineAgentBusy || RemoteAgentRuntime.get().isAgentBusy();
+        binding.btnTabAgentChat.setText(
+                busy ? R.string.inline_agent_tab_busy : R.string.inline_agent_tab);
     }
 
     private void updateInlineAgentStatus(String status) {
@@ -4392,9 +4767,11 @@ public class MainActivity extends AppCompatActivity {
 
     private void handleInlineAgentConnectClick() {
         if (RemoteAgentRuntime.get().isConnected()) {
+            proExpiryDisconnectPending = false;
             RemoteAgentRuntime.get().disconnect(this);
             updateInlineAgentStatus(getString(R.string.remote_status_disconnected));
             updateEditorRemoteBadge();
+            updateAgentTabLabel();
             return;
         }
         if (!isProActive()) {
@@ -4460,7 +4837,44 @@ public class MainActivity extends AppCompatActivity {
             }
             refreshProUi();
             syncAdsWithProState();
+            maybeDisconnectExpiredProPass();
         });
+    }
+
+    /**
+     * Desconecta el agente cuando el pase Pro temporal ya expiró. Si el agente
+     * está resolviendo un turno se espera a que termine: cortar SSH a mitad de
+     * una tarea dejaría el proyecto a medias.
+     */
+    private void maybeDisconnectExpiredProPass() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        if (proPassManager == null && !isProLifetime()) {
+            return;
+        }
+        boolean stillPro = isProLifetime()
+                || (proPassManager != null && proPassManager.hasActivePass());
+        if (stillPro || !RemoteAgentRuntime.get().isConnected()) {
+            proExpiryDisconnectPending = false;
+            updateAgentTabLabel();
+            return;
+        }
+        if (RemoteAgentRuntime.get().isAgentBusy()) {
+            if (!proExpiryDisconnectPending) {
+                proExpiryDisconnectPending = true;
+                Toast.makeText(this, R.string.pro_pass_expired_waiting_agent,
+                        Toast.LENGTH_LONG).show();
+            }
+            updateAgentTabLabel();
+            return;
+        }
+        proExpiryDisconnectPending = false;
+        RemoteAgentRuntime.get().disconnect(this);
+        updateInlineAgentStatus(getString(R.string.remote_status_disconnected));
+        updateEditorRemoteBadge();
+        updateAgentTabLabel();
+        Toast.makeText(this, R.string.pro_pass_expired, Toast.LENGTH_SHORT).show();
     }
 
     /** Actualiza el título del toolbar, el botón Pro y el contador. */
@@ -4592,6 +5006,7 @@ public class MainActivity extends AppCompatActivity {
         }
         refreshProUi();
         syncAdsWithProState();
+        maybeDisconnectExpiredProPass();
         RemoteAgentRuntime.get().flushPendingProjectSync();
         if (binding != null) {
             RemoteAgentRuntime.get().bindEditor(binding.editAsm, getCurrentState().activeFile);

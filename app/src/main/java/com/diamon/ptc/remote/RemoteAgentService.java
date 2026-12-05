@@ -9,7 +9,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
@@ -17,6 +19,7 @@ import androidx.core.app.ServiceCompat;
 import androidx.core.content.ContextCompat;
 
 import com.diamon.ptc.R;
+import com.diamon.ptc.pro.ProPassManager;
 
 /**
  * Servicio en primer plano que mantiene viva la sesión SSH + ACP.
@@ -34,9 +37,29 @@ public final class RemoteAgentService extends Service {
     private static final String ACTION_DISCONNECT = "com.diamon.ptc.remote.action.DISCONNECT";
     private static final String ACTION_SYNC = "com.diamon.ptc.remote.action.SYNC";
     private static final String EXTRA_PROFILE_ID = "profile_id";
+    /** Cada cuánto se comprueba si el pase Pro temporal sigue vigente. */
+    private static final long PRO_WATCH_INTERVAL_MS = 5000L;
 
     private RemoteAgentController controller;
     private RemoteAgentRuntime.Listener notificationListener;
+    private final Handler proHandler = new Handler(Looper.getMainLooper());
+    private final Runnable proWatcher = new Runnable() {
+        @Override
+        public void run() {
+            if (controller == null) {
+                return;
+            }
+            if (ProPassManager.isProActive(RemoteAgentService.this)
+                    || RemoteAgentRuntime.get().isAgentBusy()) {
+                // Con el agente trabajando no se corta la sesión: se vuelve a
+                // comprobar en el siguiente ciclo hasta que termine el turno.
+                proHandler.postDelayed(this, PRO_WATCH_INTERVAL_MS);
+                return;
+            }
+            updateNotification(getString(R.string.pro_pass_expired));
+            handleDisconnect();
+        }
+    };
 
     public static void start(Context context, String profileId) {
         Intent intent = new Intent(context, RemoteAgentService.class);
@@ -109,6 +132,7 @@ public final class RemoteAgentService extends Service {
 
     private void handleConnect(String profileId) {
         goForeground(getString(R.string.remote_notification_connecting));
+        proHandler.removeCallbacks(proWatcher);
 
         RemoteProfile profile = profileId == null ? null : new RemoteProfileStore(this).find(profileId);
         if (profile == null) {
@@ -136,9 +160,12 @@ public final class RemoteAgentService extends Service {
             return;
         }
         RemoteAgentRuntime.get().bindController(controller);
+        proHandler.removeCallbacks(proWatcher);
+        proHandler.postDelayed(proWatcher, PRO_WATCH_INTERVAL_MS);
     }
 
     private void handleDisconnect() {
+        proHandler.removeCallbacks(proWatcher);
         if (controller != null) {
             controller.shutdown();
             controller = null;
@@ -214,6 +241,7 @@ public final class RemoteAgentService extends Service {
 
     @Override
     public void onDestroy() {
+        proHandler.removeCallbacks(proWatcher);
         if (notificationListener != null) {
             RemoteAgentRuntime.get().removeListener(notificationListener);
         }

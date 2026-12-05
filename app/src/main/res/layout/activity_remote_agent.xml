@@ -68,15 +68,32 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:theme="@style/ThemeOverlay.AppCompat.Dark" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="end"
+                        android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_new_profile"
                             style="@style/Widget.CPic.Button"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
                             android:minHeight="48dp"
                             android:text="@string/remote_new_profile"
+                            app:cornerRadius="10dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_delete_profile"
+                            style="@style/Widget.CPic.Button.Danger"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:minHeight="48dp"
+                            android:text="@string/remote_delete_profile"
                             app:cornerRadius="10dp" />
                     </LinearLayout>
 

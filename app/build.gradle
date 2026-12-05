@@ -137,6 +137,9 @@ dependencies {
     // Agente remoto: Git embebido (JGit) y SSH (JSch mantenido).
     implementation libs.jgit
     implementation libs.jsch
+    // Ed25519 en Android: JSch usa sus clases 'bc' porque el proveedor JCE
+    // del sistema no incluye Ed25519 en Android 12.
+    implementation libs.bcprov
     implementation libs.slf4j.nop
     coreLibraryDesugaring libs.desugar.jdk.libs
     testImplementation libs.junit

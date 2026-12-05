@@ -247,6 +247,8 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         binding.btnPickKey.setOnClickListener(view ->
                 keyPicker.launch(new String[]{"*/*"}));
 
+        binding.btnDeleteProfile.setOnClickListener(view -> confirmDeleteProfile());
+
         binding.btnConnect.setOnClickListener(view -> connect());
         binding.btnDisconnect.setOnClickListener(view -> {
             binding.btnDisconnect.setVisibility(View.GONE);
@@ -291,6 +293,72 @@ public final class RemoteAgentActivity extends AppCompatActivity {
             }
             populate(draft);
         }
+        updateProfileActions();
+    }
+
+    /** Borrar solo tiene sentido para un perfil ya guardado, no para el borrador nuevo. */
+    private void updateProfileActions() {
+        if (binding == null || binding.btnDeleteProfile == null) {
+            return;
+        }
+        boolean stored = false;
+        if (draft != null) {
+            for (RemoteProfile profile : profiles) {
+                if (profile.id.equals(draft.id)) {
+                    stored = true;
+                    break;
+                }
+            }
+        }
+        binding.btnDeleteProfile.setEnabled(stored);
+    }
+
+    private void confirmDeleteProfile() {
+        final RemoteProfile target = draft;
+        boolean stored = false;
+        if (target != null) {
+            for (RemoteProfile profile : profiles) {
+                if (profile.id.equals(target.id)) {
+                    stored = true;
+                    break;
+                }
+            }
+        }
+        if (!stored) {
+            toast(getString(R.string.remote_no_profile_selected));
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.remote_delete_profile_title)
+                .setMessage(getString(
+                        R.string.remote_delete_profile_message, target.displayName()))
+                .setPositiveButton(R.string.remote_delete_profile_confirm,
+                        (dialog, which) -> deleteProfile(target))
+                .setNegativeButton(R.string.remote_cancel, null)
+                .show();
+    }
+
+    private void deleteProfile(RemoteProfile target) {
+        RemoteProfile runtimeProfile = RemoteAgentRuntime.get().profile();
+        boolean wasRuntimeProfile = runtimeProfile != null
+                && target.id.equals(runtimeProfile.id);
+
+        profileStore.delete(target.id);
+        // Los secretos viven fuera del perfil: hay que borrarlos también para
+        // que una clave o contraseña antigua no quede huérfana en el almacén.
+        secureStore.remove("ssh-key:" + target.id);
+        secureStore.remove(target.secretKeyPassword());
+        secureStore.remove(target.secretKeyPassphrase());
+        secureStore.remove(target.secretGitToken());
+
+        if (wasRuntimeProfile) {
+            RemoteAgentRuntime.get().disconnect(this);
+        }
+        draft = null;
+        loadProfiles(null);
+        String deleted = getString(R.string.remote_profile_deleted, target.displayName());
+        setStatus(deleted);
+        toast(deleted);
     }
 
     private void populate(RemoteProfile profile) {
@@ -314,6 +382,7 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         binding.textKeyStatus.setText(hasKey ? R.string.remote_key_loaded : R.string.remote_key_missing);
         updateAuthFields();
         updateAgentCommandFields();
+        updateProfileActions();
     }
 
     /**

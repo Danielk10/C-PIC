@@ -32,6 +32,22 @@ public final class SshTransport implements Closeable {
     private static final int MAX_COMMAND_OUTPUT = 2 * 1024 * 1024;
     private static final int MAX_TEXT_FILE_BYTES = 4 * 1024 * 1024;
 
+    static {
+        // Android 12 no ofrece Ed25519 en el proveedor JCE del sistema y JSch
+        // selecciona sus implementaciones "bc" cuando detecta una JVM sin
+        // Ed25519 nativo. BouncyCastle (bcprov) aporta esas clases; se fijan
+        // aquí para que la elección no dependa de la versión de Java que
+        // reporte ART en cada dispositivo.
+        try {
+            JSch.setConfig("ssh-ed25519", "com.jcraft.jsch.bc.SignatureEd25519");
+            JSch.setConfig("keypairgen.eddsa", "com.jcraft.jsch.bc.KeyPairGenEdDSA");
+            JSch.setConfig("keypairgen_fromprivate.eddsa",
+                    "com.jcraft.jsch.bc.KeyPairGenEdDSA");
+        } catch (RuntimeException error) {
+            Log.w(TAG, "No se pudo fijar la implementación Ed25519 de JSch", error);
+        }
+    }
+
     public enum State {
         DISCONNECTED,
         CONNECTING,

@@ -109,6 +109,7 @@ public final class RemoteAgentRuntime {
     private volatile ProjectBridge projectBridge;
     private volatile RemoteAgentController controller;
     private volatile RemoteProfile profile;
+    private volatile AcpClient.State lastAgentState = AcpClient.State.STOPPED;
     private volatile String lastStatus = "Desconectado";
     private volatile String lastBuildLog = "";
     private volatile boolean openInlineAgentPanel;
@@ -170,6 +171,18 @@ public final class RemoteAgentRuntime {
         return current != null && current.isConnected();
     }
 
+    public AcpClient.State lastAgentState() {
+        return lastAgentState;
+    }
+
+    /**
+     * {@code true} mientras el agente está resolviendo un turno. Se usa para no
+     * cortar la conexión al expirar el pase Pro en mitad de una tarea.
+     */
+    public boolean isAgentBusy() {
+        return lastAgentState == AcpClient.State.BUSY;
+    }
+
     public boolean isApplyingRemoteEdit() {
         return editorBridge.isApplying();
     }
@@ -184,6 +197,7 @@ public final class RemoteAgentRuntime {
 
     public void connect(Context context, RemoteProfile target) {
         this.profile = target;
+        lastAgentState = AcpClient.State.STOPPED;
         transcript.clear();
         knownPaths.clear();
         pushStatus("Conectando…");
@@ -202,6 +216,7 @@ public final class RemoteAgentRuntime {
         if (current != null) {
             current.disconnect();
         }
+        lastAgentState = AcpClient.State.STOPPED;
         RemoteAgentService.stop(context);
         pushStatus("Desconectado");
     }
@@ -215,11 +230,13 @@ public final class RemoteAgentRuntime {
 
     public void unbindController() {
         controller = null;
+        lastAgentState = AcpClient.State.STOPPED;
         pushStatus("Desconectado");
     }
 
     public void notifyServiceStopped() {
         controller = null;
+        lastAgentState = AcpClient.State.STOPPED;
         editorBridge.detach();
         pushStatus("Servicio detenido");
     }
@@ -667,20 +684,25 @@ public final class RemoteAgentRuntime {
         if (!editorBridge.isAttached() || !path.equals(editorBridge.openPath())) {
             return;
         }
-        String content = current.workspace().readText(path);
-        editorBridge.applyRemote(path, content, new EditorBridge.Callback() {
-            @Override
-            public void onRemoteApplied(String changedPath, int hunkCount) {
-                postToMain(() -> dispatch(listener ->
-                        listener.onSyncStatus("Editor actualizado: " + changedPath)));
-            }
+        try {
+            String content = current.workspace().readText(path);
+            editorBridge.applyRemote(path, content, new EditorBridge.Callback() {
+                @Override
+                public void onRemoteApplied(String changedPath, int hunkCount) {
+                    postToMain(() -> dispatch(listener ->
+                            listener.onSyncStatus("Editor actualizado: " + changedPath)));
+                }
 
-            @Override
-            public void onRemoteReloaded(String changedPath) {
-                postToMain(() -> dispatch(listener ->
-                        listener.onSyncStatus("Editor recargado: " + changedPath)));
-            }
-        });
+                @Override
+                public void onRemoteReloaded(String changedPath) {
+                    postToMain(() -> dispatch(listener ->
+                            listener.onSyncStatus("Editor recargado: " + changedPath)));
+                }
+            });
+        } catch (RuntimeException error) {
+            // El archivo pudo cambiar entre el aviso del watcher y la lectura.
+            postToMain(() -> pushStatus("No se pudo actualizar el editor: " + path));
+        }
     }
 
     // ------------------------------------------------------------------
@@ -691,6 +713,9 @@ public final class RemoteAgentRuntime {
         return new RemoteAgentController.Listener() {
             @Override
             public void onConnectionState(SshTransport.State state, String message) {
+                if (state == SshTransport.State.DISCONNECTED || state == SshTransport.State.ERROR) {
+                    lastAgentState = AcpClient.State.STOPPED;
+                }
                 postToMain(() -> {
                     pushStatus(message);
                     dispatch(listener -> listener.onConnectionState(state, message));
@@ -699,6 +724,7 @@ public final class RemoteAgentRuntime {
 
             @Override
             public void onAgentState(AcpClient.State state, String message) {
+                lastAgentState = state == null ? AcpClient.State.STOPPED : state;
                 postToMain(() -> dispatch(listener -> listener.onAgentState(state, message)));
             }
 
@@ -733,11 +759,16 @@ public final class RemoteAgentRuntime {
                         try {
                             File local = ws.resolve(path);
                             if (local.isFile() && local.length() <= MAX_PROJECT_SYNC_BYTES) {
-                                projectUpdates.put(RemotePaths.baseName(path), ws.readText(path));
+                                String text = ws.readText(path);
+                                if (text != null) {
+                                    projectUpdates.put(RemotePaths.baseName(path), text);
+                                }
                             } else if (!local.exists()) {
                                 projectDeletes.add(RemotePaths.baseName(path));
                             }
-                        } catch (IOException ignored) {
+                        } catch (IOException | RuntimeException ignored) {
+                            // Un archivo que desaparece o cambia mientras se lee
+                            // no debe tumbar el hilo de sincronización.
                         }
                     }
                 }

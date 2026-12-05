@@ -22,6 +22,9 @@ firebaseBom = "35.2.0"
 jgit = "6.10.0.202406032230-r"
 # Fork mantenido de JSch; el original acumula CVEs sin parchear.
 jsch = "0.2.25"
+# Android 12 no expone Ed25519 en su proveedor JCE. JSch elige sus clases
+# "bc" en Android, así que BouncyCastle aporta la implementación real.
+bcprov = "1.87"
 # JSch 0.2.x usa java.time en SftpATTRS, que solo existe desde API 26.
 # El desugaring lo retroporta para que la app siga funcionando en API 24-25.
 desugarJdkLibs = "2.1.5"
@@ -47,6 +50,7 @@ firebase-crashlytics-ndk = { module = "com.google.firebase:firebase-crashlytics-
 firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics", version.ref = "firebaseCrashlytics" }
 jgit = { module = "org.eclipse.jgit:org.eclipse.jgit", version.ref = "jgit" }
 jsch = { module = "com.github.mwiede:jsch", version.ref = "jsch" }
+bcprov = { module = "org.bouncycastle:bcprov-jdk15to18", version.ref = "bcprov" }
 desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
 slf4j-nop = { module = "org.slf4j:slf4j-nop", version.ref = "slf4j" }
 
