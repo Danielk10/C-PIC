@@ -160,6 +160,9 @@ public final class RemoteGuideDialog {
                 activity.getString(R.string.guide_linux), null, LINUX_COMMANDS);
         addCommandCard(activity, root, density,
                 activity.getString(R.string.guide_windows), null, WINDOWS_COMMANDS);
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_windows_native_title),
+                activity.getString(R.string.guide_windows_native_body));
         addCommandCard(activity, root, density,
                 activity.getString(R.string.guide_macos), null, MACOS_COMMANDS);
         addCommandCard(activity, root, density,

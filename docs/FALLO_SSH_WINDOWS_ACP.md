@@ -120,3 +120,29 @@ Secuencia de prueba que reproduce el flujo real de la app:
 - Node.js 26 y OpenCode 2.2.5 (`opencode acp`).
 - Cliente JSch 0.2.25, el mismo que usa C-PIC.
 - Resultado: SFTP con subida/descarga correcta y `initialize` ACP válido.
+
+---
+
+## 7. Aclaraciones: usuario, USB/WiFi y administrador
+
+| Duda | Respuesta |
+|---|---|
+| ¿Es por usar una cuenta estándar? | **No.** El fallo ocurre igual con administrador. Ejecutar `sshd` como usuario estándar es lo recomendable y no impide que la app funcione. |
+| ¿Es por conectar por USB? | **No.** USB solo evita el firewall de Windows. Por WiFi el fallo de SFTP/ACP sería exactamente el mismo. |
+| ¿Lo arregla ser administrador? | **No por sí solo.** Permite instalar OpenSSH como servicio, abrir el firewall y configurar `DefaultShell` en `HKLM`; con eso puede evitarse el wrapper, pero no cambia el comportamiento de la app. |
+| ¿Es un fallo de C-PIC? | **No.** La app sigue el contrato estándar de OpenSSH, que Linux/macOS cumplen. Win32-OpenSSH no lo cumple en estos dos puntos. |
+
+- **USB:** `adb reverse tcp:2223 tcp:2223` y host `127.0.0.1`. No requiere admin ni abrir puertos.
+- **WiFi:** IP LAN del PC y regla de firewall de entrada (requiere admin). El protocolo SSH/ACP no cambia.
+
+---
+
+## 8. Checklist para blindar C-PIC frente a este fallo
+
+- [x] La app mantiene el flujo estándar: `exec` para preparar el proyecto, SFTP para sincronizar y ACP para el agente.
+- [x] El host Windows usa un adaptador que detecta SFTP/ACP por los primeros bytes de `stdin`, no por el orden de los canales.
+- [x] La guía integrada avisa de la limitación de Windows nativo y de que el usuario SSH no necesita ser administrador.
+- [x] La guía documenta USB con `adb reverse` como alternativa sin firewall.
+- [x] Probado el flujo completo con JSch 0.2.25: SFTP con subida/descarga y `initialize` ACP válido.
+- [ ] Añadir una prueba automatizada de regresión en CI con un host Linux y otra con el adaptador Windows.
+- [ ] Si se detecta una respuesta ACP no JSON, mostrar un mensaje que enlace a esta guía en lugar de solo registrarlo.

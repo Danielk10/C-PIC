@@ -381,6 +381,24 @@ el botón de configuración del panel AGENTE) incluye esta misma sección
 **Android / Termux con OpenCode**, con el requisito de tener OpenCode
 instalado, los comandos copiables de SSH y la tarjeta del perfil ACP/SSH.
 
+### 4.3. Windows nativo: limitación de Win32-OpenSSH
+
+La app funciona con OpenSSH estándar en Linux/macOS. En Windows nativo,
+Win32-OpenSSH 10.4p1 con `ForceCommand` presenta dos problemas que **no son
+fallos de C-PIC**:
+
+- Intercepta el subsistema SFTP y el canal recibe texto de shell en lugar de
+  paquetes SFTP (`Received message is too long`).
+- Reutiliza `SSH_ORIGINAL_COMMAND` del primer canal exec, por lo que el canal
+  ACP vuelve a ejecutar el comando anterior y el agente no arranca.
+
+No hace falta ser administrador para usar SSH como usuario estándar. El
+administrador solo es necesario para instalar el servicio, abrir el firewall
+(conexión por Wi-Fi) o configurar `DefaultShell` en `HKLM`. Por USB se evita el
+firewall con `adb reverse tcp:2223 tcp:2223` y host `127.0.0.1`. La solución
+completa del host está en `docs/FALLO_SSH_WINDOWS_ACP.md`; la guía integrada
+incluye el aviso correspondiente.
+
 ---
 
 ## 5. Fases de la hoja de ruta
@@ -781,6 +799,7 @@ Cobertura actual:
 
 | Riesgo | Impacto | Plan |
 |---|---|---|
+| Win32-OpenSSH con `ForceCommand` | SFTP interceptado y comando del primer canal reutilizado; el agente no inicia | Guía y adaptador de host en `docs/FALLO_SSH_WINDOWS_ACP.md`; alternativa Linux/WSL2. |
 | JGit requiere API 26+ | Git no disponible en Android 7 | UI deshabilitada con aviso; resto de la función sigue. |
 | Tamaño de JGit | APK más grande (~3.5 MB + dependencias) | Medir en F6; R8 y exclusión de metadatos. |
 | Desugaring de `java.time` | Añade ~1–2 MB de DEX | Necesario para JSch en API 24-25; R8 reduce en release. |

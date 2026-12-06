@@ -403,6 +403,8 @@
     <string name="guide_step_os_body">Elige tu sistema operativo. Las secciones de Linux, Windows, macOS y Termux son independientes: usa solo los comandos de tu sistema.</string>
     <string name="guide_linux">Linux (Ubuntu / Debian)</string>
     <string name="guide_windows">Windows 10 / 11 (PowerShell como administrador)</string>
+    <string name="guide_windows_native_title">Windows nativo: importante</string>
+    <string name="guide_windows_native_body">OpenSSH para Windows puede interceptar SFTP y reutilizar el primer comando cuando se configura ForceCommand: la app conecta pero el agente no arranca. No es un fallo de C PIC Compiler. Usa Linux/WSL2 o el adaptador de host descrito en docs/FALLO_SSH_WINDOWS_ACP.md. El aviso de administrador es solo para instalar el servicio; el usuario SSH puede ser estándar. Por USB, usa adb reverse tcp:2223 tcp:2223 y Host 127.0.0.1.</string>
     <string name="guide_macos">macOS</string>
     <string name="guide_termux_section">Android / Termux con OpenCode</string>
     <string name="guide_termux_requirement">Requisito: OpenCode ya debe estar instalado y funcionando en Termux. Comprueba `opencode --version` y `opencode doctor`; si fallan, instálalo o repáralo antes de conectar. No uses el instalador oficial de PC en Termux: el binario es glibc y no arranca con Bionic; usa el lanzador `opencode` ya instalado. C PIC Compiler no instala el agente ni transporta sus credenciales.</string>
