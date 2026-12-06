@@ -32,7 +32,8 @@ public class PolicyActivity extends AppCompatActivity {
         settings.setDomStorageEnabled(true);
 
         binding.webView.setWebViewClient(new WebViewClient());
-        binding.webView.loadUrl("https://cpiccompiler.blogspot.com/");
+        binding.webView.loadUrl(
+                "https://todoandroid.42web.io/politica-privacidad-c-pic-compiler.html");
     }
 
     @Override

@@ -2,7 +2,7 @@
 
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Android-green.svg)
-![Version](https://img.shields.io/badge/version-1.4.14-blue.svg)
+![Version](https://img.shields.io/badge/version-1.4.26-blue.svg)
 ![API Level](https://img.shields.io/badge/API-24%20to%2037-brightgreen.svg)
 ![Android](https://img.shields.io/badge/Android-17%20(API%2037)-blue.svg)
 ![Architecture](https://img.shields.io/badge/arch-ARM64%20%2B%20ARMv7-orange.svg)
@@ -62,6 +62,17 @@ Impulsada por **SDCC 4.5.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU P
   - Credenciales en Android Keystore, huellas SSH con TOFU y Foreground Service con notificación visible.
 - ✅ **Internacionalización**: Interfaz localizada en español e inglés. Los mensajes dinámicos del agente remoto se migrarán a recursos en la fase F6 (ver hoja de ruta).
 
+### Novedades de la versión 1.4.26 (Build 46)
+
+- **Git/GitHub**: botón «Cambiar rama», desplegables con contraste legible, `.gitignore` independiente para C y ASM, licencias aplicables sin marcar README, push con aviso en el log cuando no hay commits, selección automática del repositorio creado y clonado que reemplaza por completo el proyecto abierto.
+- **Agente**: pestañas TERMINAL/AGENTE sin punto de actividad, estado «TRABAJANDO...», etiqueta estática «PENSANDO...», transcripción justificada y mejor separada por párrafos.
+- **Pase Pro**: al expirar se desconecta la sesión y se retira la notificación del sistema.
+- **Instrucciones del agente**: puede verificar el entorno local con SDCC/GPUTILS solo con permiso del usuario y debe crear archivos únicamente del lenguaje activo.
+- **Proyectos**: el proyecto nuevo se crea desde la plantilla limpia de la arquitectura, sin heredar archivos ni includes del proyecto anterior.
+- **Acerca de**: enlaces a PIC K150 Programming, Flash SPI Tool y EEPROM Flasher.
+- **Privacidad**: política de privacidad en `https://todoandroid.42web.io/politica-privacidad-c-pic-compiler.html` y términos actualizados en `https://todoandroid.42web.io/terminos-servicio-c-pic-compiler.html`, incluidos los permisos del agente remoto, GitHub, Firebase y el Pase Pro.
+- **Documentación**: guía ACP/SSH con OpenCode en Termux.
+
 ---
 
 ## 🔗 Agente Remoto (SSH + ACP)
@@ -112,7 +123,7 @@ La arquitectura completa, las fases y los criterios de aceptación están en
 
 | Componente | Versión / Valor |
 |---|---|
-| **Versión Actual** | `1.4.25` (Código de versión `45`) |
+| **Versión Actual** | `1.4.26` (Código de versión `46`) |
 | **Android Compile SDK** | `android-37` (Android 17) |
 | **Android Target SDK** | `37` (Android 17) |
 | **Android Min SDK** | `24` (Android 7.0 Nougat) |

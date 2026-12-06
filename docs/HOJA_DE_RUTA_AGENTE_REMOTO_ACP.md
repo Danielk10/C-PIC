@@ -2,9 +2,9 @@
 
 **Proyecto:** C-PIC Compiler
 **Rama:** `feature/remote-agent-acp`
-**Versión:** 1.4.25 (versionCode 45), commit `bbd8886`
+**Versión:** 1.4.26 (versionCode 46)
 **Fecha:** diciembre de 2026
-**Estado:** implementación completa y verificada en dispositivo real (TECNO BF7, Android 12); release 1.4.25 publicada en `feature/remote-agent-acp`; pendientes validación de Keystore/compra, E2E con VPS y Play
+**Estado:** implementación completa y verificada en dispositivo real (TECNO BF7, Android 12); release 1.4.26 en preparación sobre `feature/remote-agent-acp`; pendientes validación de Keystore/compra, E2E con VPS y Play
 
 ---
 
@@ -306,6 +306,76 @@ Ambos adaptadores se lanzan con `exec` dentro de la carpeta del proyecto, de
 modo que el proceso del agente sustituye al shell remoto y el canal SSH queda
 dedicado al protocolo.
 
+### 4.2. OpenCode en Termux por ACP/SSH (mismo teléfono o LAN)
+
+**Requisito:** OpenCode ya debe estar instalado y funcionando en Termux. En el
+TECNO BF7 se instaló con el binario ARM64 parcheado para glibc
+(`~/.opencode/bin/opencode.real`, lanzador `$PREFIX/bin/opencode`). Comprueba
+antes de configurar la app:
+
+```bash
+opencode --version
+opencode doctor
+```
+
+Si `opencode --version` falla, instala o repara primero OpenCode; la app no
+instala el agente ni transporta sus credenciales.
+
+#### 1. Instalar y arrancar SSH en Termux
+
+```bash
+pkg update
+pkg install openssh
+passwd                      # define la contraseña del usuario de Termux
+whoami                      # normalmente u0_aXXX; será el usuario SSH
+sshd                        # escucha en el puerto 8022 por defecto
+termux-wake-lock            # evita que Android suspenda Termux
+```
+
+Verifica desde otra sesión de Termux:
+
+```bash
+ssh -p 8022 "$(whoami)@127.0.0.1"
+```
+
+- **Mismo teléfono:** en el perfil ACP/SSH de la app usa host `127.0.0.1`,
+  puerto `8022`, el usuario de `whoami` y la contraseña que definiste (o una
+  clave). Desactiva la optimización de batería para Termux.
+- **Otro dispositivo en la LAN:** usa la IP local del teléfono (por ejemplo
+  `192.168.1.50`) y el puerto `8022`. No expongas ese puerto a Internet sin
+  firewall, clave SSH y, preferiblemente, Tailscale/VPN.
+- Si `sshd` se cierra al bloquear el teléfono, vuelve a abrirlo y ejecuta
+  `termux-wake-lock`; Android puede matar procesos en segundo plano.
+
+#### 2. Crear el perfil en C-PIC
+
+En la app abre **AGENTE → ACP/SSH → Nuevo perfil** y completa:
+
+| Campo | Valor |
+|---|---|
+| Host / IP | `127.0.0.1` (mismo teléfono) o IP LAN |
+| Puerto | `8022` |
+| Usuario | el que devuelve `whoami` en Termux |
+| Autenticación | contraseña de Termux o clave privada importada |
+| Carpeta remota | ruta absoluta del proyecto, por ejemplo `~/proyectos/mi_pic` |
+| Agente CLI | **OpenCode** |
+| Comando | `opencode acp` (o `$HOME/.opencode/bin/opencode acp` si el PATH falla) |
+
+La app ejecutará `cd '<carpeta>' && exec opencode acp`. El comando debe hablar
+ACP por `stdin`/`stdout`; no uses `opencode` sin `acp` ni añadas logs a
+`stdout`. Para depurar sí puedes usar `opencode --print-logs acp`, que envía los
+logs a `stderr`.
+
+#### 3. Autenticación y primer turno
+
+```bash
+opencode auth login        # solo si OpenCode aún no tiene proveedor configurado
+```
+
+Conecta el perfil desde la app y acepta la huella SHA-256 la primera vez. Si el
+agente responde `auth_required`, ejecuta el login anterior en Termux y reconecta.
+El archivo `AGENTS.md` del proyecto remoto se genera o actualiza al conectar.
+
 ---
 
 ## 5. Fases de la hoja de ruta
@@ -334,11 +404,12 @@ dedicado al protocolo.
 - [x] Framing por líneas y JSON-RPC 2.0.
 - [x] Permisos interactivos.
 - [x] Traducción de `session/update` a la transcripción.
-- [x] Pensamiento (`agent_thought_chunk`) en un bloque colapsable: se expande al
-      tocarlo y los turnos anteriores dejan solo un resumen de una línea.
-- [x] Pestañas LOG/AGENTE en el panel inferior para cambiar entre el log de
-      compilación y el chat mientras el agente trabaja; la pestaña AGENTE se
-      marca con un punto durante un turno.
+- [x] Pensamiento (`agent_thought_chunk`) en un bloque colapsable con la
+      etiqueta estática «PENSANDO...»; los turnos anteriores dejan solo un
+      resumen de una línea.
+- [x] Pestañas TERMINAL/AGENTE en el panel inferior para cambiar entre el log de
+      compilación y el chat mientras el agente trabaja; el estado «TRABAJANDO...»
+      se muestra dentro del panel, sin punto en la pestaña.
 - [x] `fs/read_text_file` y `fs/write_text_file` por SFTP.
 - [x] Adaptadores Claude Code, Codex, Gemini, Antigravity y OpenCode.
 - [x] Comando personalizado.
@@ -392,10 +463,15 @@ dedicado al protocolo.
 - [x] SSH Git con la misma clave y política de huellas.
 - [x] Confirmación antes de reemplazar el espejo al clonar.
 - [x] **Nuevo repositorio** crea el repositorio, clona el espejo local, escribe
-      el `.gitignore` de C/ASM, sube las fuentes del espacio activo (C o ASM)
-      y hace el commit y push iniciales. README y licencia (MIT, Apache 2.0,
-      GPL 3.0) siguen siendo opcionales. Se eliminó **Iniciar Git** por
-      redundante; **Clonar** sigue disponible para repositorios existentes.
+      el `.gitignore` independiente de C (SDCC) o ASM (GPUTILS) —o ninguno—,
+      sube las fuentes del espacio activo y hace el commit y push iniciales.
+      README y licencia (MIT, Apache 2.0, GPL 3.0) son opcionales e
+      independientes entre sí. Se eliminó **Iniciar Git** por redundante;
+      **Clonar** sigue disponible para repositorios existentes y reemplaza por
+      completo las fuentes del editor.
+- [x] El repositorio recién creado queda seleccionado en el spinner; **Push**
+      avisa en el registro si todavía no hay commits. Los desplegables usan
+      fondo oscuro y texto legible, y el botón de rama se llama **Cambiar rama**.
 - [x] El espejo Git usa la arquitectura, el espacio C/ASM y el identificador
       estable del proyecto, de modo que renombrarlo no crea otra carpeta ni
       pierde el repositorio y dos espacios no comparten espejo.
