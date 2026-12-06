@@ -29,7 +29,7 @@ Con un servidor Win32-OpenSSH en Windows y un `ForceCommand` configurado:
 
 ## 2. Causa raíz
 
-No es un fallo de C-PIC. Es comportamento de **Win32-OpenSSH 10.4p1** cuando se
+No es un fallo de C-PIC. Es comportamiento de **Win32-OpenSSH 10.4p1** cuando se
 combina `ForceCommand` con canales exec/SFTP:
 
 - `ForceCommand` **intercepta también el subsistema SFTP**. En lugar de lanzar
