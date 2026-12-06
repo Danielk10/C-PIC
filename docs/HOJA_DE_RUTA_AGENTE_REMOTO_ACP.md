@@ -4,7 +4,7 @@
 **Rama:** `feature/remote-agent-acp`
 **Versión:** 1.4.26 (versionCode 46)
 **Fecha:** diciembre de 2026
-**Estado:** implementación completa y verificada en dispositivo real (TECNO BF7, Android 12); release 1.4.26 en preparación sobre `feature/remote-agent-acp`; pendientes validación de Keystore/compra, E2E con VPS y Play
+**Estado:** implementación completa; release 1.4.26 compilada, firmada e instalada en el TECNO BF7 (Android 12) sobre `feature/remote-agent-acp`; política y términos publicados en `todoandroid.42web.io`; pendientes validación funcional del usuario, Keystore/compra, E2E con VPS y Play
 
 ---
 
@@ -646,6 +646,9 @@ El archivo `AGENTS.md` del proyecto remoto se genera o actualiza al conectar.
   Play y hay un respaldo de `$5.00` para desarrollo.
 - El anuncio recompensado solo se muestra con consentimiento UMP y sigue
   disponible con el pase activo para extenderlo.
+- La política de privacidad y los términos de servicio de C-PIC se publican en
+  `https://todoandroid.42web.io/politica-privacidad-c-pic-compiler.html` y
+  `https://todoandroid.42web.io/terminos-servicio-c-pic-compiler.html`.
 
 ### 6.6. Proyectos y acceso Pro
 - En PIC, las listas C y ASM son independientes: crear, renombrar o borrar en
