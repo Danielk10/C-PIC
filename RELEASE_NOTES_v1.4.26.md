@@ -1,68 +1,43 @@
-# C PIC Compiler v1.4.26 (versionCode 46) — Git/GitHub, agente y privacidad
+# C PIC Compiler v1.4.26 (versionCode 46) — Git/GitHub, Agente ACP/SSH, UI y Privacidad
 
 Fecha / Date: 6 de diciembre de 2026 / December 6, 2026
 
 ## Español
 
 ### Resumen
-Esta versión pule la ventana Git/GitHub, el panel del agente remoto y la
-creación de proyectos. El clonado ahora reemplaza por completo el proyecto
-abierto, el repositorio recién creado queda seleccionado y el push informa en
-el log cuando todavía no hay commits. La política de privacidad se traslada a
-la web propia de C PIC Compiler y los términos se actualizan con Git/GitHub,
-el agente ACP/SSH y el Pase Pro.
+Esta versión consolida y pule la experiencia de **Git/GitHub**, el panel del **Agente remoto ACP/SSH**, la **guía de conexión**, la **gestión de proyectos** y la **documentación legal**. Corrige los contrastes de los diálogos de creación de repositorio y cambio de rama, evita falsos avisos de «Push completado» cuando no hay cambios reales en el código, ordena la transcripción en streaming del agente, cambia el indicador de pensamiento al terminar de pensar, traslada el aviso **TRABAJANDO...** a la parte inferior, hace real la limpieza total del log/pensamiento del agente y unifica la guía ACP/SSH sin bordes de colores.
 
 ### Cambios
 - **Git/GitHub**
+  - Diálogos de **Crear repositorio**, **Cambiar rama** y confirmación de clonado con tema oscuro (`DarkAlertDialogTheme`) y cajas/spinners de alto contraste (`#0D1117` con borde `#30363D`, texto claro `#ECEFF1` e indicador `▾` visible).
   - El botón de rama se llama **Cambiar rama**.
-  - Los desplegables de repositorio, licencia, `.gitignore` y rama usan un
-    fondo oscuro con texto legible.
-  - El `.gitignore` se elige por separado para C (SDCC) y ASM (GPUTILS), sin
-    la opción combinada.
-  - La licencia se puede seleccionar sin marcar **Crear README automático**.
-  - **Push** avisa en el log si no hay commits en lugar de fallar en silencio.
-  - Al crear un repositorio, queda seleccionado en el spinner.
-  - **Clonar** reemplaza el proyecto del editor: elimina las fuentes e
-    includes que no pertenecen al clon.
-  - El refresco del editor se difiere hasta volver de la ventana Git/GitHub
-    para evitar cuelgues.
-- **Agente remoto**
-  - La pestaña de log recupera su nombre original (**TERMINAL DE SALIDA**) y
-    la pestaña del agente ya no muestra un punto de actividad.
-  - El bloque de razonamiento usa la etiqueta estática **PENSANDO...**.
-  - El panel y la ventana del agente muestran **TRABAJANDO...** mientras el
-    agente ejecuta un turno.
-  - La transcripción usa texto justificado, más interlineado y un párrafo de
-    separación entre respuestas.
-  - Las instrucciones permiten compilar o ensamblar en local con SDCC/GPUTILS
-    para verificar el entorno, pero siempre pidiendo permiso al usuario.
-  - El agente debe crear únicamente archivos del lenguaje activo: `.c`/`.h`
-    en C y `.asm`/`.inc` en ASM.
-- **Pase Pro**
-  - Al expirar se desconecta la sesión y se elimina la notificación del
-    sistema, sin dejar avisos persistentes.
-- **Proyectos**
-  - Un proyecto nuevo se crea desde el código de ejemplo limpio de la
-    arquitectura activa, sin heredar archivos ni includes del proyecto
-    anterior.
-- **Acerca de**
-  - Enlaces a **PIC K150 Programming**, **Flash SPI Tool** y **EEPROM Flasher**.
-- **Privacidad y términos**
-  - Nueva política de privacidad en
-    `https://todoandroid.42web.io/politica-privacidad-c-pic-compiler.html`.
-  - Términos actualizados con Git/GitHub, el agente remoto ACP/SSH, el Pase Pro
-    y los servicios de terceros.
-- **Documentación**
-  - Guía de OpenCode en Termux por ACP/SSH integrada en la propia guía de la
-    app y en `docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md`.
-- `versionCode`: 46. `versionName`: 1.4.26.
+  - **Push** verifica el resultado real de JGit (`RemoteRefUpdate.Status.OK` frente a `UP_TO_DATE`) y los cambios sin confirmar del proyecto/editor: solo muestra **Push completado** cuando se suben commits reales; si no hay cambios o falta hacer commit, informa exactamente qué ocurre.
+  - `.gitignore` separado para C (SDCC) y ASM (GPUTILS); licencia seleccionable sin marcar **Crear README automático**.
+  - Selección automática del repositorio recién creado y **Clonar** que sustituye por completo el proyecto activo en el editor, con refresco diferido para evitar bloqueos.
+- **Panel del Agente remoto (ACP/SSH)**
+  - Transcripción en streaming ordenada (`AgentDialogHelper`): se eliminó `justificationMode="inter_word"` y se concatenan los fragmentos `AGENT` de forma continua sin romper tokens con saltos artificiales, agrupando eventos consecutivos en `RemoteAgentRuntime`.
+  - El bloque de pensamiento conserva espacios/formato en streaming y cambia su etiqueta de **PENSANDO...** a **TERMINÓ DE PENSAR** tan pronto como el agente empieza a responder o termina su turno.
+  - El indicador **TRABAJANDO...** se ubica ahora en la barra inferior sobre la caja de entrada (y no en la barra superior).
+  - El botón **Limpiar** limpia de forma persistente la salida y el pensamiento en `RemoteAgentRuntime.clearTranscript()`, evitando que se restauren al cambiar de pestaña o ventana.
+  - Instrucciones del agente (`AgentInstructions`): permiten compilar localmente con SDCC/GPUTILS previa autorización del usuario y restringen la creación de archivos al lenguaje activo (`.c`/`.h` en C y `.asm`/`.inc` en ASM).
+- **Guía ACP/SSH (`RemoteGuideDialog`)**
+  - Se eliminaron todos los bordes de colores alrededor de tarjetas y secciones.
+  - Diseño uniforme, paleta coherente y orden lógico consolidado (Linux, Windows, macOS y Termux/OpenCode agrupados en el paso 1).
+- **Pase Pro, Proyectos y Acerca de**
+  - Al expirar el Pase Pro de 15 minutos, se desconecta la sesión y se cancela la notificación del servicio en primer plano.
+  - Los proyectos nuevos nacen desde la plantilla limpia de la arquitectura activa.
+  - Enlaces en **Acerca de** a **PIC K150 Programming**, **Flash SPI Tool** y **EEPROM Flasher**.
+- **Privacidad, Términos e Internacionalización**
+  - Política de privacidad (`https://todoandroid.42web.io/politica-privacidad-c-pic-compiler.html`) y Condiciones del Servicio (`https://todoandroid.42web.io/terminos-servicio-c-pic-compiler.html`) actualizadas al estándar completo del portafolio, con tablas de permisos y terceros, detalles de AdMob (banner, nativo, intersticial, recompensado), UMP, Firebase/Firestore, Keystore/exclusión de backup y datos completos del desarrollador/comerciante.
+  - Paridad exacta verificada de las 430 claves de `strings.xml` entre base (inglés), `values-en` y `values-es`.
+- **Pruebas y artefactos**
+  - 19 suites unitarias ejecutadas (`139` pruebas exitosas, `0` fallos, `1` omitida de API GitHub en vivo sin token), incluyendo `AgentAndGitUiLogicTest`.
+  - `versionCode`: 46 · `versionName`: 1.4.26 · Compilación de producción `.apk` y `.aab` firmadas.
 
 ### Limitaciones conocidas
-- Git opera sobre el espejo local de la app; un `push` no actualiza el `.git`
-  del host donde corre el agente. El host debe hacer `git pull`.
-- Android 15+ limita los servicios `dataSync` a 6 horas por 24 horas.
-- OpenCode y Antigravity requieren autenticarse una vez en el host
-  (`opencode auth login` / `agy acp --login`).
+- Git opera sobre el espejo local de la app; un `push` no actualiza el `.git` del host remoto donde corre el agente (el host debe ejecutar `git pull`).
+- Android 15+ limita los servicios `dataSync` a 6 horas por cada 24 horas.
+- OpenCode y Antigravity requieren autenticación previa única en el host (`opencode auth login` / `agy acp --login`).
 
 ### Documentación
 - [`docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md`](docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md)
@@ -72,64 +47,39 @@ el agente ACP/SSH y el Pase Pro.
 ## English
 
 ### Overview
-This release polishes the Git/GitHub window, the remote agent panel, and
-project creation. Cloning now fully replaces the open project, a newly created
-repository stays selected, and push reports in the log when there are no
-commits yet. The privacy policy moves to C PIC Compiler's own website and the
-terms are updated with Git/GitHub, the ACP/SSH agent, and the Pro Pass.
+This release polishes the **Git/GitHub** workflow, the **ACP/SSH remote agent** panel, the **connection guide**, **project management**, and **legal documentation**. It fixes contrast issues in the repository creation and branch switching dialogs, prevents false "Push completed" messages when there are no actual code changes, cleans up streaming agent transcript rendering, updates the reasoning header once the agent finishes thinking, moves the **WORKING...** indicator to the bottom, makes the Clear button persistently clear both transcript and thinking, and redesigns the ACP/SSH guide without colored borders.
 
 ### Changes
 - **Git/GitHub**
-  - The branch button is now **Change branch**.
-  - Repository, license, `.gitignore`, and branch dropdowns use a dark
-    background with readable text.
-  - `.gitignore` is chosen separately for C (SDCC) and ASM (GPUTILS), without
-    the combined option.
-  - A license can be selected without checking **Create automatic README**.
-  - **Push** reports in the log when there are no commits instead of failing
-    silently.
-  - A newly created repository stays selected in the spinner.
-  - **Clone** replaces the editor project and removes sources and headers that
-    do not belong to the clone.
-  - The editor refresh is deferred until returning from the Git/GitHub window
-    to avoid freezes.
-- **Remote agent**
-  - The log tab recovers its original name (**OUTPUT TERMINAL**) and the agent
-    tab no longer shows an activity dot.
-  - The reasoning block uses the static **THINKING...** label.
-  - The panel and agent window show **WORKING...** while the agent runs a turn.
-  - The transcript uses justified text, more line spacing, and a paragraph
-    break between responses.
-  - Instructions allow local SDCC/GPUTILS builds to verify the environment, but
-    always asking the user for permission first.
-  - The agent must create only files for the active language: `.c`/`.h` in C
-    and `.asm`/`.inc` in ASM.
-- **Pro Pass**
-  - When it expires, the session disconnects and the system notification is
-    removed, leaving no persistent alert.
-- **Projects**
-  - A new project is created from the clean sample code of the active
-    architecture, without inheriting files or headers from the previous
-    project.
-- **About**
-  - Links to **PIC K150 Programming**, **Flash SPI Tool**, and **EEPROM
-    Flasher**.
-- **Privacy and terms**
-  - New privacy policy at
-    `https://todoandroid.42web.io/politica-privacidad-c-pic-compiler.html`.
-  - Terms updated with Git/GitHub, the ACP/SSH remote agent, the Pro Pass, and
-    third-party services.
-- **Documentation**
-  - OpenCode on Termux over ACP/SSH guide built into the app guide and in
-    `docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md`.
-- `versionCode`: 46. `versionName`: 1.4.26.
+  - **Create repository**, **Change branch**, and clone confirmation dialogs now use dark `DarkAlertDialogTheme` styling and high-contrast input boxes/spinners (`#0D1117` fill, `#30363D` border, `#ECEFF1` text, visible `▾` indicator).
+  - The branch action button is labeled **Change branch**.
+  - **Push** checks real JGit push status (`RemoteRefUpdate.Status.OK` vs `UP_TO_DATE`) and uncommitted editor/repo changes: **Push completed** is reported only when commits are actually pushed; otherwise it informs whether there are no changes or uncommitted edits to commit first.
+  - Separate `.gitignore` presets for C (SDCC) and ASM (GPUTILS); licenses selectable without requiring **Create automatic README**.
+  - Automatic selection of newly created repositories and full replacement of editor sources on **Clone**, with deferred UI refresh.
+- **Remote Agent Panel (ACP/SSH)**
+  - Clean streaming transcript formatting (`AgentDialogHelper`): removed `justificationMode="inter_word"`, concatenated streaming `AGENT` chunks continuously without artificial token breaks, and coalesced consecutive `AGENT`/`THOUGHT` chunks in `RemoteAgentRuntime`.
+  - Thought stream preserves spaces/formatting and transitions its header from **THINKING...** to **FINISHED THINKING** as soon as the agent starts answering or finishes its turn.
+  - The **WORKING...** indicator is placed at the bottom above the prompt box instead of the top bar.
+  - The **Clear** button now calls `RemoteAgentRuntime.clearTranscript()` in addition to clearing UI views and `resetInlineThought()`, preventing cleared history from reappearing on tab or window switches.
+  - Agent instructions (`AgentInstructions`) allow local SDCC/GPUTILS environment checks only with user permission and restrict created files to the active language (`.c`/`.h` for C, `.asm`/`.inc` for ASM).
+- **ACP/SSH Guide (`RemoteGuideDialog`)**
+  - Removed all colored section and card strokes.
+  - Unified card styling, consistent palette, and clean ordering (Linux, Windows, macOS, and Termux/OpenCode grouped under Step 1).
+- **Pro Pass, Projects, and About**
+  - Expired 15-minute Pro passes cleanly disconnect the session and cancel the foreground notification.
+  - New projects start from the active architecture's clean sample template.
+  - Added links in **About** to **PIC K150 Programming**, **Flash SPI Tool**, and **EEPROM Flasher**.
+- **Privacy, Terms, and Localization**
+  - Updated Privacy Policy (`https://todoandroid.42web.io/politica-privacidad-c-pic-compiler.html`) and Terms of Service (`https://todoandroid.42web.io/terminos-servicio-c-pic-compiler.html`) with unified styling, full Android permissions and third-party tables, AdMob/UMP/Firebase/Firestore/Keystore backup exclusion disclosures, and complete developer/trader contact details.
+  - Verified 100% key parity across all 430 string entries in base (`values`), `values-en`, and `values-es`.
+- **Tests and Build**
+  - 19 unit test suites executed (`139` passed, `0` failed, `1` skipped live GitHub API test without token), including `AgentAndGitUiLogicTest`.
+  - `versionCode`: 46 · `versionName`: 1.4.26 · Signed production `.apk` and `.aab` artifacts.
 
-### Known limitations
-- Git works on the app's local mirror; a `push` does not update the `.git`
-  repository on the host running the agent. The host must run `git pull`.
-- Android 15+ limits `dataSync` services to 6 hours per 24 hours.
-- OpenCode and Antigravity require signing in once on the host
-  (`opencode auth login` / `agy acp --login`).
+### Known Limitations
+- Git operates on the app's local mirror; a `push` does not update `.git` on the remote host running the agent (run `git pull` on the host).
+- Android 15+ enforces a 6-hour per 24-hour quota on `dataSync` foreground services.
+- OpenCode and Antigravity require one-time authentication on the host (`opencode auth login` / `agy acp --login`).
 
 ### Documentation
 - [`docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md`](docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md)

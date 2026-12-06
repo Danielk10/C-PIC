@@ -64,13 +64,13 @@ Impulsada por **SDCC 4.5.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU P
 
 ### Novedades de la versión 1.4.26 (Build 46)
 
-- **Git/GitHub**: botón «Cambiar rama», desplegables con contraste legible, `.gitignore` independiente para C y ASM, licencias aplicables sin marcar README, push con aviso en el log cuando no hay commits, selección automática del repositorio creado y clonado que reemplaza por completo el proyecto abierto.
-- **Agente**: pestañas TERMINAL/AGENTE sin punto de actividad, estado «TRABAJANDO...», etiqueta estática «PENSANDO...», transcripción justificada y mejor separada por párrafos.
+- **Git/GitHub**: botón «Cambiar rama», desplegables y diálogos («Crear repositorio» y «Cambiar rama») con tema oscuro y alto contraste, `.gitignore` independiente para C y ASM, licencias aplicables sin marcar README, push que solo reporta «Push completado» cuando sube cambios reales al remoto, selección automática del repositorio creado y clonado que reemplaza por completo el proyecto abierto.
+- **Agente**: pestañas TERMINAL/AGENTE sin punto de actividad, indicador «TRABAJANDO...» en la parte inferior mientras ejecuta un turno, bloque de pensamiento que cambia a «TERMINÓ DE PENSAR» al finalizar el razonamiento, transcripción ordenada sin cortes entre fragmentos, limpieza real desde el botón «Limpiar» (borrando pensamiento y salida en el runtime) y guía ACP/SSH sin bordes y con diseño uniforme.
 - **Pase Pro**: al expirar se desconecta la sesión y se retira la notificación del sistema.
 - **Instrucciones del agente**: puede verificar el entorno local con SDCC/GPUTILS solo con permiso del usuario y debe crear archivos únicamente del lenguaje activo.
 - **Proyectos**: el proyecto nuevo se crea desde la plantilla limpia de la arquitectura, sin heredar archivos ni includes del proyecto anterior.
 - **Acerca de**: enlaces a PIC K150 Programming, Flash SPI Tool y EEPROM Flasher.
-- **Privacidad**: política de privacidad en `https://todoandroid.42web.io/politica-privacidad-c-pic-compiler.html` y términos actualizados en `https://todoandroid.42web.io/terminos-servicio-c-pic-compiler.html`, incluidos los permisos del agente remoto, GitHub, Firebase y el Pase Pro.
+- **Privacidad y términos**: política de privacidad en `https://todoandroid.42web.io/politica-privacidad-c-pic-compiler.html` y condiciones del servicio en `https://todoandroid.42web.io/terminos-servicio-c-pic-compiler.html` alineadas con el resto de apps (tablas de permisos y terceros, AdMob/UMP, Firebase, respaldo de Pase Pro, Keystore/exclusión de backup y datos completos de desarrollador/comerciante).
 - **Documentación**: guía ACP/SSH con OpenCode en Termux, también integrada en la app.
 
 ---
