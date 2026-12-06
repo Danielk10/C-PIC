@@ -51,9 +51,9 @@ public final class GitHubClientActivity extends AppCompatActivity {
     private static final String GITHUB_TOKEN_CREATE_URL =
             "https://github.com/settings/tokens/new?scopes=repo,user:email&description=C%20PIC%20Compiler";
 
-    /** Archivo para proyectos de C y ensamblador; no incluye reglas de Java/Android. */
-    private static final String GITIGNORE_C_ASM =
-            "# C and ASM build outputs\n"
+    /** Ignore independiente para proyectos C (SDCC). */
+    private static final String GITIGNORE_C =
+            "# C / SDCC build outputs\n"
                     + "*.o\n"
                     + "*.obj\n"
                     + "*.a\n"
@@ -70,6 +70,34 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     + "*.d\n"
                     + "*.p1\n"
                     + "*.pre\n"
+                    + "*.sdb\n"
+                    + "*.abs\n"
+                    + "*.out\n"
+                    + "*.exe\n"
+                    + "*.so\n"
+                    + "*.so.*\n"
+                    + "*.dylib\n"
+                    + "*.dll\n"
+                    + "\n"
+                    + "# Temporary and editor files\n"
+                    + "*.swp\n"
+                    + "*~\n"
+                    + ".DS_Store\n";
+
+    /** Ignore independiente para proyectos ASM (GPUTILS). */
+    private static final String GITIGNORE_ASM =
+            "# ASM / GPUTILS build outputs\n"
+                    + "*.o\n"
+                    + "*.obj\n"
+                    + "*.hex\n"
+                    + "*.ihx\n"
+                    + "*.bin\n"
+                    + "*.map\n"
+                    + "*.lst\n"
+                    + "*.sym\n"
+                    + "*.cof\n"
+                    + "*.cod\n"
+                    + "*.err\n"
                     + "*.sdb\n"
                     + "*.abs\n"
                     + "*.out\n"
@@ -221,6 +249,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void setupRepoSpinner() {
+        styleSpinner(binding.spinnerGithubRepos);
         updateRepoSpinner(new ArrayList<>());
         binding.spinnerGithubRepos.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
@@ -241,6 +270,8 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void updateRepoSpinner(List<GitHubApiClient.RepoInfo> items) {
+        String previousUrl = binding.editRepoUrl.getText() == null
+                ? "" : binding.editRepoUrl.getText().toString().trim();
         repositories.clear();
         repositories.addAll(items);
         List<String> labels = new ArrayList<>();
@@ -250,10 +281,51 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     ? " · " + getString(R.string.github_repo_private_suffix)
                     : ""));
         }
+        binding.spinnerGithubRepos.setAdapter(darkSpinnerAdapter(labels));
+        selectRepositoryByUrl(previousUrl);
+        updateGitAvailability();
+    }
+
+    /** Mantiene la selección del repositorio aunque la lista se refresque. */
+    private void selectRepositoryByUrl(String cloneUrl) {
+        if (cloneUrl == null || cloneUrl.trim().isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < repositories.size(); i++) {
+            if (cloneUrl.equalsIgnoreCase(repositories.get(i).cloneUrl)) {
+                binding.spinnerGithubRepos.setSelection(i + 1);
+                return;
+            }
+        }
+    }
+
+    /** Selecciona el repositorio recién creado o clonado por su nombre completo. */
+    private void selectRepositoryByName(String fullName) {
+        if (fullName == null || fullName.trim().isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < repositories.size(); i++) {
+            if (fullName.equalsIgnoreCase(repositories.get(i).fullName)) {
+                binding.spinnerGithubRepos.setSelection(i + 1);
+                return;
+            }
+        }
+    }
+
+    /**
+     * Los desplegables heredan el tema oscuro de la app, pero el popup del
+     * Spinner usa por defecto un fondo claro del tema del sistema. Estos
+     * adaptadores fijan fondo y texto para que no se mezclen.
+     */
+    private ArrayAdapter<String> darkSpinnerAdapter(List<String> labels) {
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, labels);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        binding.spinnerGithubRepos.setAdapter(adapter);
+                R.layout.item_spinner_dark, labels);
+        adapter.setDropDownViewResource(R.layout.item_spinner_dropdown_dark);
+        return adapter;
+    }
+
+    private void styleSpinner(Spinner spinner) {
+        spinner.setPopupBackgroundResource(R.color.surface);
     }
 
     private void setupListeners() {
@@ -447,35 +519,26 @@ public final class GitHubClientActivity extends AppCompatActivity {
 
         String[] licenseKeys = {"mit", "apache-2.0", "gpl-3.0", null};
         Spinner licenseSpinner = new Spinner(this);
-        ArrayAdapter<String> licenseAdapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item,
-                new String[]{
-                        getString(R.string.github_license_mit),
-                        getString(R.string.github_license_apache),
-                        getString(R.string.github_license_gpl),
-                        getString(R.string.github_license_none)
-                });
-        licenseAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        licenseSpinner.setAdapter(licenseAdapter);
+        styleSpinner(licenseSpinner);
+        licenseSpinner.setAdapter(darkSpinnerAdapter(java.util.Arrays.asList(
+                getString(R.string.github_license_mit),
+                getString(R.string.github_license_apache),
+                getString(R.string.github_license_gpl),
+                getString(R.string.github_license_none))));
         container.addView(dialogLabel(R.string.github_label_license));
         container.addView(licenseSpinner);
 
-        String[] gitignoreKeys = {"C-ASM", null};
+        // C y ASM tienen archivos .gitignore independientes. La licencia y el
+        // ignore se pueden elegir sin marcar "Crear README automático".
+        String[] gitignoreKeys = {"C", "ASM", null};
         Spinner gitignoreSpinner = new Spinner(this);
-        ArrayAdapter<String> gitignoreAdapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item,
-                new String[]{
-                        getString(R.string.github_gitignore_casm),
-                        getString(R.string.github_gitignore_none)
-                });
-        gitignoreAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        gitignoreSpinner.setAdapter(gitignoreAdapter);
+        styleSpinner(gitignoreSpinner);
+        gitignoreSpinner.setAdapter(darkSpinnerAdapter(java.util.Arrays.asList(
+                getString(R.string.github_gitignore_c),
+                getString(R.string.github_gitignore_asm),
+                getString(R.string.github_gitignore_none))));
         container.addView(dialogLabel(R.string.github_label_gitignore));
         container.addView(gitignoreSpinner);
-
-        readmeBox.setOnCheckedChangeListener((button, checked) ->
-                licenseSpinner.setEnabled(checked));
-        licenseSpinner.setEnabled(readmeBox.isChecked());
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(container);
@@ -488,11 +551,14 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     String name = nameInput.getText().toString().trim();
                     String desc = descInput.getText().toString().trim();
                     boolean isPrivate = privateBox.isChecked();
-                    boolean autoInit = readmeBox.isChecked();
-                    String license = autoInit
-                            ? licenseKeys[licenseSpinner.getSelectedItemPosition()] : null;
+                    String license = licenseKeys[licenseSpinner.getSelectedItemPosition()];
+                    // La licencia y el .gitignore se aplican sin obligar a crear
+                    // un README: GitHub solo necesita auto_init para generar la
+                    // licencia en su primer commit.
+                    boolean autoInit = readmeBox.isChecked() || license != null;
                     String gitignore = gitignoreKeys[gitignoreSpinner.getSelectedItemPosition()];
-                    boolean localGitignore = "C-ASM".equals(gitignore);
+                    String gitignoreContent = "C".equals(gitignore)
+                            ? GITIGNORE_C : ("ASM".equals(gitignore) ? GITIGNORE_ASM : null);
                     String projectName = RemoteAgentRuntime.get().activeAppProjectName();
                     submitWorker(() -> {
                         try {
@@ -513,8 +579,8 @@ public final class GitHubClientActivity extends AppCompatActivity {
                             }
 
                             RemoteAgentRuntime.get().exportAppProjectToDirectory(dir);
-                            if (localGitignore) {
-                                writeTextFile(new File(dir, ".gitignore"), GITIGNORE_C_ASM);
+                            if (gitignoreContent != null) {
+                                writeTextFile(new File(dir, ".gitignore"), gitignoreContent);
                             }
                             gitEngine.stageAll(dir);
                             GitEngine.Result commit = gitEngine.commit(dir,
@@ -538,10 +604,14 @@ public final class GitHubClientActivity extends AppCompatActivity {
                             }
                             final List<GitHubApiClient.RepoInfo> finalRepos = repos;
                             runOnUi(() -> {
+                                // La URL se fija antes de refrescar la lista para
+                                // que el repositorio recién creado quede
+                                // seleccionado en el spinner.
+                                binding.editRepoUrl.setText(created.cloneUrl);
                                 if (finalRepos != null) {
                                     updateRepoSpinner(finalRepos);
                                 }
-                                binding.editRepoUrl.setText(created.cloneUrl);
+                                selectRepositoryByName(created.fullName);
                                 binding.textGitStatus.setText(status.summary());
                                 account.repoUrl = created.cloneUrl;
                                 accountStore.save(account);
@@ -678,7 +748,9 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     throw new GitEngine.GitException("No se pudo preparar la carpeta local", null);
                 }
                 GitEngine.Result result = gitEngine.cloneRepository(url, dir, token);
-                int imported = RemoteAgentRuntime.get().importDirectoryToAppProject(dir);
+                // El clon sustituye por completo al proyecto abierto: no deben
+                // quedar fuentes ni includes del proyecto anterior.
+                int imported = RemoteAgentRuntime.get().replaceAppProjectFromDirectory(dir);
                 GitStatus status = gitEngine.status(dir);
                 runOnUi(() -> {
                     binding.textGitStatus.setText(status.summary());
@@ -765,6 +837,12 @@ public final class GitHubClientActivity extends AppCompatActivity {
                 if (!url.isEmpty()) {
                     gitEngine.setRemoteUrl(dir, "origin", url);
                 }
+                if (gitEngine.recentCommits(dir, 1).isEmpty()) {
+                    // Sin un commit local no hay nada que subir: se informa en
+                    // el log igual que hacen los demás botones.
+                    runOnUi(() -> appendLog(getString(R.string.github_push_no_commits)));
+                    return;
+                }
                 GitEngine.Result result = gitEngine.push(dir);
                 GitStatus status = gitEngine.status(dir);
                 runOnUi(() -> {
@@ -841,6 +919,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     layout.addView(spinnerLabel);
 
                     Spinner branchSpinner = new Spinner(this);
+                    styleSpinner(branchSpinner);
                     updateBranchSpinner(branchSpinner, branches, current);
                     layout.addView(branchSpinner);
 
@@ -925,10 +1004,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
     }
 
     private void updateBranchSpinner(Spinner spinner, List<String> branches, String selected) {
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, new ArrayList<>(branches));
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        spinner.setAdapter(adapter);
+        spinner.setAdapter(darkSpinnerAdapter(new ArrayList<>(branches)));
         int index = branches.indexOf(selected);
         if (index >= 0) {
             spinner.setSelection(index);
