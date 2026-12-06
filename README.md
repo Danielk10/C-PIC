@@ -71,14 +71,14 @@ Impulsada por **SDCC 4.5.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU P
 - **Proyectos**: el proyecto nuevo se crea desde la plantilla limpia de la arquitectura, sin heredar archivos ni includes del proyecto anterior.
 - **Acerca de**: enlaces a PIC K150 Programming, Flash SPI Tool y EEPROM Flasher.
 - **Privacidad**: política de privacidad en `https://todoandroid.42web.io/politica-privacidad-c-pic-compiler.html` y términos actualizados en `https://todoandroid.42web.io/terminos-servicio-c-pic-compiler.html`, incluidos los permisos del agente remoto, GitHub, Firebase y el Pase Pro.
-- **Documentación**: guía ACP/SSH con OpenCode en Termux.
+- **Documentación**: guía ACP/SSH con OpenCode en Termux, también integrada en la app.
 
 ---
 
 ## 🔗 Agente Remoto (SSH + ACP)
 
-La app puede controlar un agente de programación que se ejecuta en un PC o VPS
-sin abrir puertos entrantes:
+La app puede controlar un agente de programación que se ejecuta en un PC, VPS
+o Termux (Android) sin abrir puertos entrantes:
 
 - **SSH** con contraseña o clave privada (importada y cifrada con Android
   Keystore). La primera conexión muestra la huella SHA-256 para aprobarla.

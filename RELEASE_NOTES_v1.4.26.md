@@ -53,8 +53,8 @@ el agente ACP/SSH y el Pase Pro.
   - Términos actualizados con Git/GitHub, el agente remoto ACP/SSH, el Pase Pro
     y los servicios de terceros.
 - **Documentación**
-  - Guía de OpenCode en Termux por ACP/SSH dentro de
-    `docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md`.
+  - Guía de OpenCode en Termux por ACP/SSH integrada en la propia guía de la
+    app y en `docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md`.
 - `versionCode`: 46. `versionName`: 1.4.26.
 
 ### Limitaciones conocidas
@@ -120,7 +120,7 @@ terms are updated with Git/GitHub, the ACP/SSH agent, and the Pro Pass.
   - Terms updated with Git/GitHub, the ACP/SSH remote agent, the Pro Pass, and
     third-party services.
 - **Documentation**
-  - OpenCode on Termux over ACP/SSH guide in
+  - OpenCode on Termux over ACP/SSH guide built into the app guide and in
     `docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md`.
 - `versionCode`: 46. `versionName`: 1.4.26.
 

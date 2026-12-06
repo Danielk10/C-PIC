@@ -22,7 +22,7 @@ import com.diamon.ptc.R;
  * Guía visual y copiable para conectar C PIC Compiler con un agente ACP/SSH.
  *
  * <p>La guía es gratuita y se abre desde el botón ACP/SSH del panel AGENTE y
- * desde el menú principal. Linux, Windows y macOS tienen secciones
+ * desde el menú principal. Linux, Windows, macOS y Termux tienen secciones
  * independientes, cada una con su propio color y comandos copiables.</p>
  */
 public final class RemoteGuideDialog {
@@ -37,6 +37,7 @@ public final class RemoteGuideDialog {
     private static final int COLOR_LINUX = 0xFF7EE787;
     private static final int COLOR_WINDOWS = 0xFF58A6FF;
     private static final int COLOR_MACOS = 0xFFFFB86C;
+    private static final int COLOR_TERMUX = 0xFF3FB950;
     private static final int COLOR_TIP = 0xFFD2A8FF;
 
     private static final String[] LINUX_COMMANDS = {
@@ -57,6 +58,23 @@ public final class RemoteGuideDialog {
             "sudo systemsetup -setremotelogin on",
             "sudo systemsetup -getremotelogin",
             "ipconfig getifaddr en0"
+    };
+
+    private static final String[] TERMUX_COMMANDS = {
+            "pkg update",
+            "pkg install openssh",
+            "passwd",
+            "whoami",
+            "sshd",
+            "termux-wake-lock",
+            "ssh -p 8022 $(whoami)@127.0.0.1"
+    };
+
+    private static final String[] TERMUX_CHECK_COMMANDS = {
+            "opencode --version",
+            "opencode doctor",
+            "opencode auth login",
+            "opencode repair"
     };
 
     private static final String[] CLAUDE_COMMANDS = {
@@ -146,6 +164,18 @@ public final class RemoteGuideDialog {
                 COLOR_WINDOWS, WINDOWS_COMMANDS);
         addOsCard(activity, root, density, activity.getString(R.string.guide_macos),
                 COLOR_MACOS, MACOS_COMMANDS);
+
+        addSectionTitle(activity, root, density, activity.getString(R.string.guide_termux_section));
+        addInfoCard(activity, root, density, null,
+                activity.getString(R.string.guide_termux_requirement), COLOR_TERMUX);
+        addCommandCard(activity, root, density,
+                activity.getString(R.string.guide_termux_check),
+                TERMUX_CHECK_COMMANDS, COLOR_TERMUX);
+        addOsCard(activity, root, density, activity.getString(R.string.guide_termux),
+                COLOR_TERMUX, TERMUX_COMMANDS);
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_termux_profile_title),
+                activity.getString(R.string.guide_termux_profile_body), COLOR_TERMUX);
 
         addSectionTitle(activity, root, density, activity.getString(R.string.guide_step_agent));
         addBody(activity, root, density, activity.getString(R.string.guide_step_agent_body));

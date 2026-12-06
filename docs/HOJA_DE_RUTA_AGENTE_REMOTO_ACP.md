@@ -376,6 +376,11 @@ Conecta el perfil desde la app y acepta la huella SHA-256 la primera vez. Si el
 agente responde `auth_required`, ejecuta el login anterior en Termux y reconecta.
 El archivo `AGENTS.md` del proyecto remoto se genera o actualiza al conectar.
 
+La **guía integrada en la app** (menú principal → **Agente remoto ACP/SSH**, o
+el botón de configuración del panel AGENTE) incluye esta misma sección
+**Android / Termux con OpenCode**, con el requisito de tener OpenCode
+instalado, los comandos copiables de SSH y la tarjeta del perfil ACP/SSH.
+
 ---
 
 ## 5. Fases de la hoja de ruta
