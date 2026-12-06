@@ -579,7 +579,7 @@
                         android:paddingEnd="6dp"
                         android:paddingTop="3dp"
                         android:paddingBottom="3dp"
-                        android:text="@string/inline_agent_log_tab"
+                        android:text="@string/label_terminal"
                         android:textColor="#80CBC4"
                         android:textStyle="bold"
                         android:textSize="11sp" />
@@ -818,6 +818,8 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:fontFamily="monospace"
+                            android:justificationMode="inter_word"
+                            android:lineSpacingExtra="2dp"
                             android:textColor="#B2FF59"
                             android:textIsSelectable="true"
                             android:textSize="11sp" />

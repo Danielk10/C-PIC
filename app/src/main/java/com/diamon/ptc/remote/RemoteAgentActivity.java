@@ -71,12 +71,14 @@ public final class RemoteAgentActivity extends AppCompatActivity {
 
         @Override
         public void onAgentState(AcpClient.State state, String message) {
-            setStatus(message);
+            setStatus(state == AcpClient.State.BUSY
+                    ? getString(R.string.inline_agent_working) : message);
         }
 
         @Override
         public void onSyncStatus(String message) {
-            setStatus(message);
+            setStatus(RemoteAgentRuntime.get().isAgentBusy()
+                    ? getString(R.string.inline_agent_working) : message);
         }
 
         @Override

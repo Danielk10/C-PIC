@@ -51,6 +51,8 @@ public class AgentInstructionsTest {
         assertTrue(content.contains("modo C"));
         assertTrue(content.contains("cpic_build_output.txt"));
         assertTrue(content.contains("No ejecutes `sdcc`"));
+        assertTrue(content.contains("pide siempre permiso al usuario"));
+        assertTrue(content.contains("en C usa `.c` y `.h`"));
         assertTrue(content.contains(AgentInstructions.START_MARKER));
         assertTrue(content.contains(AgentInstructions.END_MARKER));
     }
@@ -64,6 +66,7 @@ public class AgentInstructionsTest {
         assertTrue(content.contains("ensamblador (ASM)"));
         assertTrue(content.contains("GPUTILS"));
         assertTrue(content.contains("modo ASM"));
+        assertTrue(content.contains("en ASM usa `.asm` y `.inc`"));
         assertTrue(content.contains("cpic_build_output.txt"));
     }
 

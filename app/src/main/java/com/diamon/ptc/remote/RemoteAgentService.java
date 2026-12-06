@@ -42,6 +42,8 @@ public final class RemoteAgentService extends Service {
 
     private RemoteAgentController controller;
     private RemoteAgentRuntime.Listener notificationListener;
+    /** Evita volver a publicar la notificación mientras el servicio se apaga. */
+    private volatile boolean stopping = false;
     private final Handler proHandler = new Handler(Looper.getMainLooper());
     private final Runnable proWatcher = new Runnable() {
         @Override
@@ -56,7 +58,8 @@ public final class RemoteAgentService extends Service {
                 proHandler.postDelayed(this, PRO_WATCH_INTERVAL_MS);
                 return;
             }
-            updateNotification(getString(R.string.pro_pass_expired));
+            // El pase expiró: se cierra la sesión y se retira la notificación
+            // sin dejar un aviso persistente en la bandeja del sistema.
             handleDisconnect();
         }
     };
@@ -69,6 +72,14 @@ public final class RemoteAgentService extends Service {
     }
 
     public static void stop(Context context) {
+        // stopService destruye el servicio, pero la notificación en primer
+        // plano puede quedar visible un instante o si el servicio ya no corre.
+        // Se cancela explícitamente al desconectar o al expirar el pase Pro.
+        NotificationManager manager =
+                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (manager != null) {
+            manager.cancel(NOTIFICATION_ID);
+        }
         context.stopService(new Intent(context, RemoteAgentService.class));
     }
 
@@ -131,6 +142,7 @@ public final class RemoteAgentService extends Service {
     }
 
     private void handleConnect(String profileId) {
+        stopping = false;
         goForeground(getString(R.string.remote_notification_connecting));
         proHandler.removeCallbacks(proWatcher);
 
@@ -165,6 +177,7 @@ public final class RemoteAgentService extends Service {
     }
 
     private void handleDisconnect() {
+        stopping = true;
         proHandler.removeCallbacks(proWatcher);
         if (controller != null) {
             controller.shutdown();
@@ -186,6 +199,9 @@ public final class RemoteAgentService extends Service {
     }
 
     private void updateNotification(String text) {
+        if (stopping) {
+            return;
+        }
         NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         if (manager != null) {
             manager.notify(NOTIFICATION_ID, buildNotification(text));
@@ -241,6 +257,7 @@ public final class RemoteAgentService extends Service {
 
     @Override
     public void onDestroy() {
+        stopping = true;
         proHandler.removeCallbacks(proWatcher);
         if (notificationListener != null) {
             RemoteAgentRuntime.get().removeListener(notificationListener);
@@ -248,6 +265,11 @@ public final class RemoteAgentService extends Service {
         if (controller != null) {
             controller.shutdown();
             controller = null;
+        }
+        NotificationManager manager =
+                (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (manager != null) {
+            manager.cancel(NOTIFICATION_ID);
         }
         RemoteAgentRuntime.get().notifyServiceStopped();
         super.onDestroy();

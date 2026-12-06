@@ -64,7 +64,19 @@ public final class AgentDialogHelper {
                 prefix = "· ";
                 break;
         }
-        appendColoredLine(target, scrollView, prefix + event.text, color);
+        String body = prefix + event.text;
+        if (event.kind == RemoteAgentController.TranscriptKind.AGENT) {
+            // Un párrafo en blanco entre respuestas mejora la lectura de la
+            // transcripción sin separar en exceso las líneas de herramientas.
+            // Se normaliza el final para no acumular saltos si el agente ya
+            // envió líneas vacías.
+            int end = body.length();
+            while (end > 0 && body.charAt(end - 1) == '\n') {
+                end--;
+            }
+            body = body.substring(0, end) + "\n";
+        }
+        appendColoredLine(target, scrollView, body, color);
     }
 
     public static void appendColoredLine(TextView target,

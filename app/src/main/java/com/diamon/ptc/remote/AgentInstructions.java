@@ -101,11 +101,15 @@ public final class AgentInstructions {
         }
         out.append('\n');
 
-        out.append("## Compilación\n");
-        out.append("- La compilación y el ensamblado se ejecutan **dentro de la app ")
-                .append("C PIC Compiler** en el teléfono, no en este host. No ejecutes `sdcc`, ")
-                .append("`gpasm`, `gplink` ni intentes instalar un toolchain para compilar el ")
-                .append("proyecto.\n");
+        out.append("## Compilación y verificación\n");
+        out.append("- La compilación oficial la ejecuta el usuario **dentro de la app ")
+                .append("C PIC Compiler** en el teléfono, no en este host.\n");
+        out.append("- Si el host tiene SDCC o GPUTILS instalados, puedes compilar o ensamblar ")
+                .append("en local para verificar que el entorno lo permite, pero **pide siempre ")
+                .append("permiso al usuario antes de ejecutar cualquier compilación**, instalación ")
+                .append("o comando que modifique el sistema.\n");
+        out.append("- No ejecutes `sdcc`, `gpasm`, `gplink` ni instales un toolchain sin esa ")
+                .append("autorización expresa.\n");
         if (cProject) {
             out.append("- El usuario compila este proyecto **en modo C** desde la app. Mantén ")
                     .append("el código C y sus cabeceras compatibles con SDCC y con la ")
@@ -126,6 +130,9 @@ public final class AgentInstructions {
                 .append("en la app; usa el log para comprobar el resultado.\n\n");
 
         out.append("## Reglas de trabajo\n");
+        out.append("- Crea únicamente archivos con un lenguaje soportado por la app y ")
+                .append("coherente con el lenguaje activo: en C usa `.c` y `.h`; en ASM usa ")
+                .append("`.asm` y `.inc`. No mezcles ambos lenguajes en el mismo proyecto.\n");
         out.append("- Sincroniza solo los archivos del proyecto: `.c`, `.h`, `.asm` e `.inc`.\n");
         out.append("- No cambies el nombre del archivo principal, el lenguaje ni la arquitectura ")
                 .append("sin confirmarlo con el usuario.\n");
