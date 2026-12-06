@@ -30,11 +30,17 @@ public interface GitEngine {
         public final boolean success;
         public final String message;
         public final List<String> conflicts;
+        public final boolean changed;
 
         public Result(boolean success, String message, List<String> conflicts) {
+            this(success, message, conflicts, success);
+        }
+
+        public Result(boolean success, String message, List<String> conflicts, boolean changed) {
             this.success = success;
             this.message = message;
             this.conflicts = conflicts;
+            this.changed = changed;
         }
     }
 

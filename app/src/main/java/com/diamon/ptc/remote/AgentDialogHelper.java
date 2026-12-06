@@ -2,7 +2,7 @@ package com.diamon.ptc.remote;
 
 import android.app.AlertDialog;
 import android.content.Context;
-import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.view.View;
@@ -21,75 +21,230 @@ import java.util.List;
  */
 public final class AgentDialogHelper {
 
+    public static final int COLOR_USER = 0xFF82AAFF;
+    public static final int COLOR_AGENT = 0xFFC3E88D;
+    public static final int COLOR_THOUGHT = 0xFF9E9E9E;
+    public static final int COLOR_TOOL = 0xFFFFCB6B;
+    public static final int COLOR_SYSTEM = 0xFF89DDFF;
+
     private AgentDialogHelper() {
+    }
+
+    /** Segmento con color listo para pintar o validar en pruebas JVM. */
+    public static final class StyledSegment {
+        public final String text;
+        public final int color;
+
+        StyledSegment(String text, int color) {
+            this.text = text;
+            this.color = color;
+        }
+    }
+
+    /** Limpia el estado de formato acumulado asociado al {@link TextView}. */
+    public static void resetState(TextView target) {
+        if (target != null) {
+            target.setTag(R.id.text_inline_transcript, null);
+        }
     }
 
     public static void renderTranscript(TextView target,
                                         ScrollView scrollView,
                                         List<RemoteAgentController.TranscriptEvent> events) {
-        target.setText("");
-        for (RemoteAgentController.TranscriptEvent event : events) {
-            appendTranscriptEvent(target, scrollView, event);
+        if (target == null) {
+            return;
         }
+        SpannableStringBuilder builder = new SpannableStringBuilder();
+        RemoteAgentController.TranscriptKind lastKind = null;
+        if (events != null) {
+            for (RemoteAgentController.TranscriptEvent event : events) {
+                StyledSegment segment = formatEventSegment(builder, lastKind, event);
+                if (segment != null) {
+                    appendSpan(builder, segment.text, segment.color);
+                    lastKind = event.kind;
+                }
+            }
+        }
+        target.setText(builder);
+        target.setTag(R.id.text_inline_transcript, lastKind);
+        scrollToBottom(scrollView);
     }
 
     public static void appendTranscriptEvent(TextView target,
                                              ScrollView scrollView,
                                              RemoteAgentController.TranscriptEvent event) {
-        if (event == null) {
+        if (target == null || event == null) {
             return;
         }
-        int color;
-        String prefix;
-        switch (event.kind) {
-            case USER:
-                color = 0xFF82AAFF;
-                prefix = "❯ ";
-                break;
-            case AGENT:
-                color = 0xFFC3E88D;
-                prefix = "";
-                break;
-            case THOUGHT:
-                color = 0xFF9E9E9E;
-                prefix = "… ";
-                break;
-            case TOOL:
-                color = 0xFFFFCB6B;
-                prefix = "";
-                break;
-            case SYSTEM:
-            default:
-                color = 0xFF89DDFF;
-                prefix = "· ";
-                break;
+        Object rawTag = target.getTag(R.id.text_inline_transcript);
+        RemoteAgentController.TranscriptKind lastKind =
+                rawTag instanceof RemoteAgentController.TranscriptKind
+                        ? (RemoteAgentController.TranscriptKind) rawTag
+                        : null;
+        CharSequence existing = target.getText();
+        StyledSegment segment = formatEventSegment(existing, lastKind, event);
+        if (segment == null) {
+            return;
         }
-        String body = prefix + event.text;
-        if (event.kind == RemoteAgentController.TranscriptKind.AGENT) {
-            // Un párrafo en blanco entre respuestas mejora la lectura de la
-            // transcripción sin separar en exceso las líneas de herramientas.
-            // Se normaliza el final para no acumular saltos si el agente ya
-            // envió líneas vacías.
-            int end = body.length();
-            while (end > 0 && body.charAt(end - 1) == '\n') {
-                end--;
-            }
-            body = body.substring(0, end) + "\n";
-        }
-        appendColoredLine(target, scrollView, body, color);
+        SpannableStringBuilder span = new SpannableStringBuilder();
+        appendSpan(span, segment.text, segment.color);
+        target.append(span);
+        target.setTag(R.id.text_inline_transcript, event.kind);
+        scrollToBottom(scrollView);
     }
 
     public static void appendColoredLine(TextView target,
                                          ScrollView scrollView,
                                          String text,
                                          int color) {
-        SpannableString span = new SpannableString(text + "\n");
-        span.setSpan(new ForegroundColorSpan(color), 0, span.length(),
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (target == null || text == null) {
+            return;
+        }
+        String clean = stripTrailingNewlines(text);
+        if (clean.isEmpty()) {
+            return;
+        }
+        CharSequence existing = target.getText();
+        StringBuilder prefix = new StringBuilder();
+        if (existing != null && existing.length() > 0
+                && existing.charAt(existing.length() - 1) != '\n') {
+            prefix.append('\n');
+        }
+        SpannableStringBuilder span = new SpannableStringBuilder();
+        appendSpan(span, prefix + clean + "\n", color);
         target.append(span);
+        target.setTag(R.id.text_inline_transcript, null);
+        scrollToBottom(scrollView);
+    }
+
+    /**
+     * Formatea un evento de transcripción preservando la continuidad de los
+     * fragmentos de respuesta en streaming del agente sin añadir saltos entre
+     * tokens ni mezclar líneas de herramientas o usuario.
+     */
+    public static StyledSegment formatEventSegment(CharSequence existing,
+                                                   RemoteAgentController.TranscriptKind lastKind,
+                                                   RemoteAgentController.TranscriptEvent event) {
+        if (event == null || event.text == null) {
+            return null;
+        }
+        int len = existing == null ? 0 : existing.length();
+        boolean endsWithNewline = len > 0 && existing.charAt(len - 1) == '\n';
+        boolean endsWithBlankLine = len >= 2
+                && existing.charAt(len - 1) == '\n'
+                && existing.charAt(len - 2) == '\n';
+
+        if (event.kind == RemoteAgentController.TranscriptKind.AGENT) {
+            String chunk = event.text;
+            if (chunk.isEmpty()) {
+                return null;
+            }
+            if (lastKind != RemoteAgentController.TranscriptKind.AGENT) {
+                chunk = stripLeadingNewlines(chunk);
+                if (chunk.isEmpty()) {
+                    return null;
+                }
+                String sep = "";
+                if (len > 0) {
+                    sep = endsWithBlankLine ? "" : (endsWithNewline ? "\n" : "\n\n");
+                }
+                return new StyledSegment(sep + chunk, COLOR_AGENT);
+            }
+            return new StyledSegment(chunk, COLOR_AGENT);
+        }
+
+        String trimmed = event.text.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        String clean = stripTrailingNewlines(event.text);
+        StringBuilder out = new StringBuilder();
+
+        if (event.kind == RemoteAgentController.TranscriptKind.USER) {
+            if (len > 0) {
+                if (!endsWithNewline) {
+                    out.append("\n\n");
+                } else if (!endsWithBlankLine) {
+                    out.append('\n');
+                }
+            }
+            out.append("❯ ").append(clean.trim()).append('\n');
+            return new StyledSegment(out.toString(), COLOR_USER);
+        }
+
+        if (len > 0) {
+            if (!endsWithNewline) {
+                out.append('\n');
+            }
+            if (lastKind == RemoteAgentController.TranscriptKind.AGENT && !endsWithBlankLine) {
+                out.append('\n');
+            }
+        }
+
+        int color;
+        String prefix;
+        switch (event.kind) {
+            case THOUGHT:
+                color = COLOR_THOUGHT;
+                prefix = "… ";
+                break;
+            case TOOL:
+                color = COLOR_TOOL;
+                prefix = "";
+                break;
+            case SYSTEM:
+            default:
+                color = COLOR_SYSTEM;
+                prefix = "· ";
+                break;
+        }
+        out.append(prefix).append(clean).append('\n');
+        return new StyledSegment(out.toString(), color);
+    }
+
+    /** Formatea una lista completa de eventos como texto plano (útil en pruebas). */
+    public static String formatTranscriptText(List<RemoteAgentController.TranscriptEvent> events) {
+        StringBuilder sb = new StringBuilder();
+        RemoteAgentController.TranscriptKind lastKind = null;
+        if (events != null) {
+            for (RemoteAgentController.TranscriptEvent event : events) {
+                StyledSegment segment = formatEventSegment(sb, lastKind, event);
+                if (segment != null) {
+                    sb.append(segment.text);
+                    lastKind = event.kind;
+                }
+            }
+        }
+        return sb.toString();
+    }
+
+    private static void appendSpan(SpannableStringBuilder target, String text, int color) {
+        int start = target.length();
+        target.append(text);
+        target.setSpan(new ForegroundColorSpan(color), start, target.length(),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    private static void scrollToBottom(ScrollView scrollView) {
         if (scrollView != null) {
             scrollView.post(() -> scrollView.fullScroll(View.FOCUS_DOWN));
         }
+    }
+
+    private static String stripLeadingNewlines(String text) {
+        int start = 0;
+        while (start < text.length() && text.charAt(start) == '\n') {
+            start++;
+        }
+        return start == 0 ? text : text.substring(start);
+    }
+
+    private static String stripTrailingNewlines(String text) {
+        int end = text.length();
+        while (end > 0 && (text.charAt(end - 1) == '\n' || text.charAt(end - 1) == '\r')) {
+            end--;
+        }
+        return end == text.length() ? text : text.substring(0, end);
     }
 
     public static void showPermissionDialog(Context context,

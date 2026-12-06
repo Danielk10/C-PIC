@@ -254,6 +254,10 @@ public final class JGitEngine implements GitEngine {
     @Override
     public Result push(File directory) throws GitException {
         requireSupport();
+        return pushInternal(directory);
+    }
+
+    Result pushInternal(File directory) throws GitException {
         try (Git git = Git.open(directory)) {
             String url = remoteUrl(git);
             PushCommand command = git.push()
@@ -265,24 +269,31 @@ public final class JGitEngine implements GitEngine {
             }
 
             List<String> rejected = new ArrayList<>();
-            boolean anyOk = false;
+            boolean pushedAny = false;
+            boolean upToDate = false;
             configureSsh(command, url);
             Iterable<PushResult> results = command.call();
             for (PushResult result : results) {
                 for (RemoteRefUpdate update : result.getRemoteUpdates()) {
                     RemoteRefUpdate.Status status = update.getStatus();
-                    if (status == RemoteRefUpdate.Status.OK
-                            || status == RemoteRefUpdate.Status.UP_TO_DATE) {
-                        anyOk = true;
+                    if (status == RemoteRefUpdate.Status.OK) {
+                        pushedAny = true;
+                    } else if (status == RemoteRefUpdate.Status.UP_TO_DATE) {
+                        upToDate = true;
                     } else {
                         rejected.add(update.getRemoteName() + " → " + status);
                     }
                 }
             }
             if (!rejected.isEmpty()) {
-                return new Result(false, "Push rechazado: " + rejected, null);
+                return new Result(false, "Push rechazado: " + rejected, null, false);
             }
-            return new Result(true, anyOk ? "Push completado" : "Nada que subir", null);
+            if (pushedAny) {
+                return new Result(true, "Push completado", null, true);
+            }
+            return new Result(true, upToDate
+                    ? "No hay cambios nuevos para subir"
+                    : "Nada que subir", null, false);
         } catch (IOException | GitAPIException error) {
             throw new GitException("No se pudo hacer push: " + safeMessage(error), error);
         } catch (RuntimeException error) {

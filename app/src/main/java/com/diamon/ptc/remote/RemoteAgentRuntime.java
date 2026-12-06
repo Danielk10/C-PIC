@@ -160,6 +160,13 @@ public final class RemoteAgentRuntime {
         }
     }
 
+    /** Limpia por completo el historial de conversación y pensamiento del agente. */
+    public void clearTranscript() {
+        synchronized (transcript) {
+            transcript.clear();
+        }
+    }
+
     public RemoteProfile profile() {
         return profile;
     }
@@ -200,7 +207,7 @@ public final class RemoteAgentRuntime {
     public void connect(Context context, RemoteProfile target) {
         this.profile = target;
         lastAgentState = AcpClient.State.STOPPED;
-        transcript.clear();
+        clearTranscript();
         knownPaths.clear();
         pushStatus("Conectando…");
 
@@ -895,9 +902,27 @@ public final class RemoteAgentRuntime {
     }
 
     private void appendTranscript(RemoteAgentController.TranscriptEvent event) {
-        transcript.add(event);
-        if (transcript.size() > MAX_TRANSCRIPT) {
-            transcript.remove(0);
+        if (event == null || event.text == null || event.text.isEmpty()) {
+            return;
+        }
+        synchronized (transcript) {
+            if (!transcript.isEmpty()
+                    && (event.kind == RemoteAgentController.TranscriptKind.AGENT
+                    || event.kind == RemoteAgentController.TranscriptKind.THOUGHT)) {
+                int lastIndex = transcript.size() - 1;
+                RemoteAgentController.TranscriptEvent previous = transcript.get(lastIndex);
+                if (previous.kind == event.kind
+                        && previous.text != null
+                        && previous.text.length() + event.text.length() <= 16_384) {
+                    transcript.set(lastIndex, new RemoteAgentController.TranscriptEvent(
+                            event.kind, previous.text + event.text));
+                    return;
+                }
+            }
+            transcript.add(event);
+            if (transcript.size() > MAX_TRANSCRIPT) {
+                transcript.remove(0);
+            }
         }
     }
 

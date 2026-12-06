@@ -354,8 +354,10 @@
     <string name="inline_agent_tab_busy">● AGENTE IA</string>
     <string name="inline_agent_log_tab">LOG</string>
     <string name="inline_agent_thinking">PENSANDO...</string>
+    <string name="inline_agent_thought_done">TERMINÓ DE PENSAR</string>
     <string name="inline_agent_thought">PENSAMIENTO</string>
     <string name="inline_agent_working">TRABAJANDO...</string>
+    <string name="remote_agent_connected">Agente conectado</string>
     <string name="inline_agent_config">ACP/SSH</string>
     <string name="inline_agent_connect_first">Conecta el agente ACP/SSH primero</string>
     <string name="editor_remote_linked_badge">🔗 %1$s (en vivo)</string>
@@ -447,6 +449,9 @@
     <string name="github_license_gpl">GNU GPL 3.0</string>
     <string name="github_license_none">Sin licencia</string>
     <string name="github_push_no_commits">No hay commits para enviar. Crea un commit antes de hacer push.</string>
+    <string name="github_push_completed">Push completado</string>
+    <string name="github_push_no_changes">No hay cambios nuevos en el código para subir</string>
+    <string name="github_push_commit_first">No hay commits nuevos para subir. Hay cambios en el código sin confirmar: haz Commit primero.</string>
     <string name="github_gitignore_c">C (SDCC)</string>
     <string name="github_gitignore_asm">ASM (GPUTILS)</string>
     <string name="github_gitignore_none">Ninguna</string>

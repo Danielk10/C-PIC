@@ -805,19 +805,50 @@
                         android:layout_height="0dp"
                         android:layout_weight="1"
                         android:background="#0A0E17"
-                        android:padding="4dp">
+                        android:clipToPadding="false"
+                        android:padding="8dp">
 
                         <TextView
                             android:id="@+id/text_inline_transcript"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:fontFamily="monospace"
-                            android:justificationMode="inter_word"
-                            android:lineSpacingExtra="2dp"
-                            android:textColor="#B2FF59"
+                            android:fontFamily="sans-serif"
+                            android:lineSpacingExtra="3dp"
+                            android:textColor="#E6EDF3"
                             android:textIsSelectable="true"
-                            android:textSize="11sp" />
+                            android:textSize="11.5sp" />
                     </ScrollView>
+
+                    <LinearLayout
+                        android:id="@+id/layout_inline_agent_working"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="#121820"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:paddingTop="3dp"
+                        android:paddingBottom="3dp"
+                        android:visibility="gone">
+
+                        <ProgressBar
+                            style="?android:attr/progressBarStyleSmall"
+                            android:layout_width="12dp"
+                            android:layout_height="12dp"
+                            android:indeterminate="true"
+                            android:indeterminateTint="@color/accent_amber" />
+
+                        <TextView
+                            android:id="@+id/text_inline_agent_working"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:text="@string/inline_agent_working"
+                            android:textColor="@color/accent_amber"
+                            android:textSize="10sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
 
                     <LinearLayout
                         android:layout_width="match_parent"

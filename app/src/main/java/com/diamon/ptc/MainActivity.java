@@ -1265,6 +1265,10 @@ public class MainActivity extends AppCompatActivity {
                 // pasa a la transcripción como resumen de una línea y el bloque
                 // colapsable queda libre para el turno que empieza.
                 summarizeInlineThoughtIntoTurn();
+            } else if ((event.kind == RemoteAgentController.TranscriptKind.AGENT
+                    || event.kind == RemoteAgentController.TranscriptKind.TOOL)
+                    && inlineThoughtBuffer.length() > 0 && !inlineThoughtFinished) {
+                finishInlineThoughtTurn();
             }
             AgentDialogHelper.appendTranscriptEvent(
                     binding.textInlineTranscript, binding.scrollInlineTranscript, event);
@@ -1311,8 +1315,7 @@ public class MainActivity extends AppCompatActivity {
         if (binding.btnClearLogs != null) {
             binding.btnClearLogs.setOnClickListener(v -> {
                 if (isAgentChatTabActive && binding.textInlineTranscript != null) {
-                    binding.textInlineTranscript.setText("");
-                    resetInlineThought();
+                    clearInlineAgentLog();
                 } else {
                     clearTerminal();
                 }
@@ -4533,6 +4536,15 @@ public class MainActivity extends AppCompatActivity {
         updateEditorRemoteBadge();
     }
 
+    private void clearInlineAgentLog() {
+        RemoteAgentRuntime.get().clearTranscript();
+        if (binding != null && binding.textInlineTranscript != null) {
+            binding.textInlineTranscript.setText("");
+            AgentDialogHelper.resetState(binding.textInlineTranscript);
+        }
+        resetInlineThought();
+    }
+
     /**
      * Vuelca la transcripción separando el pensamiento del agente: los turnos
      * anteriores dejan solo una línea de resumen y el turno actual se muestra
@@ -4552,8 +4564,10 @@ public class MainActivity extends AppCompatActivity {
         mainHandler.removeCallbacks(inlineThoughtUiTask);
         inlineThoughtUiPending = false;
         binding.textInlineTranscript.setText("");
+        AgentDialogHelper.resetState(binding.textInlineTranscript);
         inlineThoughtBuffer.setLength(0);
         inlineThoughtFinished = false;
+        boolean thoughtActiveInCurrentTurn = false;
         for (int i = 0; i < events.size(); i++) {
             RemoteAgentController.TranscriptEvent event = events.get(i);
             if (event.kind == RemoteAgentController.TranscriptKind.THOUGHT) {
@@ -4566,23 +4580,35 @@ public class MainActivity extends AppCompatActivity {
                                 "… " + preview, 0xFF9E9E9E);
                     }
                 } else {
+                    if (!thoughtActiveInCurrentTurn && inlineThoughtBuffer.length() > 0) {
+                        inlineThoughtBuffer.setLength(0);
+                    }
                     appendThoughtChunk(event.text);
+                    thoughtActiveInCurrentTurn = true;
                 }
                 continue;
+            }
+            if (i > lastUser && (event.kind == RemoteAgentController.TranscriptKind.AGENT
+                    || event.kind == RemoteAgentController.TranscriptKind.TOOL
+                    || (event.kind == RemoteAgentController.TranscriptKind.SYSTEM
+                    && event.text != null
+                    && event.text.startsWith("Turno terminado")))) {
+                thoughtActiveInCurrentTurn = false;
             }
             AgentDialogHelper.appendTranscriptEvent(
                     binding.textInlineTranscript, binding.scrollInlineTranscript, event);
         }
         inlineThoughtExpanded = false;
         if (inlineThoughtBuffer.length() > 0
-                && RemoteAgentRuntime.get().lastAgentState() != AcpClient.State.BUSY) {
+                && (!thoughtActiveInCurrentTurn
+                || RemoteAgentRuntime.get().lastAgentState() != AcpClient.State.BUSY)) {
             inlineThoughtFinished = true;
         }
         updateInlineThoughtUi();
     }
 
     private void appendInlineThought(String text) {
-        if (text == null || text.trim().isEmpty()) {
+        if (text == null || text.isEmpty()) {
             return;
         }
         if (inlineThoughtFinished) {
@@ -4593,7 +4619,9 @@ public class MainActivity extends AppCompatActivity {
             inlineThoughtExpanded = false;
         }
         appendThoughtChunk(text);
-        scheduleInlineThoughtUi();
+        if (inlineThoughtBuffer.length() > 0) {
+            scheduleInlineThoughtUi();
+        }
     }
 
     /**
@@ -4609,17 +4637,21 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void appendThoughtChunk(String text) {
-        if (text == null) {
+        if (text == null || text.isEmpty()) {
             return;
         }
-        String clean = text.trim();
-        if (clean.isEmpty()) {
-            return;
+        String chunk = text;
+        if (inlineThoughtBuffer.length() == 0) {
+            int start = 0;
+            while (start < chunk.length() && Character.isWhitespace(chunk.charAt(start))) {
+                start++;
+            }
+            chunk = chunk.substring(start);
+            if (chunk.isEmpty()) {
+                return;
+            }
         }
-        if (inlineThoughtBuffer.length() > 0) {
-            inlineThoughtBuffer.append("\n\n");
-        }
-        inlineThoughtBuffer.append(clean);
+        inlineThoughtBuffer.append(chunk);
         if (inlineThoughtBuffer.length() > MAX_INLINE_THOUGHT_CHARS) {
             int cut = inlineThoughtBuffer.length() - MAX_INLINE_THOUGHT_CHARS;
             int newline = inlineThoughtBuffer.indexOf("\n", cut);
@@ -4700,9 +4732,11 @@ public class MainActivity extends AppCompatActivity {
             binding.textInlineThoughtToggle.setText(inlineThoughtExpanded ? "▾" : "▸");
         }
         if (binding.textInlineThoughtTitle != null) {
-            // Etiqueta estática: el usuario ve que el agente está pensando
-            // mientras el bloque de razonamiento siga visible.
-            binding.textInlineThoughtTitle.setText(R.string.inline_agent_thinking);
+            binding.textInlineThoughtTitle.setText(inlineThoughtFinished
+                    ? R.string.inline_agent_thought_done
+                    : R.string.inline_agent_thinking);
+            binding.textInlineThoughtTitle.setTextColor(
+                    inlineThoughtFinished ? 0xFF80CBC4 : 0xFFFFCB6B);
         }
         if (binding.scrollInlineThought != null) {
             binding.scrollInlineThought.setVisibility(
@@ -4766,13 +4800,25 @@ public class MainActivity extends AppCompatActivity {
         }
         boolean connected = RemoteAgentRuntime.get().isConnected();
         boolean busy = inlineAgentBusy || RemoteAgentRuntime.get().isAgentBusy();
-        if (busy) {
-            binding.textInlineAgentStatus.setText(R.string.inline_agent_working);
+        String workingLabel = getString(R.string.inline_agent_working);
+        boolean statusLooksWorking = status != null && (status.equalsIgnoreCase(workingLabel)
+                || status.toLowerCase(Locale.US).startsWith("trabajando")
+                || status.toLowerCase(Locale.US).startsWith("working"));
+        String topStatus;
+        if (status == null || status.isEmpty() || statusLooksWorking) {
+            topStatus = connected
+                    ? getString(R.string.remote_agent_connected)
+                    : getString(R.string.remote_status_disconnected);
         } else {
-            binding.textInlineAgentStatus.setText(
-                    status == null || status.isEmpty()
-                            ? getString(R.string.remote_status_disconnected)
-                            : status);
+            topStatus = status;
+        }
+        binding.textInlineAgentStatus.setText(topStatus);
+
+        if (binding.layoutInlineAgentWorking != null) {
+            binding.layoutInlineAgentWorking.setVisibility(busy ? View.VISIBLE : View.GONE);
+        }
+        if (binding.textInlineAgentWorking != null) {
+            binding.textInlineAgentWorking.setText(R.string.inline_agent_working);
         }
         if (binding.btnInlineAgentConnect != null) {
             binding.btnInlineAgentConnect.setText(

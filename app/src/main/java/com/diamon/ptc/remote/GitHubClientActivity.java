@@ -1,20 +1,27 @@
 package com.diamon.ptc.remote;
 
-import android.app.AlertDialog;
+import androidx.appcompat.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Looper;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.Log;
+import android.util.TypedValue;
+import android.view.ContextThemeWrapper;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -22,15 +29,20 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.widget.CompoundButtonCompat;
 
 import com.diamon.ptc.ProjectStore;
 import com.diamon.ptc.R;
 import com.diamon.ptc.databinding.ActivityGithubClientBinding;
 import com.diamon.ptc.pro.ProPassManager;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.File;
+import java.io.FileInputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -483,16 +495,14 @@ public final class GitHubClientActivity extends AppCompatActivity {
             return;
         }
 
-        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        int pad = dp(20);
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(pad, pad / 2, pad, 0);
+        container.setPadding(pad, dp(8), pad, dp(4));
 
-        EditText nameInput = new EditText(this);
-        nameInput.setHint(R.string.github_new_repo_name_hint);
-        nameInput.setSingleLine(true);
-        nameInput.setInputType(InputType.TYPE_CLASS_TEXT
-                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        EditText nameInput = newDialogEditText(
+                R.string.github_new_repo_name_hint,
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         String activeName = RemoteAgentRuntime.get().activeAppProjectName();
         if (!activeName.isEmpty()) {
             nameInput.setText(activeName);
@@ -500,51 +510,46 @@ public final class GitHubClientActivity extends AppCompatActivity {
         container.addView(dialogLabel(R.string.github_label_repo));
         container.addView(nameInput);
 
-        EditText descInput = new EditText(this);
-        descInput.setHint(R.string.github_new_repo_desc_hint);
-        descInput.setSingleLine(true);
-        descInput.setInputType(InputType.TYPE_CLASS_TEXT);
+        EditText descInput = newDialogEditText(
+                R.string.github_new_repo_desc_hint,
+                InputType.TYPE_CLASS_TEXT);
         container.addView(dialogLabel(R.string.github_label_description));
         container.addView(descInput);
 
-        CheckBox privateBox = new CheckBox(this);
-        privateBox.setText(R.string.github_new_repo_private);
-        privateBox.setChecked(true);
+        CheckBox privateBox = newDialogCheckBox(R.string.github_new_repo_private, true);
+        LinearLayout.LayoutParams checkParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        checkParams.topMargin = dp(8);
+        privateBox.setLayoutParams(checkParams);
         container.addView(privateBox);
 
-        CheckBox readmeBox = new CheckBox(this);
-        readmeBox.setText(R.string.github_new_repo_readme);
-        readmeBox.setChecked(false);
+        CheckBox readmeBox = newDialogCheckBox(R.string.github_new_repo_readme, false);
         container.addView(readmeBox);
 
         String[] licenseKeys = {"mit", "apache-2.0", "gpl-3.0", null};
-        Spinner licenseSpinner = new Spinner(this);
-        styleSpinner(licenseSpinner);
-        licenseSpinner.setAdapter(darkSpinnerAdapter(java.util.Arrays.asList(
+        Spinner licenseSpinner = newDialogSpinner(java.util.Arrays.asList(
                 getString(R.string.github_license_mit),
                 getString(R.string.github_license_apache),
                 getString(R.string.github_license_gpl),
-                getString(R.string.github_license_none))));
+                getString(R.string.github_license_none)));
         container.addView(dialogLabel(R.string.github_label_license));
-        container.addView(licenseSpinner);
+        container.addView(wrapDialogSpinner(licenseSpinner));
 
         // C y ASM tienen archivos .gitignore independientes. La licencia y el
         // ignore se pueden elegir sin marcar "Crear README automático".
         String[] gitignoreKeys = {"C", "ASM", null};
-        Spinner gitignoreSpinner = new Spinner(this);
-        styleSpinner(gitignoreSpinner);
-        gitignoreSpinner.setAdapter(darkSpinnerAdapter(java.util.Arrays.asList(
+        Spinner gitignoreSpinner = newDialogSpinner(java.util.Arrays.asList(
                 getString(R.string.github_gitignore_c),
                 getString(R.string.github_gitignore_asm),
-                getString(R.string.github_gitignore_none))));
+                getString(R.string.github_gitignore_none)));
         container.addView(dialogLabel(R.string.github_label_gitignore));
-        container.addView(gitignoreSpinner);
+        container.addView(wrapDialogSpinner(gitignoreSpinner));
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(container);
 
         final String[] identity = resolveCommitIdentity();
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this, R.style.DarkAlertDialogTheme)
                 .setTitle(R.string.github_new_repo)
                 .setView(scroll)
                 .setPositiveButton(R.string.github_create_action, (dialog, which) -> {
@@ -669,8 +674,86 @@ public final class GitHubClientActivity extends AppCompatActivity {
         label.setText(textRes);
         label.setTextSize(12);
         label.setTextColor(0xFF90A4AE);
-        label.setPadding(0, (int) (8 * getResources().getDisplayMetrics().density), 0, 0);
+        label.setPadding(0, dp(10), 0, dp(4));
         return label;
+    }
+
+    private Context darkDialogContext() {
+        return new ContextThemeWrapper(this, androidx.appcompat.R.style.ThemeOverlay_AppCompat_Dark);
+    }
+
+    private GradientDrawable createDialogInputBoxBackground() {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF0D1117);
+        bg.setCornerRadius(dp(8));
+        bg.setStroke(dp(1), 0xFF30363D);
+        return bg;
+    }
+
+    private EditText newDialogEditText(int hintRes, int inputType) {
+        EditText input = new EditText(darkDialogContext());
+        input.setHint(hintRes);
+        input.setSingleLine(true);
+        input.setInputType(inputType);
+        input.setTextColor(0xFFECEFF1);
+        input.setHintTextColor(0xFF78909C);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        input.setBackground(createDialogInputBoxBackground());
+        input.setPadding(dp(12), dp(10), dp(12), dp(10));
+        return input;
+    }
+
+    private CheckBox newDialogCheckBox(int textRes, boolean checked) {
+        CheckBox box = new CheckBox(darkDialogContext());
+        box.setText(textRes);
+        box.setChecked(checked);
+        box.setTextColor(0xFFECEFF1);
+        box.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        ColorStateList tint = new ColorStateList(
+                new int[][]{
+                        new int[]{android.R.attr.state_checked},
+                        new int[]{}
+                },
+                new int[]{0xFF82AAFF, 0xFF90A4AE});
+        CompoundButtonCompat.setButtonTintList(box, tint);
+        return box;
+    }
+
+    private Spinner newDialogSpinner(List<String> labels) {
+        Spinner spinner = new Spinner(darkDialogContext());
+        styleSpinner(spinner);
+        spinner.setBackground(null);
+        spinner.setPadding(0, 0, 0, 0);
+        if (labels != null) {
+            spinner.setAdapter(darkSpinnerAdapter(labels));
+        }
+        return spinner;
+    }
+
+    private View wrapDialogSpinner(Spinner spinner) {
+        FrameLayout box = new FrameLayout(this);
+        box.setBackground(createDialogInputBoxBackground());
+        box.addView(spinner, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT));
+
+        TextView arrow = new TextView(this);
+        arrow.setText("▾");
+        arrow.setTextColor(0xFFB0BEC5);
+        arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
+        arrow.setPadding(0, 0, dp(12), 0);
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        FrameLayout.LayoutParams arrowParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.END | Gravity.CENTER_VERTICAL);
+        box.addView(arrow, arrowParams);
+        box.setOnClickListener(view -> spinner.performClick());
+        return box;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
     // ------------------------------------------------------------------
@@ -728,7 +811,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
             toast(getString(R.string.remote_hint_git_url));
             return;
         }
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this, R.style.DarkAlertDialogTheme)
                 .setTitle(R.string.remote_git_clone)
                 .setMessage(R.string.github_clone_confirm)
                 .setPositiveButton(R.string.remote_git_clone, (dialog, which) -> cloneRepo(url))
@@ -843,11 +926,23 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     runOnUi(() -> appendLog(getString(R.string.github_push_no_commits)));
                     return;
                 }
+                GitStatus preStatus = gitEngine.status(dir);
+                boolean uncommittedChanges = hasUncommittedProjectChanges(dir, preStatus);
                 GitEngine.Result result = gitEngine.push(dir);
                 GitStatus status = gitEngine.status(dir);
+                String logMessage;
+                if (!result.success) {
+                    logMessage = result.message;
+                } else if (result.changed) {
+                    logMessage = getString(R.string.github_push_completed);
+                } else if (uncommittedChanges) {
+                    logMessage = getString(R.string.github_push_commit_first);
+                } else {
+                    logMessage = getString(R.string.github_push_no_changes);
+                }
                 runOnUi(() -> {
                     binding.textGitStatus.setText(status.summary());
-                    appendLog(result.message);
+                    appendLog(logMessage);
                 });
             } catch (Exception error) {
                 runOnUi(() -> {
@@ -905,37 +1000,30 @@ public final class GitHubClientActivity extends AppCompatActivity {
                 List<String> branches = gitEngine.branches(dir);
                 String current = gitEngine.currentBranch(dir);
                 runOnUi(() -> {
-                    int density = (int) getResources().getDisplayMetrics().density;
-                    int pad = 16 * density;
+                    int pad = dp(18);
 
                     LinearLayout layout = new LinearLayout(this);
                     layout.setOrientation(LinearLayout.VERTICAL);
-                    layout.setPadding(pad, pad / 2, pad, 0);
+                    layout.setPadding(pad, dp(8), pad, dp(4));
 
-                    TextView spinnerLabel = new TextView(this);
-                    spinnerLabel.setText(R.string.github_branch_select);
-                    spinnerLabel.setTextSize(12);
-                    spinnerLabel.setTextColor(0xFF90A4AE);
-                    layout.addView(spinnerLabel);
+                    layout.addView(dialogLabel(R.string.github_branch_select));
 
-                    Spinner branchSpinner = new Spinner(this);
-                    styleSpinner(branchSpinner);
+                    Spinner branchSpinner = newDialogSpinner(null);
                     updateBranchSpinner(branchSpinner, branches, current);
-                    layout.addView(branchSpinner);
+                    layout.addView(wrapDialogSpinner(branchSpinner));
 
                     LinearLayout createRow = new LinearLayout(this);
                     createRow.setOrientation(LinearLayout.HORIZONTAL);
-                    createRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                    createRow.setPadding(0, 8 * density, 0, 0);
+                    createRow.setGravity(Gravity.CENTER_VERTICAL);
+                    createRow.setPadding(0, dp(12), 0, 0);
 
-                    EditText branchInput = new EditText(this);
-                    branchInput.setHint(R.string.github_branch_name_hint);
-                    branchInput.setSingleLine(true);
-                    branchInput.setInputType(InputType.TYPE_CLASS_TEXT
-                            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                    EditText branchInput = newDialogEditText(
+                            R.string.github_branch_name_hint,
+                            InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+                    branchInput.setMinimumHeight(dp(44));
                     LinearLayout.LayoutParams inputParams = new LinearLayout.LayoutParams(
                             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-                    inputParams.rightMargin = 8 * density;
+                    inputParams.rightMargin = dp(8);
                     branchInput.setLayoutParams(inputParams);
                     createRow.addView(branchInput);
 
@@ -946,13 +1034,14 @@ public final class GitHubClientActivity extends AppCompatActivity {
                     createButton.setTextSize(12);
                     createButton.setTextColor(0xFF0D1117);
                     createButton.setBackgroundTintList(
-                            android.content.res.ColorStateList.valueOf(0xFF82AAFF));
-                    createButton.setCornerRadius(10 * density);
-                    createButton.setMinHeight(44 * density);
+                            ColorStateList.valueOf(0xFF82AAFF));
+                    createButton.setCornerRadius(dp(8));
+                    createButton.setMinHeight(dp(44));
                     createRow.addView(createButton);
                     layout.addView(createRow);
 
-                    AlertDialog dialog = new AlertDialog.Builder(this)
+                    AlertDialog dialog = new MaterialAlertDialogBuilder(
+                            this, R.style.DarkAlertDialogTheme)
                             .setTitle(getString(R.string.github_branches_title, current))
                             .setView(layout)
                             .setPositiveButton(R.string.github_branch_apply, (d, w) -> {
@@ -980,6 +1069,7 @@ public final class GitHubClientActivity extends AppCompatActivity {
                                 GitStatus status = gitEngine.status(dir);
                                 runOnUi(() -> {
                                     updateBranchSpinner(branchSpinner, updated, target);
+                                    dialog.setTitle(getString(R.string.github_branches_title, target));
                                     binding.textGitStatus.setText(status.summary());
                                     appendLog(result.message + " (" + imported + " archivos)");
                                     branchInput.setText("");
@@ -1158,6 +1248,65 @@ public final class GitHubClientActivity extends AppCompatActivity {
             return;
         }
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
+    private boolean hasUncommittedProjectChanges(File dir, GitStatus status) {
+        if (status != null && !status.isClean()) {
+            return true;
+        }
+        Map<String, String> appFiles = RemoteAgentRuntime.get().snapshotAppProjectFiles();
+        for (Map.Entry<String, String> entry : appFiles.entrySet()) {
+            String safePath = RemotePaths.sanitize(entry.getKey());
+            if (safePath.isEmpty()) {
+                continue;
+            }
+            try {
+                File target = findRepoFile(dir, safePath);
+                String expected = entry.getValue() == null ? "" : entry.getValue();
+                if (target == null) {
+                    if (!expected.isEmpty()) {
+                        return true;
+                    }
+                    continue;
+                }
+                String actual = readUtf8File(target);
+                if (!expected.equals(actual)) {
+                    return true;
+                }
+            } catch (Exception error) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static File findRepoFile(File dir, String safePath) throws Exception {
+        File direct = RemotePaths.resolveWithin(dir, safePath);
+        if (direct.isFile()) {
+            return direct;
+        }
+        final File[] found = new File[1];
+        RemotePaths.walkTree(dir, "", RemotePaths.defaultExcludes(), (file, relative) -> {
+            if (found[0] == null && safePath.equals(RemotePaths.baseName(relative))) {
+                found[0] = file;
+            }
+        });
+        return found[0];
+    }
+
+    private static String readUtf8File(File file) throws Exception {
+        byte[] data = new byte[(int) file.length()];
+        try (FileInputStream input = new FileInputStream(file)) {
+            int offset = 0;
+            while (offset < data.length) {
+                int read = input.read(data, offset, data.length - offset);
+                if (read < 0) {
+                    break;
+                }
+                offset += read;
+            }
+        }
+        return new String(data, StandardCharsets.UTF_8);
     }
 
     private static void deleteRecursively(File file) {
