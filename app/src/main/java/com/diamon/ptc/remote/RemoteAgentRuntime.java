@@ -105,6 +105,8 @@ public final class RemoteAgentRuntime {
             Collections.synchronizedMap(new LinkedHashMap<>());
     private final Set<String> pendingProjectDeletes =
             Collections.synchronizedSet(new LinkedHashSet<>());
+    /** El siguiente volcado debe borrar las fuentes que no lleguen en el clon. */
+    private boolean pendingProjectReplace = false;
 
     private volatile ProjectBridge projectBridge;
     private volatile RemoteAgentController controller;
@@ -372,20 +374,43 @@ public final class RemoteAgentRuntime {
         }
         final Map<String, String> updates;
         final List<String> deletes;
+        final boolean replace;
         synchronized (pendingProjectUpdates) {
-            if (pendingProjectUpdates.isEmpty() && pendingProjectDeletes.isEmpty()) {
+            if (pendingProjectUpdates.isEmpty() && pendingProjectDeletes.isEmpty()
+                    && !pendingProjectReplace) {
                 return;
             }
             updates = new LinkedHashMap<>(pendingProjectUpdates);
             pendingProjectUpdates.clear();
             deletes = new ArrayList<>(pendingProjectDeletes);
             pendingProjectDeletes.clear();
+            replace = pendingProjectReplace;
+            pendingProjectReplace = false;
         }
         postToMain(() -> {
             ProjectBridge current = projectBridge;
-            if (current != null) {
-                current.applyRemoteProjectSync(updates, deletes);
+            if (current == null) {
+                synchronized (pendingProjectUpdates) {
+                    pendingProjectUpdates.putAll(updates);
+                    pendingProjectDeletes.addAll(deletes);
+                    pendingProjectReplace |= replace;
+                }
+                return;
             }
+            if (replace) {
+                // El clon se encoló sin puente activo: hasta ahora no se pudo
+                // comparar con el proyecto anterior. Se borra todo lo que no
+                // venga en el clon para no arrastrar fuentes ni includes.
+                Map<String, String> previous = current.snapshotProjectFiles();
+                if (previous != null) {
+                    for (String fileName : previous.keySet()) {
+                        if (!updates.containsKey(fileName) && !deletes.contains(fileName)) {
+                            deletes.add(fileName);
+                        }
+                    }
+                }
+            }
+            current.applyRemoteProjectSync(updates, deletes);
         });
     }
 
@@ -544,10 +569,40 @@ public final class RemoteAgentRuntime {
 
     /** Importa archivos fuente desde un directorio Git local hacia el proyecto de la app. */
     public int importDirectoryToAppProject(File directory) {
-        if (directory == null || !directory.isDirectory()) {
-            return 0;
+        Map<String, String> imported = collectSourceFilesFromDirectory(directory);
+        if (!imported.isEmpty()) {
+            queueOrApplyProjectSync(imported, Collections.emptyList());
+            markLocalEdits(imported);
         }
+        return imported.size();
+    }
+
+    /**
+     * Reemplaza el proyecto activo con el contenido de un directorio Git.
+     *
+     * <p>Además de importar las fuentes del clon, elimina del editor las que
+     * pertenecían al proyecto anterior. Así un clon no arrastra archivos ni
+     * includes de otro proyecto.</p>
+     */
+    public int replaceAppProjectFromDirectory(File directory) {
+        Map<String, String> imported = collectSourceFilesFromDirectory(directory);
+        Map<String, String> previous = snapshotAppProjectFiles();
+        List<String> deleted = new ArrayList<>();
+        for (String fileName : previous.keySet()) {
+            if (!imported.containsKey(fileName)) {
+                deleted.add(fileName);
+            }
+        }
+        queueOrApplyProjectSync(imported, deleted, true);
+        markLocalEdits(imported);
+        return imported.size();
+    }
+
+    private Map<String, String> collectSourceFilesFromDirectory(File directory) {
         Map<String, String> imported = new LinkedHashMap<>();
+        if (directory == null || !directory.isDirectory()) {
+            return imported;
+        }
         RemotePaths.walkTree(directory, "", RemotePaths.defaultExcludes(), (file, relative) -> {
             if (!isSyncableSourceFile(relative) || file.length() > MAX_PROJECT_SYNC_BYTES) {
                 return;
@@ -557,16 +612,17 @@ public final class RemoteAgentRuntime {
                 imported.put(RemotePaths.baseName(relative), content);
             }
         });
-        if (!imported.isEmpty()) {
-            queueOrApplyProjectSync(imported, Collections.emptyList());
-            RemoteAgentController current = controller;
-            if (current != null && current.isConnected()) {
-                for (Map.Entry<String, String> entry : imported.entrySet()) {
-                    current.saveAndMarkLocalEdit(entry.getKey(), entry.getValue());
-                }
-            }
+        return imported;
+    }
+
+    private void markLocalEdits(Map<String, String> imported) {
+        RemoteAgentController current = controller;
+        if (current == null || !current.isConnected()) {
+            return;
         }
-        return imported.size();
+        for (Map.Entry<String, String> entry : imported.entrySet()) {
+            current.saveAndMarkLocalEdit(entry.getKey(), entry.getValue());
+        }
     }
 
     /**
@@ -630,11 +686,18 @@ public final class RemoteAgentRuntime {
     }
 
     private void queueOrApplyProjectSync(Map<String, String> updated, List<String> deleted) {
+        queueOrApplyProjectSync(updated, deleted, false);
+    }
+
+    private void queueOrApplyProjectSync(Map<String, String> updated,
+                                         List<String> deleted,
+                                         boolean replace) {
         ProjectBridge bridge = projectBridge;
         if (bridge == null) {
             synchronized (pendingProjectUpdates) {
                 pendingProjectUpdates.putAll(updated);
                 pendingProjectDeletes.addAll(deleted);
+                pendingProjectReplace |= replace;
             }
             return;
         }
@@ -642,6 +705,14 @@ public final class RemoteAgentRuntime {
             ProjectBridge current = projectBridge;
             if (current != null) {
                 current.applyRemoteProjectSync(updated, deleted);
+            } else {
+                // La actividad se destruyó entre el post y su ejecución: el
+                // cambio queda pendiente para cuando se vuelva a enlazar.
+                synchronized (pendingProjectUpdates) {
+                    pendingProjectUpdates.putAll(updated);
+                    pendingProjectDeletes.addAll(deleted);
+                    pendingProjectReplace |= replace;
+                }
             }
         });
     }

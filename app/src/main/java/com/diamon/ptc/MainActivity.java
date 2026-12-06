@@ -311,7 +311,11 @@ public class MainActivity extends AppCompatActivity {
             // pide una copia allí con un tiempo máximo de espera; si la
             // actividad ya no responde se devuelve la última copia estable.
             if (Looper.myLooper() == Looper.getMainLooper()) {
-                saveActiveEditorContent();
+                // Con una sincronización remota pendiente el editor aún muestra
+                // el proyecto anterior: el estado ya actualizado es la fuente.
+                if (!pendingRemoteActiveContent) {
+                    saveActiveEditorContent();
+                }
                 java.util.Map<String, String> snapshot = buildProjectSnapshot();
                 remoteProjectSnapshotCache = snapshot;
                 return snapshot;
@@ -322,7 +326,9 @@ public class MainActivity extends AppCompatActivity {
             mainHandler.post(() -> {
                 try {
                     if (!isFinishing() && !isDestroyed()) {
-                        saveActiveEditorContent();
+                        if (!pendingRemoteActiveContent) {
+                            saveActiveEditorContent();
+                        }
                         result[0] = buildProjectSnapshot();
                         remoteProjectSnapshotCache = result[0];
                     }
@@ -1217,23 +1223,27 @@ public class MainActivity extends AppCompatActivity {
     private boolean pendingRemoteTabsRefresh = false;
     private boolean pendingRemoteActiveContent = false;
     private boolean remoteUiRefreshScheduled = false;
+    /** {@code true} solo entre onResume y onPause. */
+    private boolean activityResumed = false;
 
     private final RemoteAgentRuntime.Listener inlineAgentListener = new RemoteAgentRuntime.Listener() {
         @Override
         public void onConnectionState(SshTransport.State state, String message) {
-            updateInlineAgentStatus(message);
-            updateEditorRemoteBadge();
             if (state == SshTransport.State.DISCONNECTED || state == SshTransport.State.ERROR) {
                 inlineAgentBusy = false;
                 proExpiryDisconnectPending = false;
+            }
+            updateInlineAgentStatus(message);
+            updateEditorRemoteBadge();
+            if (state == SshTransport.State.DISCONNECTED || state == SshTransport.State.ERROR) {
                 updateAgentTabLabel();
             }
         }
 
         @Override
         public void onAgentState(AcpClient.State state, String message) {
-            updateInlineAgentStatus(message);
             inlineAgentBusy = state == AcpClient.State.BUSY;
+            updateInlineAgentStatus(message);
             updateAgentTabLabel();
             if (state != AcpClient.State.BUSY) {
                 finishInlineThoughtTurn();
@@ -2116,19 +2126,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Crea un proyecto a partir de la plantilla de la arquitectura activa. La
-     * plantilla conserva el código de ejemplo y los includes; el archivo
-     * principal del proyecto nuevo toma su propio nombre.
+     * Crea un proyecto nuevo con el código de ejemplo de la arquitectura
+     * activa. No copia el proyecto que esté abierto ni usa la plantilla
+     * mutable del usuario: así el proyecto nace sin archivos ni includes
+     * heredados.
      */
     private ProjectStore.Project createProjectFromTemplate(String name) {
         String id = ProjectStore.sanitizeId(name);
         if (id.isEmpty() || ProjectStore.TEMPLATE_ID.equals(id)) {
             return null;
         }
-        ProjectStore.Project template = projectStore.get(activeWorkspaceKey,
-                ProjectStore.TEMPLATE_ID);
-        ProjectStore.Snapshot seed = template == null
-                ? buildSeedSnapshot(null) : projectStore.load(template);
+        ProjectStore.Snapshot seed = buildSeedSnapshot(null);
         ProjectStore.Snapshot copy = new ProjectStore.Snapshot();
         boolean cWorkspace = workspaceIsC();
         if (cWorkspace) {
@@ -2363,7 +2371,14 @@ public class MainActivity extends AppCompatActivity {
                 pendingRemoteTabsRefresh |= tabsChanged;
                 pendingRemoteActiveContent |= activeContentChanged;
                 scheduleRemoteUiRefresh();
-                scheduleProjectAutosave();
+                if (activityResumed) {
+                    scheduleProjectAutosave();
+                } else {
+                    // Con la ventana Git delante, el editor todavía muestra el
+                    // texto anterior. Se guarda el estado ya actualizado sin
+                    // volver a leer el editor para no pisar el clon.
+                    persistActiveProject();
+                }
             }
         } catch (RuntimeException error) {
             // Un fallo al reconstruir pestañas o reemplazar el texto no debe
@@ -2379,12 +2394,21 @@ public class MainActivity extends AppCompatActivity {
      * algunos dispositivos; separándolo se evita esa reentrada.
      */
     private void scheduleRemoteUiRefresh() {
+        // Mientras la ventana de GitHub (u otra actividad) está delante, el
+        // editor no debe reconstruirse: se difiere hasta onResume para evitar
+        // cuelgues al volver del clonado.
+        if (!activityResumed) {
+            return;
+        }
         if (remoteUiRefreshScheduled) {
             return;
         }
         remoteUiRefreshScheduled = true;
         mainHandler.post(() -> {
             remoteUiRefreshScheduled = false;
+            if (!activityResumed) {
+                return;
+            }
             boolean tabs = pendingRemoteTabsRefresh;
             boolean content = pendingRemoteActiveContent;
             pendingRemoteTabsRefresh = false;
@@ -3480,7 +3504,7 @@ public class MainActivity extends AppCompatActivity {
         if (projectStore == null || activeProject == null) {
             return;
         }
-        if (binding != null && binding.editAsm != null) {
+        if (binding != null && binding.editAsm != null && !pendingRemoteActiveContent) {
             saveActiveEditorContent();
         }
         ProjectStore.Snapshot snapshot = new ProjectStore.Snapshot();
@@ -4676,8 +4700,9 @@ public class MainActivity extends AppCompatActivity {
             binding.textInlineThoughtToggle.setText(inlineThoughtExpanded ? "▾" : "▸");
         }
         if (binding.textInlineThoughtTitle != null) {
-            binding.textInlineThoughtTitle.setText(inlineThoughtFinished
-                    ? R.string.inline_agent_thought : R.string.inline_agent_thinking);
+            // Etiqueta estática: el usuario ve que el agente está pensando
+            // mientras el bloque de razonamiento siga visible.
+            binding.textInlineThoughtTitle.setText(R.string.inline_agent_thinking);
         }
         if (binding.scrollInlineThought != null) {
             binding.scrollInlineThought.setVisibility(
@@ -4730,9 +4755,9 @@ public class MainActivity extends AppCompatActivity {
         if (binding == null || binding.btnTabAgentChat == null) {
             return;
         }
-        boolean busy = inlineAgentBusy || RemoteAgentRuntime.get().isAgentBusy();
-        binding.btnTabAgentChat.setText(
-                busy ? R.string.inline_agent_tab_busy : R.string.inline_agent_tab);
+        // La pestaña conserva siempre su nombre; el estado de trabajo se
+        // muestra dentro del panel, sin un punto de actividad.
+        binding.btnTabAgentChat.setText(R.string.inline_agent_tab);
     }
 
     private void updateInlineAgentStatus(String status) {
@@ -4740,10 +4765,15 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         boolean connected = RemoteAgentRuntime.get().isConnected();
-        binding.textInlineAgentStatus.setText(
-                status == null || status.isEmpty()
-                        ? getString(R.string.remote_status_disconnected)
-                        : status);
+        boolean busy = inlineAgentBusy || RemoteAgentRuntime.get().isAgentBusy();
+        if (busy) {
+            binding.textInlineAgentStatus.setText(R.string.inline_agent_working);
+        } else {
+            binding.textInlineAgentStatus.setText(
+                    status == null || status.isEmpty()
+                            ? getString(R.string.remote_status_disconnected)
+                            : status);
+        }
         if (binding.btnInlineAgentConnect != null) {
             binding.btnInlineAgentConnect.setText(
                     connected ? R.string.remote_disconnect : R.string.remote_connect);
@@ -4987,6 +5017,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onPause() {
+        activityResumed = false;
         commitProjectNameEdit();
         cancelProjectAutosave();
         persistActiveProject();
@@ -5001,6 +5032,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
         if (mBannerAdView != null) {
             mBannerAdView.resume();
         }
@@ -5008,6 +5040,9 @@ public class MainActivity extends AppCompatActivity {
         syncAdsWithProState();
         maybeDisconnectExpiredProPass();
         RemoteAgentRuntime.get().flushPendingProjectSync();
+        if (pendingRemoteTabsRefresh || pendingRemoteActiveContent) {
+            scheduleRemoteUiRefresh();
+        }
         if (binding != null) {
             RemoteAgentRuntime.get().bindEditor(binding.editAsm, getCurrentState().activeFile);
             if (RemoteAgentRuntime.get().consumeOpenInlineAgentPanel()) {
