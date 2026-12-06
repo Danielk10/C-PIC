@@ -582,7 +582,7 @@
                         android:text="@string/label_terminal"
                         android:textColor="#80CBC4"
                         android:textStyle="bold"
-                        android:textSize="11sp" />
+                        android:textSize="10sp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_tab_agent_chat"
