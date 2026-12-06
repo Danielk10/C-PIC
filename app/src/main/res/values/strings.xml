@@ -100,7 +100,7 @@
     <string name="dialog_clear_editor_title">Clear Editor</string>
     <string name="dialog_clear_editor_msg">Delete the content of the active file?</string>
     <string name="dialog_about_title">About / Licenses</string>
-    <string name="dialog_about_message"><![CDATA[<b>C PIC Compiler</b><br><br>This application is a professional Graphical User Interface (GUI) for GPUTILS and SDCC toolchains.<br><br><b>GPUTILS:</b><br>Collection of open-source tools for Microchip PIC microcontrollers.<br><br>Website: <a href="https://sourceforge.net/projects/gputils/">sourceforge.net/projects/gputils/</a><br><br><b>SDCC (Small Device C Compiler):</b><br>Retargettable C compiler for 8-bit microcontrollers.<br><br>Website: <a href="https://sourceforge.net/projects/sdcc/">sourceforge.net/projects/sdcc/</a><br><br><b>Project License:</b><br>C PIC Compiler is free software released under the GNU GPL v3.0 license.<br><br>Included GPUTILS and SDCC binaries are also distributed under their respective GPL licenses.]]></string>
+    <string name="dialog_about_message"><![CDATA[<b>C PIC Compiler</b><br><br>This application is a professional Graphical User Interface (GUI) for GPUTILS and SDCC toolchains.<br><br><b>GPUTILS:</b><br>Collection of open-source tools for Microchip PIC microcontrollers.<br><br>Website: <a href="https://sourceforge.net/projects/gputils/">sourceforge.net/projects/gputils/</a><br><br><b>SDCC (Small Device C Compiler):</b><br>Retargettable C compiler for 8-bit microcontrollers.<br><br>Website: <a href="https://sourceforge.net/projects/sdcc/">sourceforge.net/projects/sdcc/</a><br><br><b>Project License:</b><br>C PIC Compiler is free software released under the GNU GPL v3.0 license.<br><br>Included GPUTILS and SDCC binaries are also distributed under their respective GPL licenses.<br><br><b>My other applications:</b><br>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a><br>• <a href="https://play.google.com/store/apps/details?id=com.diamon.curso">Flash SPI Tool</a><br>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a>]]></string>
 
     <!-- Toasts -->
     <string name="toast_no_log_text">No text in log to copy.</string>
@@ -324,7 +324,7 @@
     <string name="github_refresh_repos">Refresh repositories</string>
     <string name="github_new_repo">Create repository</string>
     <string name="github_section_git">LOCAL PROJECT AND GIT</string>
-    <string name="github_branches">Branches and checkout</string>
+    <string name="github_branches">Change branch</string>
     <string name="github_jgit_unsupported">Local Git requires Android 8 or newer</string>
     <string name="github_signed_in_as">Connected as %1$s</string>
     <string name="github_email_saved_need_token">Email saved: %1$s. Add your token to sync.</string>
@@ -353,8 +353,9 @@
     <string name="inline_agent_tab">AI AGENT</string>
     <string name="inline_agent_tab_busy">● AI AGENT</string>
     <string name="inline_agent_log_tab">LOG</string>
-    <string name="inline_agent_thinking">THINKING</string>
+    <string name="inline_agent_thinking">THINKING...</string>
     <string name="inline_agent_thought">THOUGHT</string>
+    <string name="inline_agent_working">WORKING...</string>
     <string name="inline_agent_config">ACP/SSH</string>
     <string name="inline_agent_connect_first">Connect the ACP/SSH agent first</string>
     <string name="editor_remote_linked_badge">🔗 %1$s (live)</string>
@@ -439,7 +440,9 @@
     <string name="github_license_apache">Apache 2.0</string>
     <string name="github_license_gpl">GNU GPL 3.0</string>
     <string name="github_license_none">No license</string>
-    <string name="github_gitignore_casm">C and ASM (assembly)</string>
+    <string name="github_push_no_commits">There are no commits to push. Create a commit before pushing.</string>
+    <string name="github_gitignore_c">C (SDCC)</string>
+    <string name="github_gitignore_asm">ASM (GPUTILS)</string>
     <string name="github_gitignore_none">None</string>
     <string name="github_token_connected_note">Token saved and hidden. Sign out to change it.</string>
     <string name="github_token_saved">Token saved. Verify the account to load repositories.</string>

@@ -100,7 +100,7 @@
     <string name="dialog_clear_editor_title">Limpiar Editor</string>
     <string name="dialog_clear_editor_msg">¿Borrar el contenido del archivo activo?</string>
     <string name="dialog_about_title">Acerca de / Licencias</string>
-    <string name="dialog_about_message"><![CDATA[<b>C PIC Compiler</b><br><br>Esta aplicación es una interfaz gráfica (GUI) profesional para las herramientas GPUTILS y SDCC.<br><br><b>GPUTILS:</b><br>Colección de herramientas de código abierto para microcontroladores Microchip PIC.<br><br>Sitio web: <a href="https://sourceforge.net/projects/gputils/">sourceforge.net/projects/gputils/</a><br><br><b>SDCC (Small Device C Compiler):</b><br>Compilador de C para microcontroladores de 8 bits.<br><br>Sitio web: <a href="https://sourceforge.net/projects/sdcc/">sourceforge.net/projects/sdcc/</a><br><br><b>Licencia del Proyecto:</b><br>C PIC Compiler es software libre y está bajo la licencia GNU GPL v3.0.<br><br>Los binarios incluidos de GPUTILS y SDCC también se distribuyen bajo sus propias licencias GPL.]]></string>
+    <string name="dialog_about_message"><![CDATA[<b>C PIC Compiler</b><br><br>Esta aplicación es una interfaz gráfica (GUI) profesional para las herramientas GPUTILS y SDCC.<br><br><b>GPUTILS:</b><br>Colección de herramientas de código abierto para microcontroladores Microchip PIC.<br><br>Sitio web: <a href="https://sourceforge.net/projects/gputils/">sourceforge.net/projects/gputils/</a><br><br><b>SDCC (Small Device C Compiler):</b><br>Compilador de C para microcontroladores de 8 bits.<br><br>Sitio web: <a href="https://sourceforge.net/projects/sdcc/">sourceforge.net/projects/sdcc/</a><br><br><b>Licencia del Proyecto:</b><br>C PIC Compiler es software libre y está bajo la licencia GNU GPL v3.0.<br><br>Los binarios incluidos de GPUTILS y SDCC también se distribuyen bajo sus propias licencias GPL.<br><br><b>Mis otras aplicaciones:</b><br>• <a href="https://play.google.com/store/apps/details?id=com.diamon.pic">PIC K150 Programming</a><br>• <a href="https://play.google.com/store/apps/details?id=com.diamon.curso">Flash SPI Tool</a><br>• <a href="https://play.google.com/store/apps/details?id=com.diamon.mini">EEPROM Flasher</a>]]></string>
 
     <!-- Toasts -->
     <string name="toast_no_log_text">No hay texto en el log para copiar.</string>
@@ -324,7 +324,7 @@
     <string name="github_refresh_repos">Actualizar repositorios</string>
     <string name="github_new_repo">Crear repositorio</string>
     <string name="github_section_git">PROYECTO LOCAL Y GIT</string>
-    <string name="github_branches">Ramas y cambio de rama</string>
+    <string name="github_branches">Cambiar rama</string>
     <string name="github_jgit_unsupported">Git local requiere Android 8 o superior</string>
     <string name="github_signed_in_as">Conectado como %1$s</string>
     <string name="github_email_saved_need_token">Correo guardado: %1$s. Agrega tu token para sincronizar.</string>
@@ -353,8 +353,9 @@
     <string name="inline_agent_tab">AGENTE IA</string>
     <string name="inline_agent_tab_busy">● AGENTE IA</string>
     <string name="inline_agent_log_tab">LOG</string>
-    <string name="inline_agent_thinking">PENSANDO</string>
+    <string name="inline_agent_thinking">PENSANDO...</string>
     <string name="inline_agent_thought">PENSAMIENTO</string>
+    <string name="inline_agent_working">TRABAJANDO...</string>
     <string name="inline_agent_config">ACP/SSH</string>
     <string name="inline_agent_connect_first">Conecta el agente ACP/SSH primero</string>
     <string name="editor_remote_linked_badge">🔗 %1$s (en vivo)</string>
@@ -439,7 +440,9 @@
     <string name="github_license_apache">Apache 2.0</string>
     <string name="github_license_gpl">GNU GPL 3.0</string>
     <string name="github_license_none">Sin licencia</string>
-    <string name="github_gitignore_casm">C y ASM (ensamblador)</string>
+    <string name="github_push_no_commits">No hay commits para enviar. Crea un commit antes de hacer push.</string>
+    <string name="github_gitignore_c">C (SDCC)</string>
+    <string name="github_gitignore_asm">ASM (GPUTILS)</string>
     <string name="github_gitignore_none">Ninguna</string>
     <string name="github_token_connected_note">Token guardado y oculto. Cierra la sesión para cambiarlo.</string>
     <string name="github_token_saved">Token guardado. Verifica la cuenta para cargar los repositorios.</string>
