@@ -88,6 +88,14 @@ public final class RemoteAgentController {
         void onGitStatus(GitStatus status);
 
         void onError(String message, Throwable error);
+
+        /**
+         * El host es Win32-OpenSSH y apareció un síntoma típico de
+         * {@code ForceCommand} (SFTP interceptado, ACP sin JSON o shell no
+         * POSIX). La UI puede ofrecer la guía integrada de Windows.
+         */
+        default void onWindowsHostIssue(String message) {
+        }
     }
 
     private final Context context;
@@ -117,6 +125,9 @@ public final class RemoteAgentController {
     private volatile int agentRestarts;
     private volatile String pendingHostFingerprint;
     private volatile String pendingGitFingerprint;
+    /** Host Win32-OpenSSH detectado por el banner de la sesión principal. */
+    private volatile boolean windowsHost;
+    private final AtomicBoolean windowsIssueNotified = new AtomicBoolean(false);
 
     public RemoteAgentController(Context context,
                                  RemoteProfile profile,
@@ -193,6 +204,8 @@ public final class RemoteAgentController {
         if (!connecting.compareAndSet(false, true)) {
             return;
         }
+        windowsHost = false;
+        windowsIssueNotified.set(false);
         boolean queued = executeNetwork(() -> {
             try {
                 emitTranscript(TranscriptKind.SYSTEM, "Conectando a " + profile.host + "…");
@@ -202,6 +215,7 @@ public final class RemoteAgentController {
                     transport.trustFingerprint(pendingHostFingerprint);
                 }
                 transport.connect();
+                windowsHost = transport.isWindowsHost();
                 agentRestarts = 0;
                 if (shutdown.get()) {
                     // El servicio se cerró mientras el handshake SSH estaba en
@@ -286,6 +300,10 @@ public final class RemoteAgentController {
                 sync.start();
                 startAgent();
             } catch (SshTransport.SshException error) {
+                SshTransport current = transport;
+                if (current != null && current.isWindowsHost()) {
+                    windowsHost = true;
+                }
                 cleanupSession();
                 notifyError(safeMessage(error), error);
             } catch (Exception error) {
@@ -433,6 +451,9 @@ public final class RemoteAgentController {
                 new AcpClient.Listener() {
                     @Override
                     public void onStateChanged(AcpClient.State state, String message) {
+                        if (state == AcpClient.State.FAILED) {
+                            maybeNotifyWindowsIssue(message);
+                        }
                         notifyAgent(state, message);
                     }
 
@@ -466,6 +487,13 @@ public final class RemoteAgentController {
                     }
 
                     @Override
+                    public void onProtocolMismatch(String line) {
+                        emitTranscript(TranscriptKind.SYSTEM,
+                                "El canal ACP devolvió texto que no es JSON-RPC: " + line);
+                        maybeNotifyWindowsIssue(RemoteHostDiagnostics.acpNonJsonHint());
+                    }
+
+                    @Override
                     public void onClosed(int exitCode, String reason) {
                         if (!connected.get()) {
                             return;
@@ -475,6 +503,7 @@ public final class RemoteAgentController {
                             handleConnectionLost("SSH desconectado");
                             return;
                         }
+                        maybeNotifyWindowsIssue(reason);
                         notifyAgent(AcpClient.State.FAILED, reason);
                         scheduleAgentRestart();
                     }
@@ -621,6 +650,7 @@ public final class RemoteAgentController {
                 current.stop();
             }
             agentRestarts = 0;
+            windowsIssueNotified.set(false);
             startAgent();
         });
     }
@@ -892,7 +922,27 @@ public final class RemoteAgentController {
                 ? "Error inesperado"
                 : message;
         Log.w(TAG, text, error);
+        maybeNotifyWindowsIssue(text);
         dispatch(() -> listener.onError(text, error));
+    }
+
+    /**
+     * Avisa una sola vez por conexión si el host es Win32-OpenSSH y el mensaje
+     * corresponde a un síntoma de ForceCommand. Linux/macOS/Termux no se ven
+     * afectados porque {@link #windowsHost} solo se activa con ese banner.
+     */
+    private void maybeNotifyWindowsIssue(String message) {
+        if (!windowsHost || !RemoteHostDiagnostics.isWindowsCompatibilityIssue(message)) {
+            return;
+        }
+        if (!windowsIssueNotified.compareAndSet(false, true)) {
+            return;
+        }
+        String detail = message == null ? "" : message.trim();
+        emitTranscript(TranscriptKind.SYSTEM,
+                "Host Windows: se detectó una incompatibilidad de Win32-OpenSSH."
+                        + " Abre la guía ACP/SSH, sección Windows nativo.");
+        dispatch(() -> listener.onWindowsHostIssue(detail));
     }
 
     private void emitTranscript(TranscriptKind kind, String text) {

@@ -1208,6 +1208,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean isTerminalMinimized = false;
     private boolean isAgentChatTabActive = false;
     private boolean inlineAgentBusy = false;
+    private boolean windowsIssueDialogShown = false;
     private boolean proExpiryDisconnectPending = false;
     private boolean inlineThoughtExpanded = false;
     private boolean inlineThoughtFinished = false;
@@ -1229,6 +1230,9 @@ public class MainActivity extends AppCompatActivity {
     private final RemoteAgentRuntime.Listener inlineAgentListener = new RemoteAgentRuntime.Listener() {
         @Override
         public void onConnectionState(SshTransport.State state, String message) {
+            if (state == SshTransport.State.CONNECTING) {
+                windowsIssueDialogShown = false;
+            }
             if (state == SshTransport.State.DISCONNECTED || state == SshTransport.State.ERROR) {
                 inlineAgentBusy = false;
                 proExpiryDisconnectPending = false;
@@ -1308,6 +1312,22 @@ public class MainActivity extends AppCompatActivity {
                         binding.textInlineTranscript, binding.scrollInlineTranscript,
                         "⚠ " + message, 0xFFF07178);
             }
+        }
+
+        @Override
+        public void onWindowsHostIssue(String message) {
+            updateInlineAgentStatus(message);
+            if (binding != null && binding.textInlineTranscript != null) {
+                AgentDialogHelper.appendColoredLine(
+                        binding.textInlineTranscript, binding.scrollInlineTranscript,
+                        "⚠ " + message, 0xFFF07178);
+            }
+            if (!activityResumed || windowsIssueDialogShown
+                    || isFinishing() || isDestroyed()) {
+                return;
+            }
+            windowsIssueDialogShown = true;
+            AgentDialogHelper.showWindowsHostIssueDialog(MainActivity.this, message);
         }
     };
 

@@ -2,9 +2,9 @@
 
 **Proyecto:** C-PIC Compiler
 **Rama:** `feature/remote-agent-acp`
-**Versión:** 1.4.26 (versionCode 46)
+**Versión:** 1.4.27 (versionCode 47)
 **Fecha:** diciembre de 2026
-**Estado:** implementación completa; release 1.4.26 compilada, firmada e instalada en el TECNO BF7 (Android 12) sobre `feature/remote-agent-acp`; política y términos publicados en `todoandroid.42web.io`; pendientes validación funcional del usuario, Keystore/compra, E2E con VPS y Play
+**Estado:** implementación completa; release 1.4.27 con soporte Win32-OpenSSH y sincronización aislada por comando; política y términos publicados en `todoandroid.42web.io`; pendientes validación funcional del usuario, Keystore/compra y E2E con VPS
 
 ---
 
@@ -381,23 +381,33 @@ el botón de configuración del panel AGENTE) incluye esta misma sección
 **Android / Termux con OpenCode**, con el requisito de tener OpenCode
 instalado, los comandos copiables de SSH y la tarjeta del perfil ACP/SSH.
 
-### 4.3. Windows nativo: limitación de Win32-OpenSSH
+### 4.3. Windows nativo: Win32-OpenSSH y sincronización
 
 La app funciona con OpenSSH estándar en Linux/macOS. En Windows nativo,
-Win32-OpenSSH 10.4p1 con `ForceCommand` presenta dos problemas que **no son
+Win32-OpenSSH 10.4p1 con `ForceCommand` presenta tres problemas que **no son
 fallos de C-PIC**:
 
 - Intercepta el subsistema SFTP y el canal recibe texto de shell en lugar de
   paquetes SFTP (`Received message is too long`).
 - Reutiliza `SSH_ORIGINAL_COMMAND` del primer canal exec, por lo que el canal
   ACP vuelve a ejecutar el comando anterior y el agente no arranca.
+- El mismo problema dejaba vacío el manifiesto remoto de `find`/`sha256sum`:
+  la app conectaba, pero no sincronizaba los archivos en tiempo real.
+
+**Solución en la app:** `SshTransport` detecta Win32-OpenSSH por el banner y,
+solo en ese caso, abre una sesión SSH nueva por cada comando exec/shell
+(preparación, sincronización, ACP y watcher). Linux/macOS/Termux conservan la
+sesión única. `RemoteHostDiagnostics` clasifica SFTP interceptado, shell sin
+comandos POSIX y salida ACP no JSON; la UI muestra un aviso con acceso a la guía
+integrada (**Windows nativo**), que explica las dos configuraciones de host
+(Git Bash + sftp-server de Git, o adaptador con `ForceCommand`) y cómo rellenar
+el perfil por Wi-Fi o USB.
 
 No hace falta ser administrador para usar SSH como usuario estándar. El
 administrador solo es necesario para instalar el servicio, abrir el firewall
 (conexión por Wi-Fi) o configurar `DefaultShell` en `HKLM`. Por USB se evita el
 firewall con `adb reverse tcp:2223 tcp:2223` y host `127.0.0.1`. La solución
-completa del host está en `docs/FALLO_SSH_WINDOWS_ACP.md`; la guía integrada
-incluye el aviso correspondiente.
+completa del host está en `docs/FALLO_SSH_WINDOWS_ACP.md`.
 
 ---
 
@@ -799,7 +809,7 @@ Cobertura actual:
 
 | Riesgo | Impacto | Plan |
 |---|---|---|
-| Win32-OpenSSH con `ForceCommand` | SFTP interceptado y comando del primer canal reutilizado; el agente no inicia | Guía y adaptador de host en `docs/FALLO_SSH_WINDOWS_ACP.md`; alternativa Linux/WSL2. |
+| Win32-OpenSSH con `ForceCommand` | SFTP interceptado, comando del primer canal reutilizado y manifiesto de sync vacío; el agente no inicia o no sincroniza | Detección por banner y una sesión SSH por comando en Windows; guía y adaptador en `docs/FALLO_SSH_WINDOWS_ACP.md`; alternativa Linux/WSL2. |
 | JGit requiere API 26+ | Git no disponible en Android 7 | UI deshabilitada con aviso; resto de la función sigue. |
 | Tamaño de JGit | APK más grande (~3.5 MB + dependencias) | Medir en F6; R8 y exclusión de metadatos. |
 | Desugaring de `java.time` | Añade ~1–2 MB de DEX | Necesario para JSch en API 24-25; R8 reduce en release. |

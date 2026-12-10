@@ -105,8 +105,14 @@ public final class SshTransport implements Closeable {
 
     private volatile Session session;
     private final AtomicReference<String> pendingTrustFingerprint = new AtomicReference<>();
-    private volatile HostKeyRepositoryAdapter hostKeyRepository;
     private volatile String resolvedRemotePath;
+    /**
+     * Win32-OpenSSH reutiliza {@code SSH_ORIGINAL_COMMAND} del primer exec en
+     * los canales posteriores de la misma sesión. En estos hosts cada comando
+     * se ejecuta en una sesión SSH propia para que el servidor reciba el
+     * comando correcto; Linux, macOS y Termux conservan la sesión única.
+     */
+    private volatile boolean windowsHost;
 
     public SshTransport(RemoteProfile profile,
                         SecureStore secureStore,
@@ -125,12 +131,44 @@ public final class SshTransport implements Closeable {
         notifyState(State.CONNECTING, "Conectando a " + profile.host + ":" + profile.port);
         Session newSession = null;
         try {
-            JSch jsch = new JSch();
-            HostKeyRepositoryAdapter repository =
-                    new HostKeyRepositoryAdapter(hostKeyStore, profile.port, pendingTrustFingerprint);
-            hostKeyRepository = repository;
-            jsch.setHostKeyRepository(repository);
+            SessionSetup setup = openSession();
+            newSession = setup.session;
+            windowsHost = RemoteHostDiagnostics.isWindowsServer(newSession.getServerVersion());
+            session = newSession;
+            resolvedRemotePath = null;
+            ensureRemoteProject();
+            notifyState(State.CONNECTED, "Conectado a " + profile.host);
+        } catch (SshException error) {
+            cleanupFailedSession(newSession);
+            if (error.hostKeyUnknown) {
+                notifyState(State.ERROR, "Host desconocido: " + error.fingerprint);
+            } else if (error.hostKeyChanged) {
+                notifyState(State.ERROR, "La clave del host cambió");
+            } else {
+                notifyState(State.ERROR, safeMessage(error));
+            }
+            throw error;
+        } catch (Exception error) {
+            cleanupFailedSession(newSession);
+            String message = error.getMessage() == null
+                    ? "Error desconocido"
+                    : error.getMessage();
+            notifyState(State.ERROR, "No se pudo conectar: " + message);
+            throw new SshException("No se pudo conectar: " + message, error);
+        }
+    }
 
+    /**
+     * Abre y autentica una sesión SSH nueva. Se usa para la sesión principal y,
+     * en hosts Windows, para aislar cada comando exec.
+     */
+    private SessionSetup openSession() throws SshException {
+        JSch jsch = new JSch();
+        HostKeyRepositoryAdapter repository =
+                new HostKeyRepositoryAdapter(hostKeyStore, profile.port, pendingTrustFingerprint);
+        jsch.setHostKeyRepository(repository);
+        Session newSession = null;
+        try {
             if (profile.authMode == RemoteProfile.AuthMode.PRIVATE_KEY) {
                 String privateKey = secureStore.get("ssh-key:" + profile.id);
                 if (privateKey == null || privateKey.trim().isEmpty()) {
@@ -166,43 +204,35 @@ public final class SshTransport implements Closeable {
             }
 
             newSession.connect(CONNECT_TIMEOUT_MS);
-            session = newSession;
-            resolvedRemotePath = null;
-            ensureRemoteProject();
-            notifyState(State.CONNECTED, "Conectado a " + profile.host);
-        } catch (SshException error) {
-            cleanupFailedSession(newSession);
-            notifyState(State.ERROR, safeMessage(error));
-            throw error;
+            return new SessionSetup(newSession, repository);
+        } catch (SecureStore.SecureStoreException error) {
+            disconnectQuietly(newSession);
+            throw new SshException(
+                    "No se pudieron leer las credenciales SSH del almacén seguro: "
+                            + safeMessage(error),
+                    error);
         } catch (JSchException error) {
-            cleanupFailedSession(newSession);
-            String message = error.getMessage() == null ? "Error SSH" : error.getMessage();
-            HostKeyRepositoryAdapter repository = hostKeyRepository;
-            HostKeyStore.Decision decision = repository == null ? null : repository.lastDecision();
+            disconnectQuietly(newSession);
+            HostKeyStore.Decision decision = repository.lastDecision();
             if (decision != null && decision.status == HostKeyStore.STATUS_UNKNOWN) {
-                notifyState(State.ERROR, "Host desconocido: " + decision.fingerprint);
                 throw new SshException(
                         "Host desconocido. Verifica la huella " + decision.fingerprint
                                 + " antes de confiar.",
                         error, decision.fingerprint, true, false);
             }
             if (decision != null && decision.status == HostKeyStore.STATUS_CHANGED) {
-                notifyState(State.ERROR, "La clave del host cambió");
                 throw new SshException(
                         "¡La clave del host cambió! Posible ataque de intermediario. Huella actual: "
                                 + decision.fingerprint,
                         error, decision.fingerprint, false, true);
             }
-            notifyState(State.ERROR, message);
+            String message = error.getMessage() == null ? "Error SSH" : error.getMessage();
             throw new SshException(message, error);
-        } catch (Exception error) {
-            cleanupFailedSession(newSession);
-            String message = error.getMessage() == null
-                    ? "Error desconocido"
-                    : error.getMessage();
-            notifyState(State.ERROR, "No se pudo conectar: " + message);
-            throw new SshException("No se pudo conectar: " + message, error);
         }
+    }
+
+    private Session openAuxiliarySession() throws SshException {
+        return openSession().session;
     }
 
     /**
@@ -213,14 +243,30 @@ public final class SshTransport implements Closeable {
     private void cleanupFailedSession(Session failed) {
         session = null;
         resolvedRemotePath = null;
-        if (failed != null) {
-            try {
-                if (failed.isConnected()) {
-                    failed.disconnect();
-                }
-            } catch (RuntimeException error) {
-                Log.w(TAG, "Error cerrando la sesión SSH fallida", error);
+        windowsHost = false;
+        disconnectQuietly(failed);
+    }
+
+    private static void disconnectQuietly(Session target) {
+        if (target == null) {
+            return;
+        }
+        try {
+            if (target.isConnected()) {
+                target.disconnect();
             }
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Error cerrando la sesión SSH", error);
+        }
+    }
+
+    private static final class SessionSetup {
+        final Session session;
+        final HostKeyRepositoryAdapter repository;
+
+        SessionSetup(Session session, HostKeyRepositoryAdapter repository) {
+            this.session = session;
+            this.repository = repository;
         }
     }
 
@@ -234,6 +280,11 @@ public final class SshTransport implements Closeable {
         return current != null && current.isConnected();
     }
 
+    /** {@code true} si el banner del servidor es Win32-OpenSSH. */
+    public boolean isWindowsHost() {
+        return windowsHost;
+    }
+
     public String remoteProjectPath() {
         return resolvedRemotePath != null ? resolvedRemotePath : profile.remotePath;
     }
@@ -243,7 +294,23 @@ public final class SshTransport implements Closeable {
     }
 
     public CommandResult runCommand(String command, int timeoutMs) throws SshException {
-        Session current = requireSession();
+        if (windowsHost) {
+            // Win32-OpenSSH reutiliza SSH_ORIGINAL_COMMAND en los canales
+            // posteriores de la misma sesión. Un comando por sesión garantiza
+            // que find/sha256sum reciban el comando correcto y que la
+            // sincronización no vea un proyecto vacío.
+            Session auxiliary = openAuxiliarySession();
+            try {
+                return runCommandOnSession(auxiliary, command, timeoutMs);
+            } finally {
+                disconnectQuietly(auxiliary);
+            }
+        }
+        return runCommandOnSession(requireSession(), command, timeoutMs);
+    }
+
+    private CommandResult runCommandOnSession(Session current, String command, int timeoutMs)
+            throws SshException {
         ChannelExec channel = null;
         try {
             channel = (ChannelExec) current.openChannel("exec");
@@ -287,7 +354,11 @@ public final class SshTransport implements Closeable {
             channel.setFilenameEncoding("UTF-8");
             return task.run(channel);
         } catch (JSchException | SftpException | IOException error) {
-            throw new SshException("Fallo en la operación SFTP: " + safeMessage(error), error);
+            String detail = safeMessage(error);
+            String hint = RemoteHostDiagnostics.looksLikeSftpInterception(detail)
+                    ? RemoteHostDiagnostics.sftpInterceptionHint()
+                    : "";
+            throw new SshException("Fallo en la operación SFTP: " + detail + hint, error);
         } catch (RuntimeException error) {
             throw new SshException("Fallo inesperado en la operación SFTP", error);
         } finally {
@@ -306,15 +377,44 @@ public final class SshTransport implements Closeable {
      * JSON-RPC por stdin/stdout con el adaptador ACP.
      */
     public ShellChannel openShell(String command) throws SshException {
+        if (windowsHost) {
+            // El canal ACP y el watcher también necesitan su propio
+            // SSH_ORIGINAL_COMMAND: el wrapper de Windows obtiene de ahí el cwd
+            // del proyecto.
+            Session auxiliary = openAuxiliarySession();
+            ChannelExec channel = null;
+            try {
+                channel = (ChannelExec) auxiliary.openChannel("exec");
+                channel.setCommand(command);
+                channel.setPty(false);
+                channel.setInputStream(null);
+                return new ShellChannel(channel, auxiliary);
+            } catch (JSchException | RuntimeException error) {
+                disconnectChannel(channel);
+                disconnectQuietly(auxiliary);
+                throw new SshException("No se pudo abrir el canal del agente", error);
+            }
+        }
         Session current = requireSession();
         try {
             ChannelExec channel = (ChannelExec) current.openChannel("exec");
             channel.setCommand(command);
             channel.setPty(false);
             channel.setInputStream(null);
-            return new ShellChannel(channel);
+            return new ShellChannel(channel, null);
         } catch (JSchException | RuntimeException error) {
             throw new SshException("No se pudo abrir el canal del agente", error);
+        }
+    }
+
+    private static void disconnectChannel(com.jcraft.jsch.Channel channel) {
+        if (channel == null) {
+            return;
+        }
+        try {
+            channel.disconnect();
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Error cerrando el canal SSH", error);
         }
     }
 
@@ -332,6 +432,7 @@ public final class SshTransport implements Closeable {
         Session current = session;
         session = null;
         resolvedRemotePath = null;
+        windowsHost = false;
         if (current != null) {
             try {
                 current.disconnect();
@@ -365,7 +466,15 @@ public final class SshTransport implements Closeable {
         String command = "mkdir -p " + expression + " && cd " + expression + " && pwd -P";
         CommandResult result = runCommand(command);
         if (!result.isSuccess()) {
-            throw new SshException("No se pudo preparar la carpeta remota: " + result.stderr, null);
+            String detail = result.stderr == null ? "" : result.stderr.trim();
+            if (detail.isEmpty() && result.stdout != null) {
+                detail = result.stdout.trim();
+            }
+            String hint = windowsHost
+                    || RemoteHostDiagnostics.looksLikeWindowsShellFailure(detail)
+                    ? RemoteHostDiagnostics.windowsShellHint()
+                    : "";
+            throw new SshException("No se pudo preparar la carpeta remota: " + detail + hint, null);
         }
         resolvedRemotePath = result.stdout.trim().isEmpty() ? path : result.stdout.trim();
         return resolvedRemotePath;
@@ -535,9 +644,12 @@ public final class SshTransport implements Closeable {
     /** Canal de shell con streams expuestos para el protocolo ACP. */
     public static final class ShellChannel implements Closeable {
         private final ChannelExec channel;
+        /** Sesión propia en hosts Windows; {@code null} en Linux/macOS/Termux. */
+        private final Session ownerSession;
 
-        ShellChannel(ChannelExec channel) {
+        ShellChannel(ChannelExec channel, Session ownerSession) {
             this.channel = channel;
+            this.ownerSession = ownerSession;
         }
 
         public InputStream input() throws IOException {
@@ -568,12 +680,14 @@ public final class SshTransport implements Closeable {
             try {
                 channel.connect(CHANNEL_TIMEOUT_MS);
             } catch (JSchException error) {
+                close();
                 throw new SshException("No se pudo iniciar el agente remoto", error);
             }
         }
 
         public boolean isConnected() {
-            return channel.isConnected();
+            return channel.isConnected()
+                    && (ownerSession == null || ownerSession.isConnected());
         }
 
         public int exitStatus() {
@@ -586,11 +700,8 @@ public final class SshTransport implements Closeable {
 
         @Override
         public void close() {
-            try {
-                channel.disconnect();
-            } catch (RuntimeException error) {
-                Log.w(TAG, "Error cerrando el canal del agente", error);
-            }
+            disconnectChannel(channel);
+            disconnectQuietly(ownerSession);
         }
     }
 }

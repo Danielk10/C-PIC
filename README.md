@@ -2,7 +2,7 @@
 
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Android-green.svg)
-![Version](https://img.shields.io/badge/version-1.4.26-blue.svg)
+![Version](https://img.shields.io/badge/version-1.4.27-blue.svg)
 ![API Level](https://img.shields.io/badge/API-24%20to%2037-brightgreen.svg)
 ![Android](https://img.shields.io/badge/Android-17%20(API%2037)-blue.svg)
 ![Architecture](https://img.shields.io/badge/arch-ARM64%20%2B%20ARMv7-orange.svg)
@@ -62,16 +62,12 @@ Impulsada por **SDCC 4.5.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU P
   - Credenciales en Android Keystore, huellas SSH con TOFU y Foreground Service con notificación visible.
 - ✅ **Internacionalización**: Interfaz localizada en español e inglés. Los mensajes dinámicos del agente remoto se migrarán a recursos en la fase F6 (ver hoja de ruta).
 
-### Novedades de la versión 1.4.26 (Build 46)
+### Novedades de la versión 1.4.27 (Build 47)
 
-- **Git/GitHub**: botón «Cambiar rama», desplegables y diálogos («Crear repositorio» y «Cambiar rama») con tema oscuro y alto contraste, `.gitignore` independiente para C y ASM, licencias aplicables sin marcar README, push que solo reporta «Push completado» cuando sube cambios reales al remoto, selección automática del repositorio creado y clonado que reemplaza por completo el proyecto abierto.
-- **Agente**: pestañas TERMINAL/AGENTE sin punto de actividad, indicador «TRABAJANDO...» en la parte inferior mientras ejecuta un turno, bloque de pensamiento que cambia a «TERMINÓ DE PENSAR» al finalizar el razonamiento, transcripción ordenada sin cortes entre fragmentos, limpieza real desde el botón «Limpiar» (borrando pensamiento y salida en el runtime) y guía ACP/SSH sin bordes y con diseño uniforme.
-- **Pase Pro**: al expirar se desconecta la sesión y se retira la notificación del sistema.
-- **Instrucciones del agente**: puede verificar el entorno local con SDCC/GPUTILS solo con permiso del usuario y debe crear archivos únicamente del lenguaje activo.
-- **Proyectos**: el proyecto nuevo se crea desde la plantilla limpia de la arquitectura, sin heredar archivos ni includes del proyecto anterior.
-- **Acerca de**: enlaces a PIC K150 Programming, Flash SPI Tool y EEPROM Flasher.
-- **Privacidad y términos**: política de privacidad en `https://todoandroid.42web.io/politica-privacidad-c-pic-compiler.html` y condiciones del servicio en `https://todoandroid.42web.io/terminos-servicio-c-pic-compiler.html` alineadas con el resto de apps (tablas de permisos y terceros, AdMob/UMP, Firebase, respaldo de Pase Pro, Keystore/exclusión de backup y datos completos de desarrollador/comerciante).
-- **Documentación**: guía ACP/SSH con OpenCode en Termux, también integrada en la app.
+- **Windows nativo (Win32-OpenSSH)**: la app detecta el banner de Windows y abre una sesión SSH nueva por cada comando exec/shell. Esto evita la reutilización de `SSH_ORIGINAL_COMMAND` y recupera la sincronización en tiempo real de `find`/`sha256sum`, el canal ACP y el watcher. Linux, macOS y Termux mantienen la sesión única.
+- **Diagnóstico accionable**: detección de SFTP interceptado (`Received message is too long`), salida ACP que no es JSON-RPC y shell Windows sin comandos POSIX. La app muestra un aviso con el botón **Ver guía**, que abre la sección **Windows nativo** de la guía ACP/SSH integrada.
+- **Guía ACP/SSH**: nueva sección Windows con lo que debe hacer el usuario una sola vez (Git Bash como `DefaultShell` y `sftp-server` de Git, o adaptador si `ForceCommand` es obligatorio), cómo conectarse por Wi-Fi o USB, clave pública y sincronización por sondeo cada 2 s.
+- **Pruebas**: nueva suite `RemoteHostDiagnosticsTest` para la detección de banner, SFTP interceptado, shell Windows y salida ACP no JSON.
 
 ---
 
@@ -123,7 +119,7 @@ La arquitectura completa, las fases y los criterios de aceptación están en
 
 | Componente | Versión / Valor |
 |---|---|
-| **Versión Actual** | `1.4.26` (Código de versión `46`) |
+| **Versión Actual** | `1.4.27` (Código de versión `47`) |
 | **Android Compile SDK** | `android-37` (Android 17) |
 | **Android Target SDK** | `37` (Android 17) |
 | **Android Min SDK** | `24` (Android 7.0 Nougat) |

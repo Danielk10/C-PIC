@@ -112,6 +112,31 @@ public final class RemoteGuideDialog {
             "ssh -i ~/.ssh/id_ed25519 usuario@host"
     };
 
+    /** Windows sin ForceCommand: shell POSIX y sftp-server de Git. */
+    private static final String[] WINDOWS_FIX_SETUP = {
+            "notepad C:\\ProgramData\\ssh\\sshd_config",
+            "Subsystem sftp \"C:\\Program Files\\Git\\usr\\lib\\ssh\\sftp-server.exe\"",
+            "New-ItemProperty -Path \"HKLM:\\SOFTWARE\\OpenSSH\" -Name DefaultShell "
+                    + "-Value \"C:\\Program Files\\Git\\bin\\bash.exe\" "
+                    + "-PropertyType String -Force",
+            "Restart-Service sshd"
+    };
+
+    /** Windows con ForceCommand: adaptador que detecta SFTP/ACP por stdin. */
+    private static final String[] WINDOWS_FIX_ADAPTER = {
+            "ForceCommand C:\\Users\\<usuario>\\bin\\ssh-exec.cmd",
+            "Subsystem sftp \"C:\\Program Files\\Git\\usr\\lib\\ssh\\sftp-server.exe\"",
+            "Restart-Service sshd"
+    };
+
+    /** Datos y prueba de conexión del perfil Windows. */
+    private static final String[] WINDOWS_FIX_CONNECT = {
+            "whoami",
+            "ipconfig",
+            "ssh <usuario>@<IP-LAN>",
+            "adb reverse tcp:2223 tcp:2223"
+    };
+
     private RemoteGuideDialog() {
     }
 
@@ -162,7 +187,9 @@ public final class RemoteGuideDialog {
                 activity.getString(R.string.guide_windows), null, WINDOWS_COMMANDS);
         addInfoCard(activity, root, density,
                 activity.getString(R.string.guide_windows_native_title),
-                activity.getString(R.string.guide_windows_native_body));
+                activity.getString(R.string.guide_windows_native_body),
+                activity.getString(R.string.guide_windows_native_button),
+                view -> showWindowsSolution(activity));
         addCommandCard(activity, root, density,
                 activity.getString(R.string.guide_macos), null, MACOS_COMMANDS);
         addCommandCard(activity, root, density,
@@ -256,6 +283,119 @@ public final class RemoteGuideDialog {
         }
     }
 
+    /**
+     * Solución completa para Windows nativo dentro de la propia guía ACP/SSH.
+     *
+     * <p>Explica qué debe hacer el usuario en el PC, qué hace la app sola y
+     * cómo rellenar el perfil ACP/SSH para conectarse por Wi-Fi o USB.</p>
+     */
+    public static void showWindowsSolution(@NonNull Activity activity) {
+        if (activity.isFinishing() || activity.isDestroyed()) {
+            return;
+        }
+
+        float density = activity.getResources().getDisplayMetrics().density;
+        ScrollView scrollView = new ScrollView(activity);
+        scrollView.setFillViewport(true);
+
+        GradientDrawable dialogBg = new GradientDrawable();
+        dialogBg.setColor(COLOR_BG);
+        dialogBg.setCornerRadius(dp(14, density));
+        scrollView.setBackground(dialogBg);
+
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18, density), dp(18, density), dp(18, density), dp(16, density));
+
+        TextView title = new TextView(activity);
+        title.setText(R.string.guide_windows_fix_title);
+        title.setTextSize(19);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setTextColor(COLOR_ACCENT);
+        root.addView(title);
+
+        TextView subtitle = new TextView(activity);
+        subtitle.setText(R.string.guide_windows_fix_intro);
+        subtitle.setTextSize(12.5f);
+        subtitle.setTextColor(COLOR_MUTED);
+        subtitle.setLineSpacing(dp(2, density), 1f);
+        subtitle.setPadding(0, dp(4, density), 0, dp(14, density));
+        root.addView(subtitle);
+
+        // Qué debe hacer el usuario y qué hace la app sola.
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_manual_title),
+                activity.getString(R.string.guide_windows_fix_manual_body));
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_auto_title),
+                activity.getString(R.string.guide_windows_fix_auto_body));
+
+        addSectionHeader(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_option1_title),
+                activity.getString(R.string.guide_windows_fix_option1_body));
+        addCommandCard(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_config_title),
+                null, WINDOWS_FIX_SETUP);
+
+        addSectionHeader(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_option2_title),
+                activity.getString(R.string.guide_windows_fix_option2_body));
+        addCommandCard(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_config_title),
+                null, WINDOWS_FIX_ADAPTER);
+
+        addSectionHeader(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_connect_title),
+                activity.getString(R.string.guide_windows_fix_connect_body));
+        addCommandCard(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_connect_title),
+                null, WINDOWS_FIX_CONNECT);
+
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_key_title),
+                activity.getString(R.string.guide_windows_fix_key_body));
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_sync_title),
+                activity.getString(R.string.guide_windows_fix_sync_body));
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_usb_title),
+                activity.getString(R.string.guide_windows_fix_usb_body));
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_wifi_title),
+                activity.getString(R.string.guide_windows_fix_wifi_body));
+        addInfoCard(activity, root, density,
+                activity.getString(R.string.guide_windows_fix_docs_title),
+                activity.getString(R.string.guide_windows_fix_docs_body));
+
+        MaterialButton closeBottom = new MaterialButton(activity);
+        closeBottom.setText(R.string.guide_close);
+        closeBottom.setTextSize(14);
+        closeBottom.setTypeface(null, Typeface.BOLD);
+        closeBottom.setTextColor(COLOR_BG);
+        closeBottom.setMinHeight(dp(48, density));
+        closeBottom.setCornerRadius(dp(10, density));
+        closeBottom.setBackgroundTintList(ColorStateList.valueOf(COLOR_ACCENT));
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        closeParams.topMargin = dp(10, density);
+        closeBottom.setLayoutParams(closeParams);
+        root.addView(closeBottom);
+
+        scrollView.addView(root);
+
+        AlertDialog dialog = new MaterialAlertDialogBuilder(activity, R.style.DarkAlertDialogTheme)
+                .setView(scrollView)
+                .create();
+        closeBottom.setOnClickListener(view -> dialog.dismiss());
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            int width = (int) (activity.getResources().getDisplayMetrics().widthPixels * 0.94f);
+            dialog.getWindow().setLayout(width, LinearLayout.LayoutParams.WRAP_CONTENT);
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+    }
+
     // ──────────────────────────────────────────────────────────────
     //  Bloques visuales uniformes y sin bordes
     // ──────────────────────────────────────────────────────────────
@@ -307,6 +447,12 @@ public final class RemoteGuideDialog {
 
     private static void addInfoCard(Activity activity, LinearLayout root, float density,
                                     String title, String body) {
+        addInfoCard(activity, root, density, title, body, null, null);
+    }
+
+    private static void addInfoCard(Activity activity, LinearLayout root, float density,
+                                    String title, String body,
+                                    String actionLabel, View.OnClickListener action) {
         LinearLayout card = createUniformCard(activity, density);
         if (title != null && !title.isEmpty()) {
             TextView titleView = new TextView(activity);
@@ -324,6 +470,17 @@ public final class RemoteGuideDialog {
         bodyView.setTextColor(COLOR_TEXT);
         bodyView.setLineSpacing(dp(3, density), 1f);
         card.addView(bodyView);
+
+        if (actionLabel != null && !actionLabel.isEmpty() && action != null) {
+            TextView actionView = new TextView(activity);
+            actionView.setText(actionLabel);
+            actionView.setTextSize(12.5f);
+            actionView.setTypeface(null, Typeface.BOLD);
+            actionView.setTextColor(COLOR_ACCENT);
+            actionView.setPadding(0, dp(10, density), 0, 0);
+            actionView.setOnClickListener(action);
+            card.addView(actionView);
+        }
         root.addView(card);
     }
 

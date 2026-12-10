@@ -247,6 +247,32 @@ public final class AgentDialogHelper {
         return end == text.length() ? text : text.substring(0, end);
     }
 
+    /**
+     * Aviso accionable para el fallo de Win32-OpenSSH. El botón abre la guía
+     * ACP/SSH integrada en la sección Windows nativo.
+     */
+    public static void showWindowsHostIssueDialog(Context context, String detail) {
+        if (context == null) {
+            return;
+        }
+        String extra = detail == null ? "" : detail.trim();
+        String message = extra.isEmpty()
+                ? context.getString(R.string.remote_windows_issue_message_generic)
+                : context.getString(R.string.remote_windows_issue_message, extra);
+        new AlertDialog.Builder(context)
+                .setTitle(R.string.remote_windows_issue_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.remote_windows_issue_view_guide,
+                        (dialog, which) -> {
+                            if (context instanceof android.app.Activity) {
+                                RemoteGuideDialog.showWindowsSolution(
+                                        (android.app.Activity) context);
+                            }
+                        })
+                .setNegativeButton(R.string.guide_close, null)
+                .show();
+    }
+
     public static void showPermissionDialog(Context context,
                                             RemoteAgentController.PermissionRequest request) {
         List<String> labels = new ArrayList<>(request.optionLabels);

@@ -71,6 +71,14 @@ public final class AcpClient {
 
         void onAgentStderr(String line);
 
+        /**
+         * El canal ACP devolvió una línea que no es JSON-RPC. No se cancela la
+         * conexión: algunos agentes escriben un aviso y continúan. El aviso se
+         * usa para diagnosticar el caso de Win32-OpenSSH con ForceCommand.
+         */
+        default void onProtocolMismatch(String line) {
+        }
+
         void onClosed(int exitCode, String reason);
     }
 
@@ -99,6 +107,8 @@ public final class AcpClient {
     private volatile Writer writer;
     private volatile String sessionId;
     private volatile String lastRpcError;
+    private volatile String protocolNoise;
+    private volatile boolean protocolNoiseReported;
     private volatile Thread readerThread;
     private volatile Thread errorThread;
     private volatile boolean stopping;
@@ -132,6 +142,8 @@ public final class AcpClient {
         stopping = false;
         failureNotified.set(false);
         lastRpcError = null;
+        protocolNoise = null;
+        protocolNoiseReported = false;
         setState(State.STARTING, "Iniciando " + agentCommand);
 
         SshTransport.ShellChannel newChannel = null;
@@ -181,9 +193,17 @@ public final class AcpClient {
         JSONObject result = request("initialize", params, DEFAULT_TIMEOUT_MS);
         if (result == null) {
             String detail = lastRpcError;
-            failStart(detail == null || detail.isEmpty()
+            StringBuilder message = new StringBuilder(detail == null || detail.isEmpty()
                     ? "El agente no respondió al initialize"
                     : "El agente no respondió al initialize: " + detail);
+            String noise = protocolNoise;
+            if (noise != null) {
+                message.append(". Texto recibido que no es JSON-RPC: \"")
+                        .append(noise)
+                        .append("\".")
+                        .append(RemoteHostDiagnostics.acpNonJsonHint());
+            }
+            failStart(message.toString());
             return;
         }
         JSONArray authMethods = result.optJSONArray("authMethods");
@@ -329,7 +349,15 @@ public final class AcpClient {
                 try {
                     dispatch(new JSONObject(line));
                 } catch (JSONException error) {
-                    Log.w(TAG, "Mensaje ACP no es JSON: " + abbreviate(line));
+                    String sample = abbreviate(line);
+                    if (protocolNoise == null) {
+                        protocolNoise = sample;
+                    }
+                    if (!protocolNoiseReported) {
+                        protocolNoiseReported = true;
+                        safeProtocolMismatch(sample);
+                    }
+                    Log.w(TAG, "Mensaje ACP no es JSON: " + sample);
                 } catch (RuntimeException error) {
                     // Un mensaje con una forma inesperada no debe matar al lector
                     // ni dejar la sesión sin respuestas.
@@ -359,9 +387,17 @@ public final class AcpClient {
             if (!stopping) {
                 stopping = true;
                 closeQuietly();
-                setState(State.FAILED, "El agente terminó inesperadamente");
+                StringBuilder reason = new StringBuilder("El agente terminó inesperadamente");
+                String noise = protocolNoise;
+                if (noise != null) {
+                    reason.append(". Texto recibido que no es JSON-RPC: \"")
+                            .append(noise)
+                            .append("\".")
+                            .append(RemoteHostDiagnostics.acpNonJsonHint());
+                }
+                setState(State.FAILED, reason.toString());
                 if (failureNotified.compareAndSet(false, true)) {
-                    safeClosed(exit, "El agente terminó inesperadamente");
+                    safeClosed(exit, reason.toString());
                 }
             }
         }
@@ -779,6 +815,17 @@ public final class AcpClient {
             listener.onAgentStderr(line);
         } catch (RuntimeException error) {
             Log.w(TAG, "Listener ACP falló en onAgentStderr", error);
+        }
+    }
+
+    private void safeProtocolMismatch(String line) {
+        if (listener == null) {
+            return;
+        }
+        try {
+            listener.onProtocolMismatch(line);
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Listener ACP falló en onProtocolMismatch", error);
         }
     }
 

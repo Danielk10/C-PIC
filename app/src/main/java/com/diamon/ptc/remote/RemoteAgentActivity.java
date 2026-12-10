@@ -56,12 +56,16 @@ public final class RemoteAgentActivity extends AppCompatActivity {
     private final List<RemoteProfile> profiles = new ArrayList<>();
     private RemoteProfile draft;
     private final AtomicBoolean trustDialogShown = new AtomicBoolean(false);
+    private boolean windowsIssueDialogShown = false;
     private ActivityResultLauncher<String[]> keyPicker;
 
     private final RemoteAgentRuntime.Listener runtimeListener = new RemoteAgentRuntime.Listener() {
         @Override
         public void onConnectionState(SshTransport.State state, String message) {
             setStatus(message);
+            if (state == SshTransport.State.CONNECTING) {
+                windowsIssueDialogShown = false;
+            }
             boolean connected = state == SshTransport.State.CONNECTED;
             boolean busy = connected || state == SshTransport.State.CONNECTING;
             binding.btnConnect.setEnabled(!busy);
@@ -96,6 +100,16 @@ public final class RemoteAgentActivity extends AppCompatActivity {
         public void onError(String message, Throwable error) {
             setStatus(message);
             maybeAskHostTrust(message);
+        }
+
+        @Override
+        public void onWindowsHostIssue(String message) {
+            setStatus(message);
+            if (windowsIssueDialogShown || isFinishing() || isDestroyed()) {
+                return;
+            }
+            windowsIssueDialogShown = true;
+            AgentDialogHelper.showWindowsHostIssueDialog(RemoteAgentActivity.this, message);
         }
     };
 

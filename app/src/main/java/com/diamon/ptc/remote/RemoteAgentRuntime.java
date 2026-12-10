@@ -93,6 +93,13 @@ public final class RemoteAgentRuntime {
 
         default void onError(String message, Throwable error) {
         }
+
+        /**
+         * El host Windows mostró un síntoma de incompatibilidad con
+         * Win32-OpenSSH (SFTP interceptado, ACP sin JSON o shell no POSIX).
+         */
+        default void onWindowsHostIssue(String message) {
+        }
     }
 
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
@@ -887,6 +894,14 @@ public final class RemoteAgentRuntime {
                 postToMain(() -> {
                     pushStatus(message);
                     dispatch(listener -> listener.onError(message, error));
+                });
+            }
+
+            @Override
+            public void onWindowsHostIssue(String message) {
+                postToMain(() -> {
+                    pushStatus(message);
+                    dispatch(listener -> listener.onWindowsHostIssue(message));
                 });
             }
         };
