@@ -132,8 +132,10 @@ de canal por los primeros bytes de `stdin`, no por el orden ni por
 
 - Paquete `SFTP INIT` (`00 00 00 05 01 ...`) → lanzar
   `sftp-server.exe` de Git.
-- Primer carácter no blanco `{` → lanzar el agente ACP:
-  `cd <cwd> && exec opencode acp`.
+- Primer carácter no blanco `{` → lanzar el agente ACP seleccionado:
+  `cd <cwd> && exec <comando-ACP>`. El comando depende del agente elegido en
+  el perfil: `claude-agent-acp`, `codex-acp`, `gemini --acp`, `agy acp`,
+  `opencode acp` o un comando personalizado.
 - Cualquier otro contenido → ejecutar el comando POSIX con Git Bash.
 
 El `cwd` se extrae del fragmento `cd ...` de `SSH_ORIGINAL_COMMAND`; si no
@@ -145,7 +147,10 @@ Subsystem sftp "C:\Program Files\Git\usr\lib\ssh\sftp-server.exe"
 ```
 
 El wrapper debe reenviar `stdin`/`stdout`/`stderr` sin mezclar texto: el canal
-ACP tiene que transportar **solo JSON-RPC**.
+ACP tiene que transportar **solo JSON-RPC**. `opencode acp` es solo un ejemplo:
+la misma configuración sirve para **todos los agentes ACP que soporta la app**
+(Claude Code, Codex, Gemini, Antigravity, OpenCode y comando personalizado),
+porque la corrección está en el transporte SSH y no en el agente.
 
 ### 3.2. Cómo conectarse desde la app
 
@@ -159,6 +164,8 @@ ACP tiene que transportar **solo JSON-RPC**.
    - **Puerto:** `22`, o `2223` si se usa `adb reverse`.
    - **Usuario:** el usuario de Windows.
    - **Carpeta remota:** por ejemplo `~/proyectos/mi_pic`.
+   - **Agente:** Claude Code, Codex, Gemini, Antigravity, OpenCode o comando
+     personalizado. La app usa el comando ACP correspondiente.
    - **Autenticación:** contraseña o clave privada importada.
 3. Pulsar **Conectar** y aceptar la huella SHA-256 la primera vez.
 
@@ -189,7 +196,10 @@ en Linux.
 ## 5. Implicaciones para el desarrollo de C-PIC
 
 - La app mantiene el flujo estándar en Linux/macOS/Termux: una sola sesión SSH.
-- En Windows detecta el banner y aísla cada comando en su propia sesión.
+- En Windows detecta el banner y aísla cada comando en su propia sesión. Esta
+  corrección es del transporte SSH y se aplica a **todos los agentes** (Claude
+  Code, Codex, Gemini, Antigravity, OpenCode y comando personalizado); el
+  agente solo cambia el comando ACP que se ejecuta en el host.
 - **No confiar en que `SSH_ORIGINAL_COMMAND` sea único por canal** en
   Win32-OpenSSH: puede conservar el valor del primer exec.
 - Abrir SFTP antes o después del exec no evita el problema; la detección fiable

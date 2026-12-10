@@ -401,7 +401,10 @@ sesión única. `RemoteHostDiagnostics` clasifica SFTP interceptado, shell sin
 comandos POSIX y salida ACP no JSON; la UI muestra un aviso con acceso a la guía
 integrada (**Windows nativo**), que explica las dos configuraciones de host
 (Git Bash + sftp-server de Git, o adaptador con `ForceCommand`) y cómo rellenar
-el perfil por Wi-Fi o USB.
+el perfil por Wi-Fi o USB. La corrección es del transporte SSH, no del agente:
+sirve para Claude Code, Codex, Gemini, Antigravity, OpenCode y comandos
+personalizados, porque todos comparten la misma sesión y el mismo canal ACP
+(`cd <proyecto> && exec <comando del agente>`).
 
 No hace falta ser administrador para usar SSH como usuario estándar. El
 administrador solo es necesario para instalar el servicio, abrir el firewall
