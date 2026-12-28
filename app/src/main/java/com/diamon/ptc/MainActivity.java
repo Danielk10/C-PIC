@@ -3877,8 +3877,14 @@ public class MainActivity extends AppCompatActivity {
 
     private void displayHexOrBinFile(File target) {
         if (target.getName().toLowerCase(Locale.US).endsWith(".bin")) {
-            try {
-                byte[] data = java.nio.file.Files.readAllBytes(target.toPath());
+            try (java.io.FileInputStream fis = new java.io.FileInputStream(target);
+                 java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+                byte[] buffer = new byte[8192];
+                int read;
+                while ((read = fis.read(buffer)) != -1) {
+                    out.write(buffer, 0, read);
+                }
+                byte[] data = out.toByteArray();
                 if (data.length == 0) {
                     log(getString(R.string.log_empty_file, target.getName()));
                     return;

@@ -1,6 +1,7 @@
 package com.diamon.ptc;
 
 import android.content.Context;
+import android.os.Build;
 import android.util.Log;
 
 import java.io.BufferedReader;
@@ -343,7 +344,11 @@ public class SdccExecutor {
             }
             return exitCode;
         } catch (InterruptedException e) {
-            process.destroyForcibly();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                process.destroyForcibly();
+            } else {
+                process.destroy();
+            }
             Thread.currentThread().interrupt();
             Log.e(TAG, "Proceso interrumpido: " + binaryName);
             if (listener != null) listener.onProcessOutput("Error: proceso interrumpido\n");
