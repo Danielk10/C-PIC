@@ -137,7 +137,7 @@ public final class PortRegistry {
         // ═══════════════════════════════════════════════════════════════
         PORTS.add(new PortConfig.Builder("Z80 Family", "z80")
                 .subArchitectures(
-                        new String[]{"z80", "z180", "z80n", "ez80_z80", "r800"},
+                        new String[]{"z80", "z180", "z80n", "ez80", "r800"},
                         new String[]{"Z80", "Z180", "Z80N (ZX Spectrum Next)", "eZ80 (Z80 mode)", "R800 (MSX)"}
                 )
                 .defaultDevice(null)
@@ -158,12 +158,12 @@ public final class PortRegistry {
                 .build());
 
         // ═══════════════════════════════════════════════════════════════
-        // 5. Rabbit (R2K/R2KA/R3KA)
+        // 5. Rabbit (R2K-R6K)
         // ═══════════════════════════════════════════════════════════════
-        PORTS.add(new PortConfig.Builder("Rabbit (R2K/R3K)", "r2k")
+        PORTS.add(new PortConfig.Builder("Rabbit (R2K-R6K)", "r2k")
                 .subArchitectures(
-                        new String[]{"r2k", "r2ka", "r3ka"},
-                        new String[]{"Rabbit 2000", "Rabbit 2000A", "Rabbit 3000A"}
+                        new String[]{"r2k", "r2ka", "r3ka", "r4k", "r5k", "r6k"},
+                        new String[]{"Rabbit 2000", "Rabbit 2000A", "Rabbit 3000A", "Rabbit 4000", "Rabbit 5000", "Rabbit 6000"}
                 )
                 .headerIncludeDir("sdcc/include/rab")
                 .headerExtension(".h")
@@ -355,6 +355,10 @@ public final class PortRegistry {
         // 12. F8 (Fairchild)
         // ═══════════════════════════════════════════════════════════════
         PORTS.add(new PortConfig.Builder("F8 (Fairchild)", "f8")
+                .subArchitectures(
+                        new String[]{"f8", "f8l"},
+                        new String[]{"F8", "F8L"}
+                )
                 .defaultDevice(null)
                 .simulatorBinary("ucsim_f8")
                 .defaultCCode(

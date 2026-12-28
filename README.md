@@ -2,14 +2,14 @@
 
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Android-green.svg)
-![Version](https://img.shields.io/badge/version-1.4.28-blue.svg)
+![Version](https://img.shields.io/badge/version-1.4.29-blue.svg)
 ![API Level](https://img.shields.io/badge/API-24%20to%2037-brightgreen.svg)
 ![Android](https://img.shields.io/badge/Android-17%20(API%2037)-blue.svg)
 ![Architecture](https://img.shields.io/badge/arch-ARM64%2C%20ARMv7%2C%20x86%2C%20x86__64%20%2B%20RISC--V%2064-orange.svg)
 ![Gradle](https://img.shields.io/badge/Gradle-9.9.1-02303A.svg)
 ![AGP](https://img.shields.io/badge/AGP-9.5.1-34A853.svg)
 ![NDK](https://img.shields.io/badge/NDK-30.0.14904198-informational.svg)
-![SDCC](https://img.shields.io/badge/SDCC-4.5.0-red.svg)
+![SDCC](https://img.shields.io/badge/SDCC-4.6.0-red.svg)
 ![GPUTILS](https://img.shields.io/badge/GPUTILS-1.5.2-purple.svg)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=flat-square&logo=buy-me-a-coffee&logoColor=black)](https://buymeacoffee.com/danielpdiai)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-F16061?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/danieleliasdiamonvazquez)
@@ -20,28 +20,28 @@
 
 ## Descripción
 
-**C PIC Compiler** es una suite de desarrollo móvil nativa profesional de alto rendimiento diseñada para escribir, editar, compilar, depurar y simular código en **lenguaje C** y **ensamblador (ASM)** directamente desde dispositivos Android para **24 arquitecturas de microcontroladores**.
+**C PIC Compiler** es una suite de desarrollo móvil nativa profesional de alto rendimiento diseñada para escribir, editar, compilar, depurar y simular código en **lenguaje C** y **ensamblador (ASM)** directamente desde dispositivos Android para **28 arquitecturas de microcontroladores**.
 
-Impulsada por **SDCC 4.5.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU PIC Utilities) y los simuladores **ucSim + PICsim**, esta herramienta permite a ingenieros de sistemas embebidos, estudiantes y makers generar archivos binarios (`.hex`, `.ihx`, `.bin`, `.map`, `.lst`, `.o`, `.rel`) de manera 100% autónoma y sin conexión a internet.
+Impulsada por **SDCC 4.6.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU PIC Utilities) y los simuladores **ucSim + PICsim**, esta herramienta permite a ingenieros de sistemas embebidos, estudiantes y makers generar archivos binarios (`.hex`, `.ihx`, `.bin`, `.map`, `.lst`, `.o`, `.rel`) de manera 100% autónoma y sin conexión a internet.
 
 ---
 
 ## ✨ Características Principales
 
 - ✅ **Compilación 100% Offline**: Compilación y ensamblado autónomo local en el propio dispositivo Android.
-- ✅ **Soporte Multi-Puerto SDCC (24 Arquitecturas Soportadas)**:
+- ✅ **Soporte Multi-Puerto SDCC (28 Arquitecturas Soportadas)**:
   - **PIC (Microchip)**: PIC14 (PIC10/12/16) y PIC16 (PIC18) con modo dual **C (SDCC)** y **ASM nativo (GPUTILS `gpasm`/`gplink`)**.
   - **MCS-51 (Intel 8051)**: Incluye 81 cabeceras de microcontroladores (`8052`, `AT89C51`, `STC`, etc.).
   - **DS390 / DS400 (Dallas Semiconductor)**: Microcontroladores de 24 bits.
   - **Familia Z80**: Z80, Z180, Z80N (ZX Spectrum Next), eZ80 (modo Z80), R800 (MSX).
-  - **Rabbit**: R2K (Rabbit 2000), R2KA (Rabbit 2000A), R3KA (Rabbit 3000A).
+  - **Rabbit**: R2K (Rabbit 2000), R2KA (Rabbit 2000A), R3KA (Rabbit 3000A), R4K (Rabbit 4000), R5K (Rabbit 5000), R6K (Rabbit 6000).
   - **SM83 (Sharp LR35902 / Game Boy)**: Arquitectura de consola portátil con registros de hardware integrados.
   - **TLCS-90 (Toshiba)**: Microcontroladores Toshiba TLCS-90.
   - **STM8 (STMicroelectronics)**: Microcontroladores ST de 8 bits.
   - **HC08 / S08 (Freescale/NXP)**: Familias MC68HC08 y HCS08 con cabeceras de registro `.h`.
   - **PDK (Padauk)**: PDK13 (13 bits), PDK14 (14 bits), PDK15 (15 bits).
   - **MOS 6502 / 65C02**: Microprocesadores clásicos de 8 bits y WDC 65C02.
-  - **Fairchild F8**: Microcontrolador F8.
+  - **Fairchild F8 / F8L**: Microcontroladores F8 y F8L.
 - ✅ **Simulación PIC real con PICsim**: PIC16F628A, PIC16F84A, PIC16F648A, PIC16F877A y varios PIC18; el resto de familias usa ucSim.
 - ✅ **Terminal Nativa de Registros y Streaming**:
   - Salida de comandos en tiempo real estilo terminal sin enlaces rotos ni bloqueos.
@@ -62,13 +62,13 @@ Impulsada por **SDCC 4.5.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU P
   - Credenciales en Android Keystore, huellas SSH con TOFU y Foreground Service con notificación visible.
 - ✅ **Internacionalización**: Interfaz localizada en español e inglés. Los mensajes dinámicos del agente remoto se migrarán a recursos en la fase F6 (ver hoja de ruta).
 
-### Novedades de la versión 1.4.28 (Build 48)
+### Novedades de la versión 1.4.29 (Build 49)
 
-- El compilador, los enlazadores y los simuladores funcionan con una misma distribución de herramientas para ARM y x86 de 32 y 64 bits. La variante de GitHub añade RISC-V experimental.
-- Se conservan los 61 ejecutables por arquitectura, incluidos PICsim, las 22 entradas de uCsim y el alias `s51`. El [inventario](NOMBRES_BINARIOS_VS_ANTIGUOS.md) detalla las bibliotecas y los nombres que usa la terminal.
-- El parche de ASlink se aplica al código fuente para las cinco arquitecturas. Una prueba de regresión comprueba los siete nombres `libsdld*.so` y enlaza un programa 8051 con 256 bytes de RAM interna.
+- Actualiza el compilador y las bibliotecas de dispositivos a **SDCC 4.6.0** en las 5 ABI (ARMv7, ARM64, x86, x86_64 y RISC-V 64 experimental) con alineación de 16 KiB, manteniendo **GPUTILS 1.5.2** (última versión estable oficial).
+- Añade soporte para las nuevas arquitecturas **`f8l`**, **`r4k`**, **`r5k`** y **`r6k`**, y actualiza el identificador **`ez80`** (renombrado desde `ez80_z80` en SDCC 4.6.0), alcanzando **28 arquitecturas** en 12 familias.
+- Mantiene el parche de ASlink (`libsdld*.so`) para MCS-51/8051 y los 61 ejecutables + 7 bibliotecas compartidas por ABI.
 
-[Notas de GitHub y Google Play en español e inglés](RELEASE_NOTES_v1.4.28.md)
+[Notas de GitHub y Google Play en español e inglés](RELEASE_NOTES_v1.4.29.md)
 
 ---
 
@@ -96,22 +96,22 @@ La arquitectura completa, las fases y los criterios de aceptación están en
 ---
 
 
-## 🎯 Matriz de Puertos y Compatibilidad (SDCC 4.5.0)
+## 🎯 Matriz de Puertos y Compatibilidad (SDCC 4.6.0)
 
 | Familia de Puerto | Variantes / Sub-arquitecturas | Flag SDCC | Selector de Dispositivos | Modo ASM (GPUTILS) |
 |---|---|:---:|:---:|:---:|
 | **PIC (Microchip)** | PIC14 (PIC10/12/16), PIC16 (PIC18) | `-mpic14`, `-mpic16` | ✅ Sí (`.inc` GPUTILS) |  **Sí** (`gpasm`/`gplink`) |
 | **MCS-51 (8051)** | 8051, 8052, AT89C51, etc. | `-mmcs51` | ✅ Sí (81 headers `.h`) | ❌ Solo C |
 | **DS390 (Dallas)** | DS390 (80C390), DS400 | `-mds390`, `-mds400` | ✅ Sí (`.h`) | ❌ Solo C |
-| **Z80 Family** | Z80, Z180, Z80N, eZ80 (Z80 mode), R800 | `-mz80`, `-mz180`, etc. | ❌ Directo | ❌ Solo C |
-| **Rabbit** | Rabbit 2000, Rabbit 2000A, Rabbit 3000A | `-mr2k`, `-mr2ka`, `-mr3ka` | ✅ Sí (`.h`) | ❌ Solo C |
+| **Z80 Family** | Z80, Z180, Z80N, eZ80 (Z80 mode), R800 | `-mz80`, `-mz180`, `-mez80`, etc. | ❌ Directo | ❌ Solo C |
+| **Rabbit** | Rabbit 2000, 2000A, 3000A, 4000, 5000, 6000 | `-mr2k`, `-mr2ka`, `-mr3ka`, `-mr4k`, `-mr5k`, `-mr6k` | ✅ Sí (`.h`) | ❌ Solo C |
 | **SM83 (Game Boy)** | Sharp LR35902 | `-msm83` | ❌ Directo | ❌ Solo C |
 | **TLCS-90 (Toshiba)**| TLCS-90 | `-mtlcs90` | ❌ Directo | ❌ Solo C |
 | **STM8 (ST)** | STM8S, STM8L, STM8AF, STM8AL | `-mstm8` | ❌ Directo | ❌ Solo C |
 | **HC08/S08 (NXP)** | HC08, S08 | `-mhc08`, `-ms08` | ✅ Sí (`.h`) | ❌ Solo C |
 | **PDK (Padauk)** | PDK13, PDK14, PDK15 | `-mpdk13`, `-mpdk14`, `-mpdk15` | ❌ Directo | ❌ Solo C |
 | **MOS 6502** | MOS 6502, WDC 65C02 | `-mmos6502`, `-mmos65c02` | ❌ Directo | ❌ Solo C |
-| **F8 (Fairchild)** | Fairchild F8 | `-mf8` | ❌ Directo | ❌ Solo C |
+| **F8 (Fairchild)** | Fairchild F8, F8L | `-mf8`, `-mf8l` | ❌ Directo | ❌ Solo C |
 
 ---
 
@@ -119,7 +119,7 @@ La arquitectura completa, las fases y los criterios de aceptación están en
 
 | Componente | Versión / Valor |
 |---|---|
-| **Versión Actual** | `1.4.28` (Código de versión `48`) |
+| **Versión Actual** | `1.4.29` (Código de versión `49`) |
 | **Android Compile SDK** | `android-37` (Android 17) |
 | **Android Target SDK** | `37` (Android 17) |
 | **Android Min SDK** | `24` (Android 7.0 Nougat) |
@@ -128,7 +128,7 @@ La arquitectura completa, las fases y los criterios de aceptación están en
 | **Android Gradle Plugin (AGP)** | `9.5.1` |
 | **Android NDK** | `30.0.14904198` (`30.0.14904198-beta1`) |
 | **CMake** | `4.1.2` |
-| **SDCC (Small Device C Compiler)** | `4.5.0` (24 puertos activos) |
+| **SDCC (Small Device C Compiler)** | `4.6.0` (28 puertos activos) |
 | **GPUTILS (GNU PIC Utilities)** | `1.5.2` |
 | **Arquitecturas de Ejecución** | `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` (API 24) y `riscv64` experimental (API 36) |
 | **Alineación ELF** | 16 KB (`max-page-size=16384`) en todas las ABI y archivos |
@@ -160,7 +160,7 @@ Los artefactos se generan en el directorio temporal `/tmp/c-pic-compiler`:
 bash tools/build_distributions.sh
 ```
 
-Para recompilar la suite nativa completa desde código fuente (SDCC 4.5.0, GPUTILS 1.5.2, PICsim, ucsim y librerías de soporte) con NDK r30:
+Para recompilar la suite nativa completa desde código fuente (SDCC 4.6.0, GPUTILS 1.5.2, PICsim, ucsim y librerías de soporte) con NDK r30:
 
 ```bash
 bash build_all_engines_android.sh               # 4 ABI de Google Play
@@ -189,7 +189,7 @@ C-PIC/
 │       │   ├── assets/data/data/com.diamon.ptc/   # Headers, scripts LKR y librerías precompiladas
 │       │   │   └── files/usr/share/
 │       │   │       ├── gputils/                   # Headers (.inc) y scripts (.lkr) de PIC
-│       │   │       └── sdcc/                      # Includes C y librerías de las 24 arquitecturas
+│       │   │       └── sdcc/                      # Includes C y librerías de las 28 arquitecturas
 │       │   ├── cpp/                               # Soporte nativo C/C++ (CMake/NDK)
 │       │   ├── java/com/diamon/ptc/               # Código fuente Java
 │       │   │   ├── MainActivity.java              # Controlador principal de UI, terminal y editor
@@ -222,7 +222,7 @@ C-PIC/
 │   ├── common.sh                                  # Descarga con SHA-256 y utilidades de staging
 │   ├── build_deps.sh                              # libiconv, bdwgc, ncurses, readline y libfl
 │   ├── build_gputils.sh                           # GPUTILS 1.5.2
-│   ├── build_sdcc.sh                              # SDCC 4.5.0, sdcpp/cc1, sdas/sdld, ucsim
+│   ├── build_sdcc.sh                              # SDCC 4.6.0, sdcpp/cc1, sdas/sdld, ucsim
 │   ├── build_picsim.sh                            # PICsim (commit fijado)
 │   ├── package_jni.sh                             # Empaquetado lib<herramienta>.so y librerías
 │   ├── check_elf.py                               # Validación ELF, 16 KiB, NEEDED y paridad ABI
@@ -233,7 +233,7 @@ C-PIC/
 ├── upload_play_store.py                           # Script de subida automática a Google Play
 ├── docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md           # Hoja de ruta del agente remoto ACP/SSH
 ├── AGENTS.md                                     # Instrucciones para los agentes
-├── RELEASE_NOTES_v1.4.28.md                       # Notas del lanzamiento v1.4.28
+├── RELEASE_NOTES_v1.4.29.md                       # Notas del lanzamiento v1.4.29
 ├── NOMBRES_BINARIOS_VS_ANTIGUOS.md                # Correspondencia de binarios lib*.so vs originales
 └── README.md                                      # Este documento
 ```
@@ -242,7 +242,7 @@ C-PIC/
 
 ## 📚 Documentación Técnica Adicional
 
-1. **[RELEASE_NOTES_v1.4.28.md](RELEASE_NOTES_v1.4.28.md)**: Notas completas del lanzamiento 1.4.28 (Build 48).
+1. **[RELEASE_NOTES_v1.4.29.md](RELEASE_NOTES_v1.4.29.md)**: Notas completas del lanzamiento 1.4.29 (Build 49).
 2. **[GEMINI.md](GEMINI.md)**: Arquitectura del proyecto, variables de entorno y firma.
 3. **[GUIA_PUBLICACION_PLAY_STORE.md](GUIA_PUBLICACION_PLAY_STORE.md)**: Procedimiento para el despliegue a Google Play Console.
 4. **[GUIA_ARQUITECTURAS_NDK.md](GUIA_ARQUITECTURAS_NDK.md)**: Compilación reproducible con NDK r30 de las 4 ABI de Google Play y la 5.ª ABI experimental `riscv64` (API 36), validación ELF y parches de código fuente.

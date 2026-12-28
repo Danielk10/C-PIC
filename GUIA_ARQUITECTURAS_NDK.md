@@ -1,6 +1,6 @@
 # Guía de Compilación Multiarquitectura (GitHub 5 ABI y Google Play 4 ABI)
 
-C-PIC compila toda su suite nativa —**SDCC 4.5.0** (incluido el preprocesador `sdcpp`, `cc1`, los ensambladores `sdas*`, los enlazadores `sdld*`, `sdar`/`sdnm`/`sdobjcopy`/`sdranlib`, `makebin`, `packihx`, `sdcdb` y los 22 simuladores `ucsim_*` + `s51`), **GPUTILS 1.5.2**, **PICsim** y sus **7 librerías compartidas**— con **Android NDK r30** y alineación estricta de páginas de **16 KiB (`0x4000`)**, para cinco arquitecturas de Android. Gradle compila el puente JNI (`app/src/main/cpp`) y empaqueta los ejecutables de `app/src/main/jniLibs/<abi>` con el sufijo `lib<herramienta>.so`. La interfaz y la terminal usan exactamente los mismos archivos desde `nativeLibraryDir`.
+C-PIC compila toda su suite nativa —**SDCC 4.6.0** (incluido el preprocesador `sdcpp`, `cc1`, los ensambladores `sdas*`, los enlazadores `sdld*`, `sdar`/`sdnm`/`sdobjcopy`/`sdranlib`, `makebin`, `packihx`, `sdcdb` y los 22 simuladores `ucsim_*` + `s51`), **GPUTILS 1.5.2**, **PICsim** y sus **7 librerías compartidas**— con **Android NDK r30** y alineación estricta de páginas de **16 KiB (`0x4000`)**, para cinco arquitecturas de Android. Gradle compila el puente JNI (`app/src/main/cpp`) y empaqueta los ejecutables de `app/src/main/jniLibs/<abi>` con el sufijo `lib<herramienta>.so`. La interfaz y la terminal usan exactamente los mismos archivos desde `nativeLibraryDir`.
 
 | ABI | Destino de Clang | API mínima | Triples de SDCC (`--host` / `libexec`) | Distribución |
 | --- | --- | --- | --- | --- |
@@ -79,7 +79,7 @@ El empaquetado valida cada ABI en un directorio temporal. Solo sustituye los bin
   - `readline 8.2` (enlazada contra `ncursesw`; se corrige el `SHLIB_LIBS`/RUNPATH que deja `configure` cruzado).
   - `libfl.so` a partir de las fuentes de `flex 2.6.4` (`libmain.c` + `libyywrap.c`), con SONAME `libfl.so`.
 - [tools/ndk/build_gputils.sh](tools/ndk/build_gputils.sh) compila **GPUTILS 1.5.2** con `ac_cv_header_langinfo_h=no` (Android API 24 no tiene `nl_langinfo`).
-- [tools/ndk/build_sdcc.sh](tools/ndk/build_sdcc.sh) compila **SDCC 4.5.0** con `--enable-libgc --without-isl --disable-device-lib --without-ccache` (sin GMP/MPFR/MPC/ISL; `-lz` se resuelve contra la `libz.so` del sistema Android) y macros para sustituir las funciones `*_unlocked` ausentes en Bionic. Aplica [sdcc-4.5.0-sdld-android.patch](tools/ndk/patches/sdcc-4.5.0-sdld-android.patch) para que ASlink reconozca `libsdld*.so` y, tras el `install` principal, compila e instala ucsim de forma independiente (`--disable-in-sdcc --disable-feapp --disable-serio`) para obtener los 22 simuladores y `s51`.
+- [tools/ndk/build_sdcc.sh](tools/ndk/build_sdcc.sh) compila **SDCC 4.6.0** con `--enable-libgc --without-isl --disable-device-lib --without-ccache` (sin GMP/MPFR/MPC/ISL; `-lz` se resuelve contra la `libz.so` del sistema Android) y macros para sustituir las funciones `*_unlocked` ausentes en Bionic. Aplica [sdcc-4.6.0-sdld-android.patch](tools/ndk/patches/sdcc-4.6.0-sdld-android.patch) para que ASlink reconozca `libsdld*.so` y [sdcc-4.6.0-android-zlib.patch](tools/ndk/patches/sdcc-4.6.0-android-zlib.patch) para sustituir `uncompress2()` (ausente en Android API < 28) por `inflateInit`/`inflate`/`inflateEnd`. Tras el `install` principal, compila e instala ucsim de forma independiente (`--disable-in-sdcc --disable-feapp --disable-serio`) para obtener los 22 simuladores y `s51`.
 - [tools/ndk/build_picsim.sh](tools/ndk/build_picsim.sh) compila el commit fijado `3ee791875e15097a2d219c6afe08a8eadc17b673` de PICsim (`libpicsim.a` + ejecutable PIE enlazado con `-lm`).
 - [tools/ndk/package_jni.sh](tools/ndk/package_jni.sh) copia los 61 ejecutables como `lib<herramienta>.so`, empaqueta `libc++_shared.so` (desde el NDK, con el ajuste de alineación descrito abajo), `libfl`, `libgc`, `libiconv`, `libncursesw` (`.so.6.5`), `libpanelw` (`.so.6.5`) y `libreadline` (`.so.8.2`), aplica `llvm-strip --strip-unneeded` y `patchelf --remove-rpath`, y ejecuta `check_elf.py`.
 - [tools/ndk/check_elf.py](tools/ndk/check_elf.py) valida en un directorio `jniLibs/<abi>`, APK o AAB: conjunto exacto de 68 archivos, clase/máquina ELF, `Type: DYN`, intérprete, alineación mínima de `PT_LOAD` `>= 16384`, ausencia de `RPATH`/`RUNPATH`, `SONAME` de las 7 librerías, cierre de `DT_NEEDED`, presencia de la ruta embebida `/lib/sdcc/<triple>/12.1.0` en `libsdcpp.so`/`libcc1.so`, y paridad de nombres entre todas las ABI del paquete (`--without-riscv` valida el paquete de 4 ABI).
@@ -88,7 +88,7 @@ El empaquetado valida cada ABI en un directorio temporal. Solo sustituye los bin
 
 | Fuente | Versión / revisión | SHA-256 |
 | --- | --- | --- |
-| SDCC | 4.5.0 | `d5030437fb436bb1d93a8dbdbfb46baaa60613318f4fb3f5871d72815d1eed80` |
+| SDCC | 4.6.0 | `5fd6a93e5997ce01756868fe35e441095cfb637894a80c262514a634094973b6` |
 | GPUTILS | 1.5.2 | `8fb8820b31d7c1f7c776141ccb3c4f06f40af915da6374128d752d1eee3addf2` |
 | PICsim | `3ee791875e15097a2d219c6afe08a8eadc17b673` | `3e7af19dda49dea32967c0c0de5086f565c3c7fb46b7389e96eb927659ded682` |
 | flex (solo `libfl.so`) | 2.6.4 | `e87aae032bf07c26f85ac0ed3250998c37621d95f8bd748b31f15b33c45ee995` |
@@ -111,7 +111,7 @@ En 337 archivos `.lib` de PIC14 se normalizaron 652 rutas de cabeceras de GPUTIL
 
 La validación de ELF, 16 KiB, NEEDED y paridad de ABI se realiza con `tools/ndk/check_elf.py` sin necesidad de dispositivo. Opcionalmente, con `qemu-user` y una raíz Bionic oficial de Android (`system/bin/linker`, `system/lib`, `system/bin/linker64`, `system/lib64`), pueden ejecutarse pruebas de humo de `sdcc`, `gpasm`, `picsim` y `ucsim_51` bajo `ANDROID_ABIS` equivalentes; `riscv64` requiere una raíz Android RISC-V compatible y `qemu-riscv64`.
 
-## 5. Comprobaciones de la versión 1.4.28
+## 5. Comprobaciones de la versión 1.4.29
 
 Cada ABI tiene los mismos 61 ejecutables que las dos distribuciones ARM de la versión 1.4.27. Las 22 entradas `ucsim_*` incluyen los nombres `ucsim_51` y `ucsim_i8051` para el mismo motor. También se mantiene el alias `s51`. Los simuladores enlazan con `libpanelw.so.6` y `libncursesw.so.6`. La lista completa está en [el inventario](NOMBRES_BINARIOS_VS_ANTIGUOS.md).
 
@@ -123,7 +123,7 @@ El nombre `libsdld.so` debe seleccionar el objetivo 8051. El parche de `sdld_ini
 
 ```bash
 python3 tools/ndk/check_elf.py app/src/main/jniLibs
-# Usar una instalación de SDCC 4.5.0 para Linux compilada con el mismo parche.
+# Usar una instalación de SDCC 4.6.0 para Linux compilada con el mismo parche.
 bash tools/ndk/test_sdld.sh /ruta/al/prefijo/de/sdcc
 ```
 
@@ -134,7 +134,7 @@ repo="$PWD"
 host="$(mktemp -d)"
 mkdir "$host/build"
 cd "$host/build"
-"${CPIC_SRC_CACHE:-/tmp/cpic-src}/sdcc-4.5.0/configure" --prefix="$host/usr" --without-isl --disable-device-lib --disable-ucsim
+"${CPIC_SRC_CACHE:-/tmp/cpic-src}/sdcc-4.6.0/configure" --prefix="$host/usr" --without-isl --disable-device-lib --disable-ucsim
 make -j"$(nproc)"
 make install
 cd "$repo"
@@ -143,7 +143,7 @@ bash tools/ndk/test_sdld.sh "$host/usr"
 
 ### Pruebas realizadas en Linux
 
-Se comparó el inventario de ejecutables con el de ARM de la versión 1.4.27. Las cinco ABI conservaron los 61 nombres y superaron la inspección de sus 340 archivos ELF. Los puentes JNI se compilaron con CMake para cada ABI. El parche se probó también con SDCC 4.5.0 y GPUTILS 1.5.2 de Linux, con los ejecutables renombrados como en Android. Se generaron archivos Intel HEX para un 8051, un PIC16F628A y un PIC18F4550 usando las bibliotecas de la aplicación. Estas pruebas de compilación cruzada deben complementarse con pruebas en dispositivos Android.
+Se comparó el inventario de ejecutables con el de ARM de la versión 1.4.27. Las cinco ABI conservaron los 61 nombres y superaron la inspección de sus 340 archivos ELF. Los puentes JNI se compilaron con CMake para cada ABI. El parche se probó también con SDCC 4.6.0 y GPUTILS 1.5.2 de Linux, con los ejecutables renombrados como en Android. Se generaron archivos Intel HEX para un 8051, un PIC16F628A, un PIC18F4550, `ez80`, `f8`, `f8l`, `r2k`, `r4k`, `r5k` y `r6k` usando las bibliotecas de la aplicación. Estas pruebas de compilación cruzada deben complementarse con pruebas en dispositivos Android.
 
 Para repetir las pruebas PIC, agrega GPUTILS al `PATH` y copia o enlaza los directorios `lib` y `non-free/lib` de los recursos en `$host/usr/share/sdcc`. Ejecuta desde la raíz del repositorio.
 

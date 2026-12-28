@@ -476,7 +476,7 @@ public class EditorAndUiLogicTest {
 
         // Familias compatibles en local Linux sdcc 4.2
         String[] families = {
-                "MCS-51 (8051)", "DS390 (Dallas)", "Z80 Family", "Rabbit (R2K/R3K)",
+                "MCS-51 (8051)", "DS390 (Dallas)", "Z80 Family", "Rabbit (R2K-R6K)",
                 "SM83 (Game Boy)", "TLCS-90 (Toshiba)", "STM8 (ST)", "HC08/S08 (NXP)", "PDK (Padauk)"
         };
 

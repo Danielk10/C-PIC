@@ -13,7 +13,7 @@ public class PortConfig {
     /** Flag -m<arch> principal para SDCC (ej: "pic14", "mcs51", "z80") */
     public final String sdccArch;
 
-    /** Sub-arquitecturas dentro de la misma familia (ej: z80 tiene z80, z180, z80n, ez80_z80, r800) */
+    /** Sub-arquitecturas dentro de la misma familia (ej: z80 tiene z80, z180, z80n, ez80, r800) */
     public final String[] subArchitectures;
 
     /** Labels visibles para las sub-arquitecturas (misma longitud que subArchitectures) */

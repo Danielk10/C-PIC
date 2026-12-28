@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Orquestador reproducible de la suite nativa de C-PIC (SDCC 4.5.0, gputils
+# Orquestador reproducible de la suite nativa de C-PIC (SDCC 4.6.0, gputils
 # 1.5.2, PICsim, ucsim, librerías de soporte) con NDK r30 y alineación 16 KiB.
 # Por defecto compila las 4 ABI de Google Play; --with-riscv64 añade RISC-V
 # experimental (API 36) igual que -PincludeRiscv=true en Gradle.

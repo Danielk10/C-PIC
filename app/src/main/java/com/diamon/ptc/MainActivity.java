@@ -2711,7 +2711,11 @@ public class MainActivity extends AppCompatActivity {
             if (!extracted) {
                 postToUi(() -> binding.loadingOverlay.setVisibility(View.VISIBLE));
                 log(getString(R.string.log_preparing_resources));
-                boolean success = AssetExtractor.extractAssets(this, "data/data/com.diamon.ptc/files/usr", new File(getFilesDir(), "usr"));
+                AssetExtractor.clearStaleSdccShare(getFilesDir());
+                boolean success = AssetExtractor.extractAssets(this, "data/data/com.diamon.ptc/files/usr", new File(getFilesDir(), "usr"), true);
+                if (success) {
+                    AssetExtractor.markAssetsExtracted(this);
+                }
                 log(getString(success ? R.string.log_resources_extracted : R.string.log_resources_extract_error));
             }
             if (sdcc != null) {

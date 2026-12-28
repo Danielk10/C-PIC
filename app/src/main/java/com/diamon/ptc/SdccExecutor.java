@@ -464,8 +464,8 @@ public class SdccExecutor {
             File libexecBase = new File(usrDir, "libexec/sdcc/" + targetTriple + "/12.1.0");
             if (!libexecBase.exists()) libexecBase.mkdirs();
 
-            File libexec450 = new File(usrDir, "libexec/sdcc/" + targetTriple + "/4.5.0");
-            if (!libexec450.exists()) libexec450.mkdirs();
+            File libexec460 = new File(usrDir, "libexec/sdcc/" + targetTriple + "/4.6.0");
+            if (!libexec460.exists()) libexec460.mkdirs();
 
             File libexecArch = new File(usrDir, "libexec/sdcc/" + targetTriple);
             if (!libexecArch.exists()) libexecArch.mkdirs();
@@ -490,7 +490,7 @@ public class SdccExecutor {
                             createSymlink(new File(binDir, baseName), file.getAbsolutePath());
                             createSymlink(new File(binDir, "sdcc-" + baseName), file.getAbsolutePath());
                             createSymlink(new File(libexecBase, baseName), file.getAbsolutePath());
-                            createSymlink(new File(libexec450, baseName), file.getAbsolutePath());
+                            createSymlink(new File(libexec460, baseName), file.getAbsolutePath());
                             createSymlink(new File(libexecArch, baseName), file.getAbsolutePath());
                             createSymlink(new File(libexecGeneric, baseName), file.getAbsolutePath());
 
@@ -499,7 +499,7 @@ public class SdccExecutor {
                                 String asName = "as" + baseName.substring(4);
                                 createSymlink(new File(binDir, asName), file.getAbsolutePath());
                                 createSymlink(new File(libexecBase, asName), file.getAbsolutePath());
-                                createSymlink(new File(libexec450, asName), file.getAbsolutePath());
+                                createSymlink(new File(libexec460, asName), file.getAbsolutePath());
                                 createSymlink(new File(libexecArch, asName), file.getAbsolutePath());
                                 createSymlink(new File(libexecGeneric, asName), file.getAbsolutePath());
                             }
@@ -516,7 +516,7 @@ public class SdccExecutor {
             String libgplink = new File(nativeLibDir, "libgplink.so").getAbsolutePath();
 
             createSymlink(new File(libexecBase, "cc1"), libcc1);
-            createSymlink(new File(libexec450, "cc1"), libcc1);
+            createSymlink(new File(libexec460, "cc1"), libcc1);
             createSymlink(new File(libexecArch, "cc1"), libcc1);
             createSymlink(new File(libexecGeneric, "cc1"), libcc1);
             createSymlink(new File(binDir, "cc1"), libcc1);
@@ -524,7 +524,7 @@ public class SdccExecutor {
             createSymlink(new File(binDir, "sdcpp"), libsdcpp);
             createSymlink(new File(binDir, "sdcc-sdcpp"), libsdcpp);
             createSymlink(new File(libexecBase, "sdld"), libsdld);
-            createSymlink(new File(libexec450, "sdld"), libsdld);
+            createSymlink(new File(libexec460, "sdld"), libsdld);
             createSymlink(new File(libexecArch, "sdld"), libsdld);
             createSymlink(new File(libexecGeneric, "sdld"), libsdld);
             createSymlink(new File(binDir, "sdld"), libsdld);

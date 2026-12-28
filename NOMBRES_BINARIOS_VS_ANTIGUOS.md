@@ -23,7 +23,7 @@ A continuación se detalla la correspondencia entre los nombres originales de la
 
 | Binario Original | Nombre en `jniLibs/<abi>` | Ruta Reconstruida en App (`usr/bin/` o `usr/libexec/`) | Propósito / Suite |
 |---|---|---|---|
-| `cc1` | `libcc1.so` | `usr/libexec/sdcc/<triple>/12.1.0/cc1`, `usr/libexec/sdcc/<triple>/4.5.0/cc1`, `usr/bin/cc1` | Compilador C interno SDCC |
+| `cc1` | `libcc1.so` | `usr/libexec/sdcc/<triple>/12.1.0/cc1`, `usr/libexec/sdcc/<triple>/4.6.0/cc1`, `usr/bin/cc1` | Compilador C interno SDCC |
 | `gpasm` | `libgpasm.so` | `usr/bin/gpasm` | Ensamblador PIC GNU |
 | `gpdasm` | `libgpdasm.so` | `usr/bin/gpdasm` | Desensamblador PIC GNU |
 | `gplib` | `libgplib.so` | `usr/bin/gplib` | Gestor de librerías GNU PIC |
@@ -109,16 +109,16 @@ Todas se compilan desde código fuente (salvo el runtime C++ suministrado por el
 
 1. **Binarios y Librerías (`.so`):** Ubicados exclusivamente en `app/src/main/jniLibs/<abi>/`, cumpliendo con Google Play.
 2. **Archivos de Assets:** Contienen únicamente los recursos esenciales independientes de la ABI: cabeceras de GPUTILS, archivos `.lkr`, cabeceras C de SDCC y las librerías de dispositivo `.lib`/`.o` (para los microcontroladores destino). Una sola copia se comparte entre las cinco ABI.
-3. **Compilación cruzada:** `tools/ndk/build_sdcc.sh` usa `--disable-device-lib` porque esas librerías de destino ya están precompiladas y verificadas en `app/src/main/assets/data/data/com.diamon.ptc/files/usr/share/sdcc/{lib,non-free/lib}` (SDCC 4.5.0).
+3. **Compilación cruzada:** `tools/ndk/build_sdcc.sh` usa `--disable-device-lib` porque esas librerías de destino ya están precompiladas y verificadas en `app/src/main/assets/data/data/com.diamon.ptc/files/usr/share/sdcc/{lib,non-free/lib}` (SDCC 4.6.0).
 4. **Limpieza de Assets:** Se excluyeron manuales (`doc/`, `man/`), código fuente de compilación (`src/`) y artefactos de build para optimizar el peso del APK y la velocidad de inicio.
 
 ---
 
 ## 4. Parche obligatorio de ASlink (`libsdld*.so`)
 
-En el código fuente original de SDCC 4.5.0, `sdld_init()` (`sdas/linksrc/sdld.c`) compara el nombre del ejecutable con `strncmp(progname, "sdld", 4)`, pero en Android el binario se llama `libsdld.so` (y `libsdld6808.so`, etc.). Sin el ajuste, `sdld` no inicializa la arquitectura objetivo y el enlace MCS-51 falla (`Undefined Global 'l_IRAM'`, `?ASlink-Error-<cannot open> : "0x0100.rel"`).
+En el código fuente original de SDCC 4.6.0, `sdld_init()` (`sdas/linksrc/sdld.c`) compara el nombre del ejecutable con `strncmp(progname, "sdld", 4)`, pero en Android el binario se llama `libsdld.so` (y `libsdld6808.so`, etc.). Sin el ajuste, `sdld` no inicializa la arquitectura objetivo y el enlace MCS-51 falla (`Undefined Global 'l_IRAM'`, `?ASlink-Error-<cannot open> : "0x0100.rel"`).
 
-El parche reproducible es [`tools/ndk/patches/sdcc-4.5.0-sdld-android.patch`](tools/ndk/patches/sdcc-4.5.0-sdld-android.patch), aplicado automáticamente por `tools/ndk/build_sdcc.sh` a la fuente antes de compilar todas las ABI:
+El parche reproducible es [`tools/ndk/patches/sdcc-4.6.0-sdld-android.patch`](tools/ndk/patches/sdcc-4.6.0-sdld-android.patch), aplicado automáticamente por `tools/ndk/build_sdcc.sh` a la fuente antes de compilar todas las ABI:
 
 - Busca `"sdld"` con `strstr(progname, "sdld")` en lugar de exigir el prefijo al inicio.
 - Analiza únicamente el sufijo posterior a `"sdld"` para detectar sub-arquitecturas (`6808`, `f8`, `gb`, `pdk`, `stm8`, `z80`).

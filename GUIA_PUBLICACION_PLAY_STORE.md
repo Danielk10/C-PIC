@@ -31,7 +31,7 @@ En `/tmp/c-pic-compiler/distributions/`, el script verifica y separa `play-4abi.
 
 ## Validar antes de enviar a producción
 
-Conserva únicamente [la nota de la versión vigente](RELEASE_NOTES_v1.4.28.md). El script toma las viñetas en español e inglés de la sección Google Play y comprueba el código de versión del AAB. Para GitHub usa la sección GitHub Releases del mismo archivo.
+Conserva únicamente [la nota de la versión vigente](RELEASE_NOTES_v1.4.29.md). El script toma las viñetas en español e inglés de la sección Google Play y comprueba el código de versión del AAB. Para GitHub usa la sección GitHub Releases del mismo archivo.
 
 Comprueba la versión en producción y la firma. Usa el validador con la cuenta de servicio local.
 

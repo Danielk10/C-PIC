@@ -1,0 +1,32 @@
+--- a/support/sdbinutils/bfd/compress.c
++++ b/support/sdbinutils/bfd/compress.c
+@@ -542,10 +542,29 @@
+     {
+       uLongf dst_len = uncompressed_size;
+       uLong src_len = compressed_size;
++#if defined(__ANDROID__) && __ANDROID_API__ < 28
++      z_stream strm;
++      int rc;
++      memset (&strm, 0, sizeof (strm));
++      strm.avail_in = (uInt) src_len;
++      strm.next_in = (Bytef *) compressed_buffer;
++      strm.avail_out = (uInt) dst_len;
++      strm.next_out = (Bytef *) uncompressed_buffer;
++      rc = inflateInit (&strm);
++      if (rc != Z_OK)
++	return false;
++      rc = inflate (&strm, Z_FINISH);
++      dst_len = strm.total_out;
++      src_len = strm.total_in;
++      inflateEnd (&strm);
++      if (rc != Z_STREAM_END)
++	return false;
++#else
+       int rc = uncompress2 ((Bytef *) uncompressed_buffer, &dst_len,
+ 			    (Bytef *) compressed_buffer, &src_len);
+       if (rc != Z_OK)
+ 	return false;
++#endif
+       uncompressed_buffer += dst_len;
+       uncompressed_size -= dst_len;
+       compressed_buffer += src_len;

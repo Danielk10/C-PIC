@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prueba de regresión con una instalación local de SDCC 4.5.0 ya parcheada.
+# Prueba de regresión con una instalación local de SDCC 4.6.0 ya parcheada.
 set -euo pipefail
 prefix="${1:?Uso: test_sdld.sh <prefijo de instalación SDCC para el host>}"
 prefix="$(cd "$prefix" && pwd)"

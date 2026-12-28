@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * Tests unitarios para PortRegistry y PortConfig.
- * Valida la cobertura de las 12 familias y las 24 arquitecturas de SDCC 4.5.0.
+ * Valida la cobertura de las 12 familias y las 28 arquitecturas de SDCC 4.6.0.
  */
 public class PortRegistryTest {
 
@@ -23,7 +23,7 @@ public class PortRegistryTest {
         assertEquals("MCS-51 (8051)", familyNames[1]);
         assertEquals("DS390 (Dallas)", familyNames[2]);
         assertEquals("Z80 Family", familyNames[3]);
-        assertEquals("Rabbit (R2K/R3K)", familyNames[4]);
+        assertEquals("Rabbit (R2K-R6K)", familyNames[4]);
         assertEquals("SM83 (Game Boy)", familyNames[5]);
         assertEquals("TLCS-90 (Toshiba)", familyNames[6]);
         assertEquals("STM8 (ST)", familyNames[7]);
@@ -62,20 +62,20 @@ public class PortRegistryTest {
     }
 
     @Test
-    public void testAllTwentyFourArchitecturesCovered() {
+    public void testAllTwentyEightArchitecturesCovered() {
         String[] allExpectedArchs = {
                 "pic14", "pic16",
                 "mcs51",
                 "ds390", "ds400",
-                "z80", "z180", "z80n", "ez80_z80", "r800",
-                "r2k", "r2ka", "r3ka",
+                "z80", "z180", "z80n", "ez80", "r800",
+                "r2k", "r2ka", "r3ka", "r4k", "r5k", "r6k",
                 "sm83",
                 "tlcs90",
                 "stm8",
                 "hc08", "s08",
                 "pdk13", "pdk14", "pdk15",
                 "mos6502", "mos65c02",
-                "f8"
+                "f8", "f8l"
         };
 
         for (String arch : allExpectedArchs) {
@@ -105,16 +105,25 @@ public class PortRegistryTest {
         assertEquals("z80", z80Port.resolveArch(0));
         assertEquals("z180", z80Port.resolveArch(1));
         assertEquals("z80n", z80Port.resolveArch(2));
-        assertEquals("ez80_z80", z80Port.resolveArch(3));
+        assertEquals("ez80", z80Port.resolveArch(3));
         assertEquals("r800", z80Port.resolveArch(4));
         assertEquals("z80", z80Port.resolveArch(99)); // Fallback a default
 
         // Test Rabbit
-        PortConfig rabbitPort = PortRegistry.getPort(PortRegistry.findIndexByFamily("Rabbit (R2K/R3K)"));
+        PortConfig rabbitPort = PortRegistry.getPort(PortRegistry.findIndexByFamily("Rabbit (R2K-R6K)"));
         assertTrue(rabbitPort.hasSubArchitectures());
         assertEquals("r2k", rabbitPort.resolveArch(0));
         assertEquals("r2ka", rabbitPort.resolveArch(1));
         assertEquals("r3ka", rabbitPort.resolveArch(2));
+        assertEquals("r4k", rabbitPort.resolveArch(3));
+        assertEquals("r5k", rabbitPort.resolveArch(4));
+        assertEquals("r6k", rabbitPort.resolveArch(5));
+
+        // Test F8
+        PortConfig f8Port = PortRegistry.getPort(PortRegistry.findIndexByFamily("F8 (Fairchild)"));
+        assertTrue(f8Port.hasSubArchitectures());
+        assertEquals("f8", f8Port.resolveArch(0));
+        assertEquals("f8l", f8Port.resolveArch(1));
 
         // Test Padauk
         PortConfig pdkPort = PortRegistry.getPort(PortRegistry.findIndexByFamily("PDK (Padauk)"));
@@ -203,7 +212,7 @@ public class PortRegistryTest {
         PortConfig z80 = PortRegistry.getPort(PortRegistry.findIndexByFamily("Z80 Family"));
         assertEquals("ucsim_z80", z80.simulatorBinary);
 
-        PortConfig rabbit = PortRegistry.getPort(PortRegistry.findIndexByFamily("Rabbit (R2K/R3K)"));
+        PortConfig rabbit = PortRegistry.getPort(PortRegistry.findIndexByFamily("Rabbit (R2K-R6K)"));
         assertEquals("ucsim_rxk", rabbit.simulatorBinary);
 
         PortConfig sm83 = PortRegistry.getPort(PortRegistry.findIndexByFamily("SM83 (Game Boy)"));
