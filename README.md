@@ -2,12 +2,12 @@
 
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-Android-green.svg)
-![Version](https://img.shields.io/badge/version-1.4.27-blue.svg)
+![Version](https://img.shields.io/badge/version-1.4.28-blue.svg)
 ![API Level](https://img.shields.io/badge/API-24%20to%2037-brightgreen.svg)
 ![Android](https://img.shields.io/badge/Android-17%20(API%2037)-blue.svg)
-![Architecture](https://img.shields.io/badge/arch-ARM64%20%2B%20ARMv7-orange.svg)
-![Gradle](https://img.shields.io/badge/Gradle-9.6.0-02303A.svg)
-![AGP](https://img.shields.io/badge/AGP-9.4.1-34A853.svg)
+![Architecture](https://img.shields.io/badge/arch-ARM64%2C%20ARMv7%2C%20x86%2C%20x86__64%20%2B%20RISC--V%2064-orange.svg)
+![Gradle](https://img.shields.io/badge/Gradle-9.9.1-02303A.svg)
+![AGP](https://img.shields.io/badge/AGP-9.5.1-34A853.svg)
 ![NDK](https://img.shields.io/badge/NDK-30.0.14904198-informational.svg)
 ![SDCC](https://img.shields.io/badge/SDCC-4.5.0-red.svg)
 ![GPUTILS](https://img.shields.io/badge/GPUTILS-1.5.2-purple.svg)
@@ -51,10 +51,10 @@ Impulsada por **SDCC 4.5.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU P
   - Resaltado de sintaxis en tiempo real para C y ASM.
   - Carga automática de plantillas funcionales validadas para cada arquitectura al cambiar de familia.
   - Soporte de múltiples pestañas y proyectos independientes.
-- ✅ **Alineación ELF a 16 KB (`max-page-size=16384`)**:
-  - Los 73 binarios/librerías de `arm64-v8a` y los 61 ejecutables de `armeabi-v7a` están alineados a 16 KB; las 11 librerías de 32 bits conservan páginas de 4 KB (el tamaño de página nativo de ARMv7). Así se mantiene compatibilidad con **Android 15, Android 16 y Android 17**.
-- ✅ **Cumplimiento Estricto de Google Play**:
-  - Ejecutables y librerías empaquetados bajo el estándar `lib<nombre>.so` en `jniLibs/arm64-v8a/` y `jniLibs/armeabi-v7a/`, y reconstruidos transparentemente en tiempo de ejecución.
+- ✅ **Compilación Nativa Android NDK r30 y Alineación ELF a 16 KB (`max-page-size=16384`)**:
+  - La suite completa (61 herramientas + 7 librerías compartidas = 68 archivos por ABI) se compila desde código fuente con el Android NDK r30 para `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64` (API 24) y `riscv64` experimental (API 36). Todos los segmentos `LOAD` están alineados estrictamente a 16 KiB y carecen de `RPATH`/`RUNPATH`.
+- ✅ **Distribuciones**:
+  - Ejecutables y librerías empaquetados bajo el estándar `lib<nombre>.so` en `jniLibs/<abi>/` y reconstruidos transparentemente en tiempo de ejecución. La distribución de Google Play usa las 4 ABI universales (`-PincludeRiscv=false` desactiva RISC-V, ver [GUIA_ARQUITECTURAS_NDK.md](GUIA_ARQUITECTURAS_NDK.md)); la distribución de GitHub incluye las 5 ABI por defecto (`-PincludeRiscv=true`).
 - ✅ **Agente Remoto por SSH + ACP**:
   - Controla un agente (Claude Code, Codex, Gemini, Antigravity, OpenCode o uno propio) que corre en tu PC o VPS.
   - Espejo local sincronizado en vivo por SFTP, con resolución de conflictos y watcher `inotifywait`.
@@ -62,19 +62,19 @@ Impulsada por **SDCC 4.5.0** (Small Device C Compiler), **GPUTILS 1.5.2** (GNU P
   - Credenciales en Android Keystore, huellas SSH con TOFU y Foreground Service con notificación visible.
 - ✅ **Internacionalización**: Interfaz localizada en español e inglés. Los mensajes dinámicos del agente remoto se migrarán a recursos en la fase F6 (ver hoja de ruta).
 
-### Novedades de la versión 1.4.27 (Build 47)
+### Novedades de la versión 1.4.28 (Build 48)
 
-- **Windows nativo (Win32-OpenSSH)**: la app detecta el banner de Windows y abre una sesión SSH nueva por cada comando exec/shell. Esto evita la reutilización de `SSH_ORIGINAL_COMMAND` y recupera la sincronización en tiempo real de `find`/`sha256sum`, el canal ACP y el watcher. Linux, macOS y Termux mantienen la sesión única.
-- **Diagnóstico accionable**: detección de SFTP interceptado (`Received message is too long`), salida ACP que no es JSON-RPC y shell Windows sin comandos POSIX. La app muestra un aviso con el botón **Ver guía**, que abre la sección **Windows nativo** de la guía ACP/SSH integrada.
-- **Guía ACP/SSH**: nueva sección Windows con lo que debe hacer el usuario una sola vez (Git Bash como `DefaultShell` y `sftp-server` de Git, o adaptador si `ForceCommand` es obligatorio), cómo conectarse por Wi-Fi o USB, clave pública y sincronización por sondeo cada 2 s.
-- **Pruebas**: nueva suite `RemoteHostDiagnosticsTest` para la detección de banner, SFTP interceptado, shell Windows y salida ACP no JSON.
+- El compilador, los enlazadores y los simuladores funcionan con una misma distribución de herramientas para ARM y x86 de 32 y 64 bits. La variante de GitHub añade RISC-V experimental.
+- Se conservan los 61 ejecutables por arquitectura, incluidos PICsim, las 22 entradas de uCsim y el alias `s51`. El [inventario](NOMBRES_BINARIOS_VS_ANTIGUOS.md) detalla las bibliotecas y los nombres que usa la terminal.
+- El parche de ASlink se aplica al código fuente para las cinco arquitecturas. Una prueba de regresión comprueba los siete nombres `libsdld*.so` y enlaza un programa 8051 con 256 bytes de RAM interna.
+
+[Notas de GitHub y Google Play en español e inglés](RELEASE_NOTES_v1.4.28.md)
 
 ---
 
 ## 🔗 Agente Remoto (SSH + ACP)
 
-La app puede controlar un agente de programación que se ejecuta en un PC, VPS
-o Termux (Android) sin abrir puertos entrantes:
+La app puede controlar un agente de programación que se ejecuta en un PC o VPS mediante una conexión SSH saliente desde el teléfono.
 
 - **SSH** con contraseña o clave privada (importada y cifrada con Android
   Keystore). La primera conexión muestra la huella SHA-256 para aprobarla.
@@ -119,19 +119,20 @@ La arquitectura completa, las fases y los criterios de aceptación están en
 
 | Componente | Versión / Valor |
 |---|---|
-| **Versión Actual** | `1.4.27` (Código de versión `47`) |
+| **Versión Actual** | `1.4.28` (Código de versión `48`) |
 | **Android Compile SDK** | `android-37` (Android 17) |
 | **Android Target SDK** | `37` (Android 17) |
 | **Android Min SDK** | `24` (Android 7.0 Nougat) |
 | **Android Build Tools** | `37.0.0` |
-| **Gradle** | `9.6.0` |
-| **Android Gradle Plugin (AGP)** | `9.4.1` |
-| **Android NDK** | `30.0.14904198` (`rc1`) |
+| **Gradle** | `9.9.1` |
+| **Android Gradle Plugin (AGP)** | `9.5.1` |
+| **Android NDK** | `30.0.14904198` (`30.0.14904198-beta1`) |
 | **CMake** | `4.1.2` |
 | **SDCC (Small Device C Compiler)** | `4.5.0` (24 puertos activos) |
 | **GPUTILS (GNU PIC Utilities)** | `1.5.2` |
-| **Arquitectura de Ejecución** | ARM64 (`arm64-v8a`) y ARM 32 bits (`armeabi-v7a`) |
-| **Alineación ELF** | 16 KB (`max-page-size=16384`) |
+| **Arquitecturas de Ejecución** | `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` (API 24) y `riscv64` experimental (API 36) |
+| **Alineación ELF** | 16 KB (`max-page-size=16384`) en todas las ABI y archivos |
+| **Librerías compartidas por ABI** | 7 (`libc++_shared`, `libfl`, `libgc`, `libiconv`, `libncursesw`, `libpanelw`, `libreadline`) |
 
 ---
 
@@ -155,20 +156,24 @@ bash setup-sdk.sh
 Los artefactos se generan en el directorio temporal `/tmp/c-pic-compiler`:
 
 ```bash
-# Compilar APK de depuración (Debug)
-./gradlew assembleDebug
-
-# Compilar APK firmado de producción (Release)
-./gradlew assembleRelease
-
-# Compilar Android App Bundle (.aab) firmado para Google Play Store
-./gradlew bundleRelease
+# Generar, separar y verificar las dos distribuciones firmadas
+bash tools/build_distributions.sh
 ```
 
-**Rutas de salida:**
-- **APK Debug:** `/tmp/c-pic-compiler/outputs/apk/debug/app-debug.apk`
-- **APK Release:** `/tmp/c-pic-compiler/outputs/apk/release/app-release.apk`
-- **AAB Release:** `/tmp/c-pic-compiler/outputs/bundle/release/app-release.aab`
+Para recompilar la suite nativa completa desde código fuente (SDCC 4.5.0, GPUTILS 1.5.2, PICsim, ucsim y librerías de soporte) con NDK r30:
+
+```bash
+bash build_all_engines_android.sh               # 4 ABI de Google Play
+bash build_all_engines_android.sh --with-riscv64 # 5 ABI (incluye riscv64 experimental)
+```
+
+Las recetas detalladas —parches de código fuente, sumas SHA-256, variables por ABI y almacenamiento en `/tmp`— están en [GUIA_ARQUITECTURAS_NDK.md](GUIA_ARQUITECTURAS_NDK.md).
+
+**Paquetes verificados por el script**
+
+- GitHub con cinco ABI en `/tmp/c-pic-compiler/distributions/github-5abi.apk` y `github-5abi.aab`.
+- Google Play con cuatro ABI en `/tmp/c-pic-compiler/distributions/play-4abi.aab`.
+- Sumas de control de los tres archivos en `SHA256SUMS`.
 
 ---
 
@@ -198,34 +203,38 @@ C-PIC/
 │       │   │   ├── BillingManager.java            # Gestión de compras in-app y facturación
 │       │   │   ├── views/LogScrollView.java       # ScrollView con soporte de auto-desplazamiento inteligente
 │       │   │   └── policy/PolicyActivity.java     # Pantalla de política de privacidad
-│       │   ├── jniLibs/arm64-v8a/                 # 73 binarios nativos ARM64 (lib*.so)
-│       │   ├── jniLibs/armeabi-v7a/               # 72 binarios nativos ARMv7 (lib*.so)
+│       │   ├── jniLibs/arm64-v8a/                 # 68 binarios nativos ARM64 (lib*.so)
+│       │   ├── jniLibs/armeabi-v7a/               # 68 binarios nativos ARMv7 (lib*.so)
+│       │   ├── jniLibs/x86/                       # 68 binarios nativos x86 (lib*.so)
+│       │   ├── jniLibs/x86_64/                    # 68 binarios nativos x86_64 (lib*.so)
+│       │   ├── jniLibs/riscv64/                   # 68 binarios nativos RISC-V 64 experimentales (API 36)
 │       │   └── res/                               # Layouts, recursos gráficos y cadenas localizadas
 │       │       ├── layout/activity_main.xml       # Layout principal con spinners de arquitectura y terminal
-│       │       ├── values/strings.xml             # Cadenas en Español
-│       │       └── values-en/strings.xml          # Cadenas en Inglés
-│       └── test/java/com/diamon/ptc/              # Suite de 20 pruebas unitarias automatizadas
+│       │       ├── values/strings.xml             # Cadenas base en inglés
+│       │       └── values-es/strings.xml          # Cadenas en español
+│       └── test/java/com/diamon/ptc/              # Pruebas unitarias y de integración
 │           ├── PortRegistryTest.java              # Validación de familias y arquitecturas
 │           ├── ProjectSourceProcessingTest.java   # Procesamiento de fuentes, headers y exportación
 │           ├── IntelHexParserTest.java            # Validación de análisis de registros HEX
 │           └── LocalSdccMultiPortCompilationTest.java # Compilación real multi-puerto
-├── patch_sdld_android.py                          # Parche ASlink (init_target) para libsdld*.so de 32 bits
-├── fake_root_32_bit/                              # Staging de binarios ARMv7 (referencia, no se empaqueta)
-├── fake_root_64_bit/                              # Staging de binarios ARM64 (referencia, no se empaqueta)
-├── libs_32/                                       # Librerías compartidas ARMv7 de origen
-├── libs_64/                                       # Librerías compartidas ARM64 de origen
+├── tools/ndk/                                     # Recetas reproducibles NDK r30 (5 ABI, 16 KiB)
+│   ├── abi.sh                                     # Variables de compilador/triple por ABI
+│   ├── common.sh                                  # Descarga con SHA-256 y utilidades de staging
+│   ├── build_deps.sh                              # libiconv, bdwgc, ncurses, readline y libfl
+│   ├── build_gputils.sh                           # GPUTILS 1.5.2
+│   ├── build_sdcc.sh                              # SDCC 4.5.0, sdcpp/cc1, sdas/sdld, ucsim
+│   ├── build_picsim.sh                            # PICsim (commit fijado)
+│   ├── package_jni.sh                             # Empaquetado lib<herramienta>.so y librerías
+│   ├── check_elf.py                               # Validación ELF, 16 KiB, NEEDED y paridad ABI
+│   └── patches/                                   # Parches reproducibles (ASlink y bdwgc)
+├── build_all_engines_android.sh                   # Orquestador de la suite nativa completa
 ├── setup-sdk.sh                                   # Script instalador del SDK 37 y NDK 30
-├── build_picsim_custom.sh                         # Compila PICsim con NDK (ANDROID_ABI=arm64-v8a|armeabi-v7a)
-├── build_sdcc_custom.sh                           # Compila SDCC y lo instala en el staging $HOME/fake_root
-├── build_gputils_custom.sh                        # Compila GPUTILS y lo instala en el staging $HOME/fake_root
-├── build_picsim_termux.sh                         # Compila PICsim nativo en Termux
+├── GUIA_ARQUITECTURAS_NDK.md                      # Guía de compilación 4/5 ABI y validación
 ├── upload_play_store.py                           # Script de subida automática a Google Play
 ├── docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md           # Hoja de ruta del agente remoto ACP/SSH
-├── RELEASE_NOTES_v1.4.14.md                       # Notas del lanzamiento v1.4.14 (Vigente)
+├── AGENTS.md                                     # Instrucciones para los agentes
+├── RELEASE_NOTES_v1.4.28.md                       # Notas del lanzamiento v1.4.28
 ├── NOMBRES_BINARIOS_VS_ANTIGUOS.md                # Correspondencia de binarios lib*.so vs originales
-├── REPORTE_LIMPIEZA_ASSETS.md                     # Auditoría de limpieza y ahorro en assets
-├── REPORTE_ANALISIS_DEPENDENCIAS.md               # Análisis de dependencias DT_NEEDED y 16KB
-├── REPORTE_DEPENDENCIAS_ORIGINALES.md             # Inventario de dependencias nativas upstream
 └── README.md                                      # Este documento
 ```
 
@@ -233,15 +242,12 @@ C-PIC/
 
 ## 📚 Documentación Técnica Adicional
 
-1. **[RELEASE_NOTES_v1.4.14.md](RELEASE_NOTES_v1.4.14.md)**: Notas completas del lanzamiento actual v1.4.14 (Build 34).
+1. **[RELEASE_NOTES_v1.4.28.md](RELEASE_NOTES_v1.4.28.md)**: Notas completas del lanzamiento 1.4.28 (Build 48).
 2. **[GEMINI.md](GEMINI.md)**: Arquitectura del proyecto, variables de entorno y firma.
 3. **[GUIA_PUBLICACION_PLAY_STORE.md](GUIA_PUBLICACION_PLAY_STORE.md)**: Procedimiento para el despliegue a Google Play Console.
-4. **[NOMBRES_BINARIOS_VS_ANTIGUOS.md](NOMBRES_BINARIOS_VS_ANTIGUOS.md)**: Mapeo de los 61 ejecutables y 12/11 librerías nativas (ARM64/ARMv7), el parche de ASlink y el estado de las rutas de staging.
-5. **[REPORTE_LIMPIEZA_ASSETS.md](REPORTE_LIMPIEZA_ASSETS.md)**: Detalle del ahorro de espacio de más de 150 MB al depurar fuentes y binarios redundantes.
-6. **[REPORTE_ANALISIS_DEPENDENCIAS.md](REPORTE_ANALISIS_DEPENDENCIAS.md)**: Análisis de dependencias `DT_NEEDED` y alineación estricta de páginas a 16 KB.
-7. **[build_picsim_custom.sh](build_picsim_custom.sh)**: Compila e integra PICsim (emulador PIC) para arm64-v8a o armeabi-v7a con el NDK (`ANDROID_ABI=...`).
-8. **[build_picsim_termux.sh](build_picsim_termux.sh)**: Compila PICsim de forma nativa en Termux (clang) y lo integra en `jniLibs`.
-9. **[docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md](docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md)**: hoja de ruta del agente remoto ACP/SSH, sincronización app-PC y cliente Git/GitHub independiente.
+4. **[GUIA_ARQUITECTURAS_NDK.md](GUIA_ARQUITECTURAS_NDK.md)**: Compilación reproducible con NDK r30 de las 4 ABI de Google Play y la 5.ª ABI experimental `riscv64` (API 36), validación ELF y parches de código fuente.
+5. **[NOMBRES_BINARIOS_VS_ANTIGUOS.md](NOMBRES_BINARIOS_VS_ANTIGUOS.md)**: Mapeo de los 61 ejecutables y 7 librerías compartidas por ABI, triples de `libexec` y parche de ASlink.
+6. **[docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md](docs/HOJA_DE_RUTA_AGENTE_REMOTO_ACP.md)**: hoja de ruta del agente remoto ACP/SSH, sincronización app-PC y cliente Git/GitHub independiente.
 
 ---
 

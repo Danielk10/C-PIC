@@ -1,0 +1,20 @@
+--- a/sdas/linksrc/sdld.c
++++ b/sdas/linksrc/sdld.c
+@@ -83,8 +83,8 @@
+   char *progname = program_name (path);
+-  if ((sdld = (strncmp(progname, "sdld", 4) == 0)) != 0)
++  if ((sdld = (strstr(progname, "sdld") != NULL)) != 0)
+     {
+       /* exception: sdld is 8051 linker */
+-      if (progname[4] == '\0')
+-        target = TARGET_ID_8051;
+-      else
++      char *sdldname = strstr(progname, "sdld") + 4;
++      target = TARGET_ID_8051;
++      if (*sdldname != '\0')
+         {
+@@ -92,3 +92,3 @@
+             {
+-              if (strstr(progname, tgt[i].str))
++              if (strstr(sdldname, tgt[i].str))
+                 {

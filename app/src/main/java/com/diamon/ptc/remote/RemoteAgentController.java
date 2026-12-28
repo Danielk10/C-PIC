@@ -928,7 +928,7 @@ public final class RemoteAgentController {
 
     /**
      * Avisa una sola vez por conexión si el host es Win32-OpenSSH y el mensaje
-     * corresponde a un síntoma de ForceCommand. Linux/macOS/Termux no se ven
+     * corresponde a un síntoma de ForceCommand. Linux/macOS no se ven
      * afectados porque {@link #windowsHost} solo se activa con ese banner.
      */
     private void maybeNotifyWindowsIssue(String message) {

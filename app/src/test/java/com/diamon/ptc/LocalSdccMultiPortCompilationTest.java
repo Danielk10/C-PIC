@@ -219,13 +219,13 @@ public class LocalSdccMultiPortCompilationTest {
             return;
         }
 
-        File pic14Lib = resolveProjectFile("fake_root/data/data/com.diamon.ptc/files/usr/share/sdcc/lib/pic14");
-        File pic14NonFree = resolveProjectFile("fake_root/data/data/com.diamon.ptc/files/usr/share/sdcc/non-free/lib/pic14");
-        File lkrDir = resolveProjectFile("fake_root/data/data/com.diamon.ptc/files/usr/share/gputils/lkr");
+        File pic14Lib = resolveProjectFile("app/src/main/assets/data/data/com.diamon.ptc/files/usr/share/sdcc/lib/pic14");
+        File pic14NonFree = resolveProjectFile("app/src/main/assets/data/data/com.diamon.ptc/files/usr/share/sdcc/non-free/lib/pic14");
+        File lkrDir = resolveProjectFile("app/src/main/assets/data/data/com.diamon.ptc/files/usr/share/gputils/lkr");
         File lkrFile = new File(lkrDir, "16f628a_g.lkr");
 
         if (!pic14Lib.exists() || !pic14NonFree.exists() || !lkrFile.exists()) {
-            System.out.println("Archivos de fake_root no disponibles; omitiendo verificación de bibliotecas PIC.");
+            System.out.println("Archivos de assets no disponibles; omitiendo verificación de bibliotecas PIC.");
             return;
         }
 

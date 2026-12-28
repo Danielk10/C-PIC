@@ -11,7 +11,7 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * Tests unitarios para la integración de PICsim.
- * La lista debe coincidir con el commit fijado en build_picsim_custom.sh.
+ * La lista debe coincidir con el commit fijado en tools/ndk/build_picsim.sh.
  */
 public class PicsimSupportTest {
 

@@ -4,7 +4,7 @@
 **Fecha:** 10 de diciembre de 2026
 **Estado:** fallo identificado y corregido en la app; el host Windows necesita
 una configuración única (Git Bash + sftp-server de Git o adaptador)
-**Ámbito:** host Windows con Win32-OpenSSH; Linux, macOS y Termux no se ven
+**Ámbito:** host Windows con Win32-OpenSSH; Linux y macOS no se ven
 afectados
 
 ---
@@ -76,7 +76,7 @@ La app detecta Win32-OpenSSH por el banner SSH
 (`SSH-2.0-OpenSSH_for_Windows_...`) y, **solo en ese caso**, abre una sesión SSH
 nueva para cada comando `exec`/shell:
 
-| Operación | Linux/macOS/Termux | Windows (Win32-OpenSSH) |
+| Operación | Linux/macOS | Windows (Win32-OpenSSH) |
 |---|---|---|
 | Preparar carpeta remota | Sesión principal | Sesión propia |
 | Comandos de sincronización (`find`, `sha256sum`, `cat`, `rm`) | Sesión principal | Sesión propia por comando |
@@ -84,7 +84,7 @@ nueva para cada comando `exec`/shell:
 | Watcher / sondeo | Sesión principal | Sesión propia por consulta |
 
 Así el servidor recibe el `SSH_ORIGINAL_COMMAND` correcto en cada canal y el
-manifiesto remoto vuelve a reflejar la carpeta real. Linux, macOS y Termux
+manifiesto remoto vuelve a reflejar la carpeta real. Linux y macOS
 conservan la sesión única y no cambian su comportamiento.
 
 Además:
@@ -195,7 +195,7 @@ en Linux.
 
 ## 5. Implicaciones para el desarrollo de C-PIC
 
-- La app mantiene el flujo estándar en Linux/macOS/Termux: una sola sesión SSH.
+- La app mantiene el flujo estándar en Linux/macOS: una sola sesión SSH.
 - En Windows detecta el banner y aísla cada comando en su propia sesión. Esta
   corrección es del transporte SSH y se aplica a **todos los agentes** (Claude
   Code, Codex, Gemini, Antigravity, OpenCode y comando personalizado); el
@@ -262,7 +262,7 @@ Secuencia de prueba que reproduce el flujo real de la app:
 
 ## 9. Checklist de regresión
 
-- [x] La app mantiene el flujo estándar en Linux/macOS/Termux: una sola sesión.
+- [x] La app mantiene el flujo estándar en Linux/macOS: una sola sesión.
 - [x] En Windows detecta el banner y abre una sesión por comando exec/shell.
 - [x] La sincronización remota vuelve a recibir el manifiesto de `find`/`sha256sum`.
 - [x] La guía integrada explica las dos opciones de host y cómo conectarse.

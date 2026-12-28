@@ -238,18 +238,9 @@ public class GpUtilsExecutor {
             linkSharedLib(libDir, "libncursesw.so", "libncursesw.so.6");
             linkSharedLib(libDir, "libpanelw.so", "libpanelw.so.6");
             linkSharedLib(libDir, "libreadline.so", "libreadline.so.8");
-            linkSharedLib(libDir, "libzstd.so", "libzstd.so.1");
-
-            String targetZ = android.os.Process.is64Bit() ? "/system/lib64/libz.so" : "/system/lib/libz.so";
-            File localZ = new File(nativeLibDir, "libz.so");
-            createSymlink(new File(libDir, "libz.so.1"), localZ.exists() ? localZ.getAbsolutePath() : targetZ);
-
             linkSharedLib(libDir, "libiconv.so", "libiconv.so");
-            linkSharedLib(libDir, "libisl.so", "libisl.so");
-            linkSharedLib(libDir, "libgmp.so", "libgmp.so");
             linkSharedLib(libDir, "libgc.so", "libgc.so");
             linkSharedLib(libDir, "libfl.so", "libfl.so");
-            linkSharedLib(libDir, "libandroid-support.so", "libandroid-support.so");
             linkSharedLib(libDir, "libc++_shared.so", "libc++_shared.so");
         } catch (Exception e) {
             Log.e(TAG, "Error al configurar symlinks en GpUtilsExecutor: " + e.getMessage());
@@ -257,10 +248,10 @@ public class GpUtilsExecutor {
     }
 
     private boolean isSharedLibrary(String name) {
-        return name.equals("android-support") || name.equals("c++_shared") || name.equals("fl")
-                || name.equals("gc") || name.equals("gmp") || name.equals("iconv") || name.equals("isl")
-                || name.equals("ncursesw") || name.equals("panelw") || name.equals("readline")
-                || name.equals("z") || name.equals("zstd") || name.equals("ptc");
+        return name.equals("c++_shared") || name.equals("fl") || name.equals("gc")
+                || name.equals("iconv") || name.equals("ncursesw") || name.equals("panelw")
+                || name.equals("readline") || name.equals("ptc")
+                || name.startsWith("crashlytics") || name.equals("datastore_shared_counter");
     }
 
     private void linkSharedLib(File libDir, String libName, String symlinkName) {

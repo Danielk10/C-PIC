@@ -1,0 +1,6 @@
+--- a/include/private/gcconfig.h
++++ b/include/private/gcconfig.h
+@@ -2652,2 +2652,3 @@
+   extern int __end__[];
++  extern int _end[];
+ # define DATAEND (__end__ != 0 ? (ptr_t)__end__ : (ptr_t)_end)

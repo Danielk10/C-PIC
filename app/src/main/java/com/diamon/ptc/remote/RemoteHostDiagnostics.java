@@ -8,7 +8,7 @@ import java.util.Locale;
  * <p>Win32-OpenSSH con {@code ForceCommand} no cumple dos puntos del contrato
  * estándar de OpenSSH: intercepta el subsistema SFTP y reutiliza
  * {@code SSH_ORIGINAL_COMMAND} del primer canal exec en los canales posteriores
- * de la misma sesión. Linux, macOS y Termux sí lo cumplen.</p>
+ * de la misma sesión. Linux y macOS sí lo cumplen.</p>
  *
  * <p>Esta clase es Java puro (sin Android) para poder probar la detección en
  * la suite JVM y para que el transporte, el cliente ACP y la UI compartan los

@@ -3,18 +3,19 @@
 
 De acuerdo a las políticas de seguridad de Google Play Store, todos los ejecutables nativos y bibliotecas dinámicas compartidas empaquetadas en un APK/AAB deben residir en la carpeta `jniLibs/<arch>/` y cumplir estrictamente con el patrón de nomenclatura `lib<nombre>.so`.
 
-La app se publica para dos ABI (`abiFilters "arm64-v8a", "armeabi-v7a"`). Cada una tiene su propia carpeta:
+La app se compila con Android NDK r30 para cuatro ABI universales de Google Play (`armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`; API 24) y una quinta ABI experimental para GitHub (`riscv64`; API 36, controlada por `-PincludeRiscv=true` por defecto). Cada ABI tiene su propia carpeta:
 
-| ABI | Carpeta | Triple de SDCC (`usr/libexec/sdcc/<triple>/`) | Nº de archivos en `jniLibs` |
+| ABI | Carpeta | Triple de SDCC (`--host` / `usr/lib/sdcc/<triple>/`) | Nº de archivos en `jniLibs` |
 |---|---|---|---|
-| `arm64-v8a` (64 bits) | `app/src/main/jniLibs/arm64-v8a/` | `aarch64-unknown-linux-gnu` | 73 |
-| `armeabi-v7a` (32 bits) | `app/src/main/jniLibs/armeabi-v7a/` | `armv8l-unknown-linux-gnueabi` | 72 |
+| `armeabi-v7a` (32 bits) | `app/src/main/jniLibs/armeabi-v7a/` | `armv7a-linux-androideabi` | 68 |
+| `arm64-v8a` (64 bits) | `app/src/main/jniLibs/arm64-v8a/` | `aarch64-linux-android` | 68 |
+| `x86` (32 bits) | `app/src/main/jniLibs/x86/` | `i686-linux-android` | 68 |
+| `x86_64` (64 bits) | `app/src/main/jniLibs/x86_64/` | `x86_64-linux-android` | 68 |
+| `riscv64` (64 bits, experimental) | `app/src/main/jniLibs/riscv64/` | `riscv64-linux-android` | 68 |
 
-**Los nombres `lib<nombre>.so` son idénticos en ambas carpetas**: el mismo binario y la misma librería existen con el mismo nombre en las dos ABI. El triple de `libexec` se resuelve en tiempo de ejecución con `android.os.Process.is64Bit()` (`SdccExecutor.getTargetTriple()`), y `libz.so` se enlaza contra `/system/lib64` o `/system/lib` según la ABI.
+**Los nombres `lib<nombre>.so` son idénticos en todas las carpetas**: el mismo binario y la misma librería existen con el mismo nombre en cada ABI. `SdccExecutor.getTargetTriple()` resuelve el triple de `libexec` en tiempo de ejecución combinando `Build.SUPPORTED_ABIS` con `Process.is64Bit()`, y debe coincidir exactamente con el `--host` usado al compilar cada ABI. El triple está **verificado dentro de los propios binarios**: `strings libcc1.so` y `libsdcpp.so` contienen `/data/data/com.diamon.ptc/files/usr/lib/sdcc/<triple>/12.1.0/...` (y `libcc1.so` además `/usr/libexec/sdcc/<triple>/12.1.0/cc1`).
 
-> El triple de 32 bits está **verificado dentro del propio binario**: `strings libcc1.so` del paquete de 32 bits contiene `armv8l-unknown-linux-gnueabi` (sistema de 32 bits sobre CPU ARMv8), y el de 64 bits contiene `aarch64-unknown-linux-gnu`.
-
-A continuación se detalla la correspondencia entre los nombres originales de la suite **GPUTILS**, **SDCC** y **UCSIM**, su nombre de empaquetado en `jniLibs/<abi>/`, y la ruta exacta reconstruida en tiempo de ejecución (`fake_root`) mediante enlaces simbólicos.
+A continuación se detalla la correspondencia entre los nombres originales de las suites **GPUTILS**, **SDCC**, **UCSIM** y **PICsim**, su nombre de empaquetado en `jniLibs/<abi>/`, y la ruta reconstruida en tiempo de ejecución mediante enlaces simbólicos en `files/usr/`.
 
 ---
 
@@ -32,6 +33,7 @@ A continuación se detalla la correspondencia entre los nombres originales de la
 | `gpvo` | `libgpvo.so` | `usr/bin/gpvo` | Visor de objetos GNU PIC |
 | `makebin` | `libmakebin.so` | `usr/bin/makebin` | Conversor HEX a BIN SDCC |
 | `packihx` | `libpackihx.so` | `usr/bin/packihx` | Empaquetador Intel HEX |
+| `picsim` | `libpicsim.so` | `usr/bin/picsim` | Simulador PIC (PIC16F628A/PIC16F84A/PIC18...) |
 | `s51` | `libs51.so` | `usr/bin/s51` | Simulador 8051 |
 | `sdar` | `libsdar.so` | `usr/bin/sdar` | Archiver SDCC |
 | `sdas390` | `libsdas390.so` | `usr/bin/sdas390` | Ensamblador DS390 |
@@ -82,80 +84,58 @@ A continuación se detalla la correspondencia entre los nombres originales de la
 | `ucsim_tlcs` | `libucsim_tlcs.so` | `usr/bin/ucsim_tlcs` | Simulador Toshiba TLCS |
 | `ucsim_xa` | `libucsim_xa.so` | `usr/bin/ucsim_xa` | Simulador Philips XA |
 | `ucsim_z80` | `libucsim_z80.so` | `usr/bin/ucsim_z80` | Simulador Zilog Z80 |
-| `picsim` | `libpicsim.so` | `usr/bin/picsim` | Simulador PIC (PICsim, PIC16F628A/PIC16F84A/PIC18...) |
 
 ---
 
-## 2. Mapeo de Librerías Compartidas (12 en ARM64 / 11 en ARMv7)
+## 2. Mapeo de Librerías Compartidas (7 por ABI)
 
-| Librería Original / SONAME | Nombre en `jniLibs/<abi>` | Ruta / Enlace en App (`usr/lib/`) |
-|---|---|---|
-| `libandroid-support.so` | `libandroid-support.so` | `usr/lib/libandroid-support.so` |
-| `libc++_shared.so` | `libc++_shared.so` | `usr/lib/libc++_shared.so` |
-| `libfl.so` | `libfl.so` | `usr/lib/libfl.so` |
-| `libgc.so` | `libgc.so` | `usr/lib/libgc.so` |
-| `libgmp.so` | `libgmp.so` | `usr/lib/libgmp.so` |
-| `libiconv.so` | `libiconv.so` | `usr/lib/libiconv.so` |
-| `libisl.so` | `libisl.so` | `usr/lib/libisl.so` (solo `arm64-v8a`) |
-| `libncursesw.so.6` | `libncursesw.so` | `usr/lib/libncursesw.so.6`, `usr/lib/libncursesw.so` |
-| `libpanelw.so.6` | `libpanelw.so` | `usr/lib/libpanelw.so.6`, `usr/lib/libpanelw.so` |
-| `libreadline.so.8` | `libreadline.so` | `usr/lib/libreadline.so.8`, `usr/lib/libreadline.so` |
-| `libz.so.1` | `libz.so` | `usr/lib/libz.so.1`, `usr/lib/libz.so` |
-| `libzstd.so.1` | `libzstd.so` | `usr/lib/libzstd.so.1`, `usr/lib/libzstd.so` |
+Todas se compilan desde código fuente (salvo el runtime C++ suministrado por el NDK) con el NDK r30, alineación de 16 KiB y sin `RPATH`/`RUNPATH`. `SdccExecutor`/`GpUtilsExecutor` crean los enlaces simbólicos versionados en `files/usr/lib/` apuntando a `nativeLibraryDir`.
 
-> ⚠️ **Excepción `libisl.so` en 32 bits**: el paquete de binarios de 32 bits incluye un `libisl.so` que en realidad es un ELF **ARM64** (idéntico al de `libs_64/`). Además, ningún ejecutable de 32 bits lo declara como `NEEDED` (verificado con `readelf -d`). Por eso **no se empaqueta** en `jniLibs/armeabi-v7a/`: incluirlo habría metido una librería de 64 bits en una carpeta de 32 bits y habría hecho fallar el empaquetado o la carga en dispositivos ARMv7.
->
-> **Motivo**: el `cc1` de 32 bits se compiló **sin isl**. `build_sdcc_custom.sh` no pasa `--with-isl` ni `--without-isl`, así que `configure` lo autodetecta: si la máquina de compilación no tiene `libisl` + cabeceras, GCC se construye sin Graphite. Se ve dentro del binario: el `cc1` de 32 bits contiene el mensaje `Graphite loop optimizations cannot be used (isl is not available)` y **no** contiene la cadena `libisl.so`, mientras que el de 64 bits sí. No afecta al código generado para PIC (isl es un optimizador de bucles del *host*, que SDCC no usa); solo desactiva `-fgraphite`/`-floop-*` en el compilador de escritorio. Por eso la `libisl.so` del paquete de 32 bits es la copia de 64 bits: ese build nunca generó una.
+| Librería Original / SONAME | Nombre en `jniLibs/<abi>` | Ruta / Enlace en App (`usr/lib/`) | Origen |
+|---|---|---|---|
+| `libc++_shared.so` | `libc++_shared.so` | `usr/lib/libc++_shared.so` | NDK r30, reenlazada en ARMv7, x86 y RISC-V con páginas de 16 KiB |
+| `libfl.so` | `libfl.so` | `usr/lib/libfl.so` | Fuentes de flex 2.6.4 (`libmain.c` + `libyywrap.c`) |
+| `libgc.so` | `libgc.so` | `usr/lib/libgc.so` | bdwgc 8.2.8 |
+| `libiconv.so` | `libiconv.so` | `usr/lib/libiconv.so` | libiconv 1.18 |
+| `libncursesw.so.6` | `libncursesw.so` | `usr/lib/libncursesw.so.6`, `usr/lib/libncursesw.so` | ncurses 6.5 (archivo instalado `libncursesw.so.6.5`) |
+| `libpanelw.so.6` | `libpanelw.so` | `usr/lib/libpanelw.so.6`, `usr/lib/libpanelw.so` | ncurses 6.5 (archivo instalado `libpanelw.so.6.5`) |
+| `libreadline.so.8` | `libreadline.so` | `usr/lib/libreadline.so.8`, `usr/lib/libreadline.so` | readline 8.2 enlazada contra `ncursesw` |
+
+`libz.so` y las bibliotecas base de Android (`libc.so`, `libm.so`, `libdl.so`) **no se empaquetan**: se resuelven desde el sistema operativo a través del namespace de Bionic. Tampoco se empaquetan `libgmp`, `libisl`, `libzstd` ni `libandroid-support`, porque la compilación NDK usa `--without-isl` y enlaza directamente con `libz.so` del sistema.
 
 ---
 
-## 3. Estado de Archivos en `assets` vs `fake_root`
+## 3. Assets independientes de la ABI
 
-1. **Binarios y Librerías (`.so`):** Ubicados exclusivamente en `app/src/main/jniLibs/arm64-v8a/` y `app/src/main/jniLibs/armeabi-v7a/`, cumpliendo con Google Play.
-2. **Archivos de Assets:** Contienen únicamente los recursos esenciales (`headers` de PIC, archivos `.lkr`, cabeceras C de SDCC y librerías precompiladas `.lib`). Son **independientes de la ABI**: una sola copia se comparte entre `arm64-v8a` y `armeabi-v7a`.
-3. **Limpieza de Assets:** Se excluyeron los manuales (`doc/`, `man/`) y código fuente de compilación (`src/`) para optimizar el peso del APK y velocidad de inicio.
-
-> ℹ️ **Librerías de destino SDCC (`usr/share/sdcc/lib`, `.lib`/`.o`)**: son código objeto para el microcontrolador PIC destino, no para el host Android, por lo que no dependen de la ABI. Los paquetes de 32 y 64 bits traen variantes con diferencias menores de codegen (`pdk13.lib`, `pic14`, `pic16`, etc.); se conserva el juego ya validado en `assets` (idéntico al paquete de 64 bits) y se usa para ambas ABI.
+1. **Binarios y Librerías (`.so`):** Ubicados exclusivamente en `app/src/main/jniLibs/<abi>/`, cumpliendo con Google Play.
+2. **Archivos de Assets:** Contienen únicamente los recursos esenciales independientes de la ABI: cabeceras de GPUTILS, archivos `.lkr`, cabeceras C de SDCC y las librerías de dispositivo `.lib`/`.o` (para los microcontroladores destino). Una sola copia se comparte entre las cinco ABI.
+3. **Compilación cruzada:** `tools/ndk/build_sdcc.sh` usa `--disable-device-lib` porque esas librerías de destino ya están precompiladas y verificadas en `app/src/main/assets/data/data/com.diamon.ptc/files/usr/share/sdcc/{lib,non-free/lib}` (SDCC 4.5.0).
+4. **Limpieza de Assets:** Se excluyeron manuales (`doc/`, `man/`), código fuente de compilación (`src/`) y artefactos de build para optimizar el peso del APK y la velocidad de inicio.
 
 ---
 
 ## 4. Parche obligatorio de ASlink (`libsdld*.so`)
 
-Los binarios de 32 bits traen el `sdld` **sin** el ajuste descrito en [`GEMINI.md`](GEMINI.md) §7.3: la función `init_target()` compara `basename(argv[0])` con `strncmp(..., "sdld", 4)`, pero en Android el ejecutable se llama `libsdld.so`, así que `is_sdld` queda a 0, la arquitectura objetivo no se inicializa y el enlace falla (`Undefined Global 'l_IRAM'`, `-Error-<cannot open> : "0x0100.rel"`).
+En el código fuente original de SDCC 4.5.0, `sdld_init()` (`sdas/linksrc/sdld.c`) compara el nombre del ejecutable con `strncmp(progname, "sdld", 4)`, pero en Android el binario se llama `libsdld.so` (y `libsdld6808.so`, etc.). Sin el ajuste, `sdld` no inicializa la arquitectura objetivo y el enlace MCS-51 falla (`Undefined Global 'l_IRAM'`, `?ASlink-Error-<cannot open> : "0x0100.rel"`).
 
-El ajuste se aplica con:
+El parche reproducible es [`tools/ndk/patches/sdcc-4.5.0-sdld-android.patch`](tools/ndk/patches/sdcc-4.5.0-sdld-android.patch), aplicado automáticamente por `tools/ndk/build_sdcc.sh` a la fuente antes de compilar todas las ABI:
 
-```bash
-python3 patch_sdld_android.py                    # armeabi-v7a (por defecto)
-python3 patch_sdld_android.py <directorio>       # otra carpeta
-```
+- Busca `"sdld"` con `strstr(progname, "sdld")` en lugar de exigir el prefijo al inicio.
+- Analiza únicamente el sufijo posterior a `"sdld"` para detectar sub-arquitecturas (`6808`, `f8`, `gb`, `pdk`, `stm8`, `z80`).
+- Si no hay sufijo o no coincide ninguno, asigna `TARGET_ID_8051` (MCS-51), igual que el enlazador `sdld` estándar.
 
-El script solo actúa sobre ELF32, verifica los 4 valores originales de cada archivo **antes** de escribir y es idempotente (si detecta que ya está aplicado, no vuelve a tocar los bytes). Cubre los 7 enlazadores (`libsdld.so`, `libsdld6808.so`, `libsdldf8.so`, `libsdldgb.so`, `libsdldpdk.so`, `libsdldstm8.so`, `libsdldz80.so`), que son copias idénticas del mismo binario:
-
-| Offset | Antes | Después | Efecto |
-|---|---|---|---|
-| `0x2BEF0` | `EB00053A` | `EB0005AE` | `strncmp` → `strstr` (busca `"sdld"` dentro de `"libsdld.so"`) |
-| `0x2BF08` | `E1A012A1` | `E2611001` | Invierte `is_sdld` (`lsr` → `rsb`), queda 1 si `strstr` encuentra el nombre |
-| `0x2BF18` | `1A000013` | `0A000013` | Cambia el salto: se omite la asignación de objetivo si el nombre no contiene `sdld` |
-| `0x2BF30` | `0A000006` | `0A00000A` | Si ninguna subarquitectura coincide, guarda `target = 4` (MCS-51) |
-
-**Estado**: aplicado a los 7 `libsdld*.so` de `armeabi-v7a` y verificado por desensamblado. Los 7 de `arm64-v8a` ya venían con el ajuste en el paquete de 64 bits (mismo `md5 45435d83e8ff6b227771e93a27286690` en todas las copias), y el script los ignora por ser ELF64.
+Al ser un parche de código fuente, los 7 enlazadores de las 5 ABI se generan ya corregidos y no se requiere parcheo binario posterior. `tools/ndk/check_elf.py` valida además que cada ABI contenga exactamente los 68 archivos esperados y que las rutas embebidas de `sdcpp`/`cc1` correspondan al triple configurado.
 
 ---
 
-## 5. Rutas de staging (se conservan)
+## 5. Reproducción
 
-Los árboles `fake_root_32_bit/`, `fake_root_64_bit/`, `libs_32/` y `libs_64/` son el material de entrega de los binarios y **se conservan en el repositorio** como referencia e historial de la actualización. No se empaquetan en el APK/AAB: Gradle solo incluye `jniLibs/<abi>/` y `assets/`, así que no afectan al peso ni al contenido de la app.
+La suite completa se regenera sin material de staging manual mediante:
 
-Estado de la integración (verificado archivo por archivo):
+```bash
+bash build_all_engines_android.sh                 # 4 ABI de Google Play
+bash build_all_engines_android.sh --with-riscv64  # 5 ABI (incluye riscv64)
+python3 tools/ndk/check_elf.py app/src/main/jniLibs/arm64-v8a
+```
 
-| Comprobación | Resultado |
-|---|---|
-| Ejecutables de `fake_root_32_bit/.../usr/bin` presentes en `jniLibs/armeabi-v7a` | 61/61 |
-| Ejecutables de `fake_root_64_bit/.../usr/bin` presentes en `jniLibs/arm64-v8a` | 61/61 |
-| Librerías de `libs_32` en `jniLibs/armeabi-v7a` | 11/12 (`libisl.so` excluida por ser ARM64) |
-| Librerías de `libs_64` en `jniLibs/arm64-v8a` | 12/12 |
-| `assets/.../usr/share` vs `fake_root_64_bit/.../usr/share` | idéntico salvo `doc/`, `man/`, `sdcc/lib/src` y `sdcc/non-free/lib/src` (excluidos a propósito) |
-
-Para regenerar el staging: `build_sdcc_custom.sh` y `build_gputils_custom.sh` instalan en `$HOME/fake_root`, y `build_picsim_custom.sh` usa `$HOME/fake_root_64_bit` o `$HOME/fake_root_32_bit` según `ANDROID_ABI`. Las librerías compartidas se toman de `usr/lib` y se renombran a `lib<nombre>.so` al copiarlas a `jniLibs/`.
-
+Los detalles de versiones, SHA-256, variables por ABI y validación están en [`GUIA_ARQUITECTURAS_NDK.md`](GUIA_ARQUITECTURAS_NDK.md).

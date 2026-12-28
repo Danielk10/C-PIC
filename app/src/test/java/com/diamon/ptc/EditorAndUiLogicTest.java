@@ -416,8 +416,8 @@ public class EditorAndUiLogicTest {
 
         if (!gpasmInstalled) return;
 
-        File headerDir = new File("fake_root/data/data/com.diamon.ptc/files/usr/share/gputils/header");
-        File lkrDir = new File("fake_root/data/data/com.diamon.ptc/files/usr/share/gputils/lkr");
+        File headerDir = resolveProjectFile("app/src/main/assets/data/data/com.diamon.ptc/files/usr/share/gputils/header");
+        File lkrDir = resolveProjectFile("app/src/main/assets/data/data/com.diamon.ptc/files/usr/share/gputils/lkr");
         if (!headerDir.exists() || !lkrDir.exists()) return;
 
         PortConfig pic = PortRegistry.getPort(0);
@@ -468,7 +468,7 @@ public class EditorAndUiLogicTest {
 
         if (!sdccInstalled) return;
 
-        File incDir = new File("fake_root/data/data/com.diamon.ptc/files/usr/share/sdcc/include");
+        File incDir = resolveProjectFile("app/src/main/assets/data/data/com.diamon.ptc/files/usr/share/sdcc/include");
         if (!incDir.exists()) return;
 
         File tempDir = Files.createTempDirectory("test_sdcc_non_pic").toFile();
@@ -603,5 +603,17 @@ public class EditorAndUiLogicTest {
         }
         String clean = input.trim().replaceAll("[^a-zA-Z0-9_]", "_");
         return clean.isEmpty() ? "project" : clean;
+    }
+
+    private static File resolveProjectFile(String relativePath) {
+        File f1 = new File(relativePath);
+        if (f1.exists()) return f1;
+        File f2 = new File("../" + relativePath);
+        if (f2.exists()) return f2;
+        if (relativePath.startsWith("app/")) {
+            File f3 = new File(relativePath.substring(4));
+            if (f3.exists()) return f3;
+        }
+        return f1;
     }
 }

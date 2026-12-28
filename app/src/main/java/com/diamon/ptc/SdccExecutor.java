@@ -533,18 +533,9 @@ public class SdccExecutor {
             linkSharedLib(libDir, "libncursesw.so", "libncursesw.so.6");
             linkSharedLib(libDir, "libpanelw.so", "libpanelw.so.6");
             linkSharedLib(libDir, "libreadline.so", "libreadline.so.8");
-            linkSharedLib(libDir, "libzstd.so", "libzstd.so.1");
-
-            String targetZ = android.os.Process.is64Bit() ? "/system/lib64/libz.so" : "/system/lib/libz.so";
-            File localZ = new File(nativeLibDir, "libz.so");
-            createSymlink(new File(libDir, "libz.so.1"), localZ.exists() ? localZ.getAbsolutePath() : targetZ);
-
             linkSharedLib(libDir, "libiconv.so", "libiconv.so");
-            linkSharedLib(libDir, "libisl.so", "libisl.so");
-            linkSharedLib(libDir, "libgmp.so", "libgmp.so");
             linkSharedLib(libDir, "libgc.so", "libgc.so");
             linkSharedLib(libDir, "libfl.so", "libfl.so");
-            linkSharedLib(libDir, "libandroid-support.so", "libandroid-support.so");
             linkSharedLib(libDir, "libc++_shared.so", "libc++_shared.so");
 
             // Enlaces directos en usr para compatibilidad de rutas ($SDCC_HOME/sdcc y $SDCC_HOME/gputils)
@@ -560,21 +551,42 @@ public class SdccExecutor {
     }
 
     /**
-     * Triple usado por SDCC/cc1 dentro del fake_root. Depende de la ABI con la
-     * que Android instalo la app: arm64-v8a usa aarch64-unknown-linux-gnu y
-     * armeabi-v7a usa armv8l-unknown-linux-gnueabi.
+     * Triple usado por SDCC/cc1 dentro de usr/. Debe coincidir exactamente con
+     * el valor de --host usado al compilar cada ABI con el NDK.
      */
     private static String getTargetTriple() {
-        return android.os.Process.is64Bit()
-                ? "aarch64-unknown-linux-gnu"
-                : "armv8l-unknown-linux-gnueabi";
+        boolean is64 = android.os.Process.is64Bit();
+        String[] abis = android.os.Build.SUPPORTED_ABIS;
+        if (abis != null) {
+            for (String abi : abis) {
+                if (abi == null) continue;
+                switch (abi) {
+                    case "arm64-v8a":
+                        if (is64) return "aarch64-linux-android";
+                        break;
+                    case "armeabi-v7a":
+                        if (!is64) return "armv7a-linux-androideabi";
+                        break;
+                    case "x86_64":
+                        if (is64) return "x86_64-linux-android";
+                        break;
+                    case "x86":
+                        if (!is64) return "i686-linux-android";
+                        break;
+                    case "riscv64":
+                        if (is64) return "riscv64-linux-android";
+                        break;
+                }
+            }
+        }
+        return is64 ? "aarch64-linux-android" : "armv7a-linux-androideabi";
     }
 
     private boolean isSharedLibrary(String name) {
-        return name.equals("android-support") || name.equals("c++_shared") || name.equals("fl")
-                || name.equals("gc") || name.equals("gmp") || name.equals("iconv") || name.equals("isl")
-                || name.equals("ncursesw") || name.equals("panelw") || name.equals("readline")
-                || name.equals("z") || name.equals("zstd") || name.equals("ptc");
+        return name.equals("c++_shared") || name.equals("fl") || name.equals("gc")
+                || name.equals("iconv") || name.equals("ncursesw") || name.equals("panelw")
+                || name.equals("readline") || name.equals("ptc")
+                || name.startsWith("crashlytics") || name.equals("datastore_shared_counter");
     }
 
     private void linkSharedLib(File libDir, String libName, String symlinkName) {

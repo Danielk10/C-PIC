@@ -11,7 +11,7 @@ import java.util.Set;
  *
  * <p>PICsim solo implementa un subconjunto de dispositivos PIC. Esta clase
  * contiene la lista exacta de procesadores del commit fijado en
- * {@code build_picsim_custom.sh} (3ee791875e15097a2d219c6afe08a8eadc17b673)
+ * {@code tools/ndk/build_picsim.sh} (3ee791875e15097a2d219c6afe08a8eadc17b673)
  * y traduce los códigos de salida rotos del CLI de PICsim a resultados
  * interpretables por la app.</p>
  *

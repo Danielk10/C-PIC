@@ -9,7 +9,7 @@ activity = "1.13.0"
 constraintlayout = "2.2.2"
 documentfile = "1.1.0"
 playServicesAds = "25.5.0"
-firebaseCrashlytics = "21.1.0"
+firebaseCrashlytics = "21.1.1"
 googleServices = "4.6.0"
 crashlyticsPlugin = "3.0.8"
 # Billing 9.1.0 llama a ActivityOptions.setPendingIntentBackgroundActivityStartMode
@@ -17,7 +17,7 @@ crashlyticsPlugin = "3.0.8"
 # (NoSuchMethodError). 8.3.0 es la última 8.x soportada por Play hasta 2027.
 billing = "8.3.0"
 hsdp = "2.2.0"
-firebaseBom = "35.2.0"
+firebaseBom = "35.3.0"
 # Motor Git embebido (JGit 6.x es la última línea compatible con Java 11).
 jgit = "6.10.0.202406032230-r"
 # Fork mantenido de JSch; el original acumula CVEs sin parchear.

@@ -58,23 +58,6 @@ public final class RemoteGuideDialog {
             "ipconfig getifaddr en0"
     };
 
-    private static final String[] TERMUX_COMMANDS = {
-            "pkg update",
-            "pkg install openssh",
-            "passwd",
-            "whoami",
-            "sshd",
-            "termux-wake-lock",
-            "ssh -p 8022 $(whoami)@127.0.0.1"
-    };
-
-    private static final String[] TERMUX_CHECK_COMMANDS = {
-            "opencode --version",
-            "opencode doctor",
-            "opencode auth login",
-            "opencode repair"
-    };
-
     private static final String[] CLAUDE_COMMANDS = {
             "npm install -g @agentclientprotocol/claude-agent-acp",
             "claude"
@@ -177,7 +160,7 @@ public final class RemoteGuideDialog {
                 activity.getString(R.string.guide_intro_title),
                 activity.getString(R.string.guide_intro_body));
 
-        // 1. Preparar el servidor SSH (Linux, Windows, macOS, Termux en orden uniforme)
+        // 1. Preparar el servidor SSH (Linux, Windows, macOS)
         addSectionHeader(activity, root, density,
                 activity.getString(R.string.guide_step_os),
                 activity.getString(R.string.guide_step_os_body));
@@ -192,15 +175,6 @@ public final class RemoteGuideDialog {
                 view -> showWindowsSolution(activity));
         addCommandCard(activity, root, density,
                 activity.getString(R.string.guide_macos), null, MACOS_COMMANDS);
-        addCommandCard(activity, root, density,
-                activity.getString(R.string.guide_termux),
-                activity.getString(R.string.guide_termux_requirement),
-                TERMUX_COMMANDS);
-        addCommandCard(activity, root, density,
-                activity.getString(R.string.guide_termux_check), null, TERMUX_CHECK_COMMANDS);
-        addInfoCard(activity, root, density,
-                activity.getString(R.string.guide_termux_profile_title),
-                activity.getString(R.string.guide_termux_profile_body));
 
         // 2. Agente CLI
         addSectionHeader(activity, root, density,

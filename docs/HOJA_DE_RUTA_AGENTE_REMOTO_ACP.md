@@ -306,82 +306,7 @@ Ambos adaptadores se lanzan con `exec` dentro de la carpeta del proyecto, de
 modo que el proceso del agente sustituye al shell remoto y el canal SSH queda
 dedicado al protocolo.
 
-### 4.2. OpenCode en Termux por ACP/SSH (mismo teléfono o LAN)
-
-**Requisito:** OpenCode ya debe estar instalado y funcionando en Termux. En el
-TECNO BF7 se instaló con el binario ARM64 parcheado para glibc
-(`~/.opencode/bin/opencode.real`, lanzador `$PREFIX/bin/opencode`). Comprueba
-antes de configurar la app:
-
-```bash
-opencode --version
-opencode doctor
-```
-
-Si `opencode --version` falla, instala o repara primero OpenCode; la app no
-instala el agente ni transporta sus credenciales.
-
-#### 1. Instalar y arrancar SSH en Termux
-
-```bash
-pkg update
-pkg install openssh
-passwd                      # define la contraseña del usuario de Termux
-whoami                      # normalmente u0_aXXX; será el usuario SSH
-sshd                        # escucha en el puerto 8022 por defecto
-termux-wake-lock            # evita que Android suspenda Termux
-```
-
-Verifica desde otra sesión de Termux:
-
-```bash
-ssh -p 8022 "$(whoami)@127.0.0.1"
-```
-
-- **Mismo teléfono:** en el perfil ACP/SSH de la app usa host `127.0.0.1`,
-  puerto `8022`, el usuario de `whoami` y la contraseña que definiste (o una
-  clave). Desactiva la optimización de batería para Termux.
-- **Otro dispositivo en la LAN:** usa la IP local del teléfono (por ejemplo
-  `192.168.1.50`) y el puerto `8022`. No expongas ese puerto a Internet sin
-  firewall, clave SSH y, preferiblemente, Tailscale/VPN.
-- Si `sshd` se cierra al bloquear el teléfono, vuelve a abrirlo y ejecuta
-  `termux-wake-lock`; Android puede matar procesos en segundo plano.
-
-#### 2. Crear el perfil en C-PIC
-
-En la app abre **AGENTE → ACP/SSH → Nuevo perfil** y completa:
-
-| Campo | Valor |
-|---|---|
-| Host / IP | `127.0.0.1` (mismo teléfono) o IP LAN |
-| Puerto | `8022` |
-| Usuario | el que devuelve `whoami` en Termux |
-| Autenticación | contraseña de Termux o clave privada importada |
-| Carpeta remota | ruta absoluta del proyecto, por ejemplo `~/proyectos/mi_pic` |
-| Agente CLI | **OpenCode** |
-| Comando | `opencode acp` (o `$HOME/.opencode/bin/opencode acp` si el PATH falla) |
-
-La app ejecutará `cd '<carpeta>' && exec opencode acp`. El comando debe hablar
-ACP por `stdin`/`stdout`; no uses `opencode` sin `acp` ni añadas logs a
-`stdout`. Para depurar sí puedes usar `opencode --print-logs acp`, que envía los
-logs a `stderr`.
-
-#### 3. Autenticación y primer turno
-
-```bash
-opencode auth login        # solo si OpenCode aún no tiene proveedor configurado
-```
-
-Conecta el perfil desde la app y acepta la huella SHA-256 la primera vez. Si el
-agente responde `auth_required`, ejecuta el login anterior en Termux y reconecta.
-El archivo `AGENTS.md` del proyecto remoto se genera o actualiza al conectar.
-
-La **guía integrada en la app** (menú principal → **Agente remoto ACP/SSH**, o
-el botón de configuración del panel AGENTE) incluye esta misma sección
-**Android / Termux con OpenCode**, con el requisito de tener OpenCode
-instalado, los comandos copiables de SSH y la tarjeta del perfil ACP/SSH.
-
-### 4.3. Windows nativo: Win32-OpenSSH y sincronización
+### 4.2. Windows nativo: Win32-OpenSSH y sincronización
 
 La app funciona con OpenSSH estándar en Linux/macOS. En Windows nativo,
 Win32-OpenSSH 10.4p1 con `ForceCommand` presenta tres problemas que **no son
@@ -396,7 +321,7 @@ fallos de C-PIC**:
 
 **Solución en la app:** `SshTransport` detecta Win32-OpenSSH por el banner y,
 solo en ese caso, abre una sesión SSH nueva por cada comando exec/shell
-(preparación, sincronización, ACP y watcher). Linux/macOS/Termux conservan la
+(preparación, sincronización, ACP y watcher). Linux/macOS conservan la
 sesión única. `RemoteHostDiagnostics` clasifica SFTP interceptado, shell sin
 comandos POSIX y salida ACP no JSON; la UI muestra un aviso con acceso a la guía
 integrada (**Windows nativo**), que explica las dos configuraciones de host
@@ -419,7 +344,6 @@ completa del host está en `docs/FALLO_SSH_WINDOWS_ACP.md`.
 ### F0 — Preparación del repositorio
 - [x] Clonar `Danielk10/C-PIC`.
 - [x] Crear la rama `feature/remote-agent-acp`.
-- [x] Configurar `sparse-checkout` para no duplicar los `fake_root` de 848 MB.
 - [x] Documentar el espacio libre y las dependencias nuevas.
 
 ### F1 — Transporte SSH y confianza

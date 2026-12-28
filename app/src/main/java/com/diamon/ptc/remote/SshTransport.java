@@ -110,7 +110,7 @@ public final class SshTransport implements Closeable {
      * Win32-OpenSSH reutiliza {@code SSH_ORIGINAL_COMMAND} del primer exec en
      * los canales posteriores de la misma sesión. En estos hosts cada comando
      * se ejecuta en una sesión SSH propia para que el servidor reciba el
-     * comando correcto; Linux, macOS y Termux conservan la sesión única.
+     * comando correcto; Linux y macOS conservan la sesión única.
      */
     private volatile boolean windowsHost;
 
@@ -644,7 +644,7 @@ public final class SshTransport implements Closeable {
     /** Canal de shell con streams expuestos para el protocolo ACP. */
     public static final class ShellChannel implements Closeable {
         private final ChannelExec channel;
-        /** Sesión propia en hosts Windows; {@code null} en Linux/macOS/Termux. */
+        /** Sesión propia en hosts Windows; {@code null} en Linux/macOS. */
         private final Session ownerSession;
 
         ShellChannel(ChannelExec channel, Session ownerSession) {
